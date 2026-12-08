@@ -25,11 +25,13 @@ import { syncModes, countSecrets, withoutSecrets } from "../codeplug/channelmode
 import { openFile, saveBytes, tftpBytes, datedName, FileError, imageFrom, saveDraft, loadDraft, clearDraft } from "./files.js";
 import { extensions } from "./extensions.js";
 import "./parts.js";
+import { PAGER_ALIAS_HEADER, PAGER_BANK_SIZE, encodeAliasBank, readAliasBanks, activeAliasBank, writeAliasBank } from "../codeplug/pageraliases.js";
+import { parse as parseCsv, stringify as stringifyCsv } from "../codeplug/csv.js";
 import * as diag from "../diag.js";
 import { initReporting, reportedLine } from "../report.js";
 import { updateFor } from "../flasher/version.js";
 
-const TABS = ["radio", "channels", "zones", "contacts", "rxLists", "dtmfContacts", "aprs", "systems", "iddb", "problems"];
+const TABS = ["radio", "channels", "zones", "contacts", "rxLists", "dtmfContacts", "aprs", "systems", "iddb", "pagerAliases", "problems"];
 const TABLE_MAX = { channels: LIMITS.channels, zones: LIMITS.zones, contacts: LIMITS.contacts, rxLists: LIMITS.rxLists, dtmfContacts: LIMITS.dtmfContacts, aprs: LIMITS.aprs };
 
 const S = {
@@ -59,6 +61,7 @@ const messages = h("div", { class: "ed-messages", "aria-live": "polite" });
 
 function load(model, name, { fromRadio = false } = {}) {
 	S.model = model;
+	S.pagerRows = null;
 	S.areaSource = fromRadio ? S.conn : null;
 	S.fileName = name;
 	S.history.reset();
@@ -181,6 +184,7 @@ function renderToolbar(errors) {
 function renderView(p) {
 	const tab = S.tab;
 	if (tab === "radio") return view.replaceChildren(radioTab());
+	if (tab === "pagerAliases") return view.replaceChildren(pagerAliasesTab());
 	if (tab === "iddb") return view.replaceChildren(extensions.iddbTab(api()));
 	if (tab === "systems") return view.replaceChildren(systemsTab(api(), features()));
 	if (tab === "problems") return view.replaceChildren(problemsTab(p));
@@ -378,6 +382,60 @@ function openRecord(tab, r) {
 }
 
 // --- Radio tab: the radio-wide settings ---
+
+function pagerAliasesTab() {
+	const rows = S.pagerRows ?? [];
+	const input = h("input", { type: "file", accept: ".csv", hidden: true, onchange: async () => {
+		try {
+			const data = parseCsv(await input.files[0].text());
+			if (JSON.stringify(data.shift()) !== JSON.stringify(PAGER_ALIAS_HEADER)) throw new Error("header");
+			encodeAliasBank(data, 1);
+			S.pagerRows = data.map(([ric, agency, alias]) => [Number(ric), agency.trim(), alias.trim()]);
+			refresh();
+		} catch { say(t("editor.pager.invalid"), "bad"); }
+	} });
+	const radioAliases = (write) => exclusive(async () => {
+		try {
+			const c = await connect();
+			if (!c) return;
+			await onLine(c);
+			const { fl, fast } = c.transport;
+			if (!fl || fast?.pagerAliasBank !== PAGER_BANK_SIZE)
+				throw new Error(t("editor.pager.unsupported"));
+
+			if (write) {
+				if (fast.base + fast.pagerAliasAddr === 0xFDC000) throw new Error(t("editor.pager.unsupported"));
+				if (!fast.writable) throw new Error("Storage not writable");
+				await withProgress(t("editor.pager.write"), async (bar, signal) => {
+					bar.set(0, 1);
+					await writeAliasBank(fl, fast.pagerAliasAddr, rows, signal);
+					bar.set(1, 1);
+				});
+				say(t("editor.pager.done"), "ok");
+			} else {
+				const active = await withProgress(t("editor.pager.read"), async (bar, signal) => {
+					bar.set(0, 1);
+					const result = activeAliasBank(await readAliasBanks(fl, fast.pagerAliasAddr, signal));
+					bar.set(1, 1);
+					return result;
+				});
+				S.pagerRows = active.rows;
+				refresh();
+			}
+		} catch (e) { say(t("editor.pager.invalid") + " " + e.message, "bad"); }
+	});
+	return h("div", {},
+		h("p", {}, t("editor.pager.help")),
+		h("p", {}, t("editor.pager.count", { n: rows.length })),
+		button(t("editor.pager.import"), () => input.click()), input,
+		button(t("editor.pager.export"), () => download("pager-aliases.csv",
+			new TextEncoder().encode(stringifyCsv([PAGER_ALIAS_HEADER, ...rows.map(([ric, agency, alias]) => [String(ric).padStart(7, "0"), agency, alias])])))),
+		button(t("editor.pager.read"), () => radioAliases(false)),
+		button(t("editor.pager.write"), () => radioAliases(true), { primary: true, disabled: S.pagerRows == null }),
+		h("div", { class: "table-wrap" }, h("table", {},
+			h("thead", {}, h("tr", {}, ...PAGER_ALIAS_HEADER.map((x) => h("th", {}, x)))),
+			h("tbody", {}, ...rows.map((r) => h("tr", {}, ...r.map((x, i) => h("td", {}, i === 0 ? String(x).padStart(7, "0") : String(x)))))))));
+}
 
 function radioTab() {
 	const g = S.model.general;

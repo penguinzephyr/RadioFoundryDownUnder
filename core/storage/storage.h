@@ -77,6 +77,10 @@ bool storage_write(uint32_t addr, const void *buf, uint32_t len);
 uint8_t *storage_buffer_acquire(void);
 void storage_buffer_release(void);
 
+// Dedicated alias writes invalidate UI lookups without reloading the normal codeplug.
+uint32_t storage_pager_alias_serial(void);
+void storage_pager_alias_changed(void);
+
 // The flash map, NULL without one
 const hal_flash_map_t *storage_map(void);
 

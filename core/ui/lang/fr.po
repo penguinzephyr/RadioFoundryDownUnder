@@ -1557,7 +1557,7 @@ msgctxt "TITLE_ZONES"
 msgid "Zones"
 msgstr "Zones"
 
-#: core/ui/ui_menus.c
+#: core/ui/ui_menus.c core/ui/ui_screens.c
 msgctxt "HUB_VALUE_NEW"
 msgid " new"
 msgstr " nouveaux"
@@ -3577,6 +3577,16 @@ msgctxt "TOOLS_ROW_SHARES_RECEIVED"
 msgid "Zones/Chs Received"
 msgstr "Zones/Canaux reçus"
 
+#: core/ui/ui_menus.c core/ui/ui_screens.c
+msgctxt "PAGER_TITLE"
+msgid "Pager"
+msgstr "Récepteur pager"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_TITLE"
+msgid "P25 Site Finder"
+msgstr "Recherche sites P25"
+
 #: core/ui/ui_menus.c
 msgctxt "WORD_DUAL_WATCH"
 msgid "Dual watch"
@@ -3591,6 +3601,261 @@ msgstr "Réseau"
 msgctxt "TOOLS_VALUE_USB_SERIAL"
 msgid "Serial"
 msgstr "Série"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_RUN_LABEL"
+msgid "RX-only scan"
+msgstr "Scan RX seul"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_START_LABEL"
+msgid "Start frequency"
+msgstr "Fréquence de début"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_END_LABEL"
+msgid "End frequency"
+msgstr "Fréquence de fin"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_STEP_LABEL"
+msgid "Step"
+msgstr "Pas"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_FREQ_LABEL"
+msgid "Scanning frequency"
+msgstr "Fréquence du scan"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_CHECKED_LABEL"
+msgid "Frequencies checked"
+msgstr "Fréquences vérifiées"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_FOUND_LABEL"
+msgid "Sites found"
+msgstr "Sites trouvés"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_PARTIAL_LABEL"
+msgid "Partial detections"
+msgstr "Détections partielles"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_DROPPED_LABEL"
+msgid "Results dropped"
+msgstr "Résultats écartés"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_SCANNING"
+msgid "Scanning"
+msgstr "Scan en cours"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_FAILED"
+msgid "Failed"
+msgstr "Échec"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_DONE"
+msgid "Done - RX only"
+msgstr "Fini - RX seul"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_OBS_FREQ"
+msgid "Observed frequency"
+msgstr "Fréquence observée"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_NAC"
+msgid "NAC"
+msgstr "NAC"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_WACN"
+msgid "WACN"
+msgstr "WACN"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_SYS"
+msgid "System ID"
+msgstr "ID système"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_RFSS"
+msgid "RFSS"
+msgstr "RFSS"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_SITE"
+msgid "Site ID"
+msgstr "ID site"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_LRA"
+msgid "LRA"
+msgstr "LRA"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_SSC"
+msgid "Service class"
+msgstr "Classe de service"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_CHANNEL"
+msgid "Control channel"
+msgstr "Canal de contrôle"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_ADVERTISED"
+msgid "Advertised frequency"
+msgstr "Fréquence annoncée"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_RSSI"
+msgid "RSSI"
+msgstr "RSSI"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_VALID"
+msgid "Valid blocks"
+msgstr "Blocs valides"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_INVALID"
+msgid "CRC failures"
+msgstr "Erreurs CRC"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_PLAN"
+msgid "Plan"
+msgstr "Plan"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_SPACING"
+msgid "Spacing (Hz)"
+msgstr "Espacement (Hz)"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_PLAN_PARAMS"
+msgid "Offset raw / slots"
+msgstr "Décalage brut / slots"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_NEIGHBOR"
+msgid "Advertised neighbor"
+msgstr "Voisin annoncé"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_SECONDARY"
+msgid "Secondary CC"
+msgstr "CC secondaire"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_RUN"
+msgid "Receive only"
+msgstr "Réception seule"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_FREQ"
+msgid "Frequency"
+msgstr "Fréquence"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_BAUD"
+msgid "Baud rate"
+msgstr "Débit en bauds"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_SYNC"
+msgid "Software syncs"
+msgstr "Sync logiciel"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_DATA"
+msgid "Samples"
+msgstr "Échantillons"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_VALID"
+msgid "Valid words"
+msgstr "Mots valides"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_CORRECTED"
+msgid "Corrected words"
+msgstr "Mots corrigés"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_INVALID"
+msgid "Invalid words"
+msgstr "Mots invalides"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_REJECTED"
+msgid "Rejected pages"
+msgstr "Messages rejetés"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_BITS"
+msgid "Recovered bits"
+msgstr "Bits récupérés"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_LOSSES"
+msgid "Lost locks"
+msgstr "Sync perdus"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_HWSYNC"
+msgid "Hardware sync"
+msgstr "Sync matériel"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_GAPS"
+msgid "Sample gaps"
+msgstr "Lacunes échantillons"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_REPLACED"
+msgid "Unread replaced"
+msgstr "Non lus remplacés"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_FAILED"
+msgid "Failed"
+msgstr "Échec"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_LOCKED"
+msgid " locked"
+msgstr " verrouillé"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_SEARCH"
+msgid " search"
+msgstr " recherche"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_UNAVAILABLE"
+msgid "Unavailable"
+msgstr "Indisponible"
+
+#: core/ui/ui_menus.c core/ui/ui_screens.c
+msgctxt "PAGER_ACK"
+msgid "OK acknowledge"
+msgstr "OK confirmer"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_DELETE_ASK"
+msgid "Delete all pager messages?"
+msgstr "Supprimer tous les messages du récepteur de radiomessagerie ?"
+
+#: core/ui/ui_menus.c core/ui/ui_screens.c
+msgctxt "PAGER_DELETE_ALL"
+msgid "Delete all"
+msgstr "Tout supprimer"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_VALUE_BACKLIGHT_10S_DIM"
@@ -5441,6 +5706,31 @@ msgstr "{Ret: TG canal|Ret cible déf.}"
 msgctxt "HOME_HINT_VFO"
 msgid "0-9 freq  * Quick  Up/Dn"
 msgstr "0-9 frq *Rap Ht/Bas"
+
+#: core/ui/ui_screens.c
+msgctxt "PAGER_STORED"
+msgid " stored"
+msgstr " gardés"
+
+#: core/ui/ui_screens.c
+msgctxt "PAGER_HOME_MENU"
+msgid "Menu"
+msgstr "Menu"
+
+#: core/ui/ui_screens.c
+msgctxt "PAGER_READ_ALL"
+msgid "Read all"
+msgstr "Tout lire"
+
+#: core/ui/ui_screens.c
+msgctxt "PAGER_ACK_ALL"
+msgid "Acknowledge all"
+msgstr "Tout confirmer"
+
+#: core/ui/ui_screens.c
+msgctxt "PAGER_HOME_HINT"
+msgid "Up/Dn select  OK open"
+msgstr "H/B choisir  OK ouvrir"
 
 #: core/ui/ui_screens.c
 msgctxt "DUAL_BODY_HEARD"

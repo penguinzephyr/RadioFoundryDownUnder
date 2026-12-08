@@ -226,6 +226,7 @@ bool hrc_ssi_xfer(uint32_t base, const uint8_t *tx, uint8_t *rx, uint32_t len);
 typedef struct {
 	uint8_t cs_pin;			// GPIO pin index of the chip select, low = selected
 	uint32_t write_floor;		// first byte the firmware may write or erase
+	uint32_t write_ceiling;		// exclusive upper write bound; 0 means chip size
 	const hal_flash_map_t *map;	// the core's areas
 } hrc_flash_cfg_t;
 

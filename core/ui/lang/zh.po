@@ -1559,7 +1559,7 @@ msgctxt "TITLE_ZONES"
 msgid "Zones"
 msgstr "区域"
 
-#: core/ui/ui_menus.c
+#: core/ui/ui_menus.c core/ui/ui_screens.c
 msgctxt "HUB_VALUE_NEW"
 msgid " new"
 msgstr " 新建"
@@ -3579,6 +3579,16 @@ msgctxt "TOOLS_ROW_SHARES_RECEIVED"
 msgid "Zones/Chs Received"
 msgstr "收到的区域/信道"
 
+#: core/ui/ui_menus.c core/ui/ui_screens.c
+msgctxt "PAGER_TITLE"
+msgid "Pager"
+msgstr "呼叫接收"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_TITLE"
+msgid "P25 Site Finder"
+msgstr "P25 站点搜索"
+
 #: core/ui/ui_menus.c
 msgctxt "WORD_DUAL_WATCH"
 msgid "Dual watch"
@@ -3593,6 +3603,261 @@ msgstr "网络"
 msgctxt "TOOLS_VALUE_USB_SERIAL"
 msgid "Serial"
 msgstr "串口"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_RUN_LABEL"
+msgid "RX-only scan"
+msgstr "仅接收扫描"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_START_LABEL"
+msgid "Start frequency"
+msgstr "起始频率"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_END_LABEL"
+msgid "End frequency"
+msgstr "结束频率"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_STEP_LABEL"
+msgid "Step"
+msgstr "步进"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_FREQ_LABEL"
+msgid "Scanning frequency"
+msgstr "扫描频率"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_CHECKED_LABEL"
+msgid "Frequencies checked"
+msgstr "已检查频率"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_FOUND_LABEL"
+msgid "Sites found"
+msgstr "已发现站点"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_PARTIAL_LABEL"
+msgid "Partial detections"
+msgstr "部分检测"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_DROPPED_LABEL"
+msgid "Results dropped"
+msgstr "未保存结果"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_SCANNING"
+msgid "Scanning"
+msgstr "正在扫描"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_FAILED"
+msgid "Failed"
+msgstr "失败"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_DONE"
+msgid "Done - RX only"
+msgstr "完成 - 仅接收"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_OBS_FREQ"
+msgid "Observed frequency"
+msgstr "接收频率"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_NAC"
+msgid "NAC"
+msgstr "NAC"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_WACN"
+msgid "WACN"
+msgstr "WACN"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_SYS"
+msgid "System ID"
+msgstr "系统 ID"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_RFSS"
+msgid "RFSS"
+msgstr "RFSS"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_SITE"
+msgid "Site ID"
+msgstr "站点 ID"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_LRA"
+msgid "LRA"
+msgstr "LRA"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_SSC"
+msgid "Service class"
+msgstr "服务类别"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_CHANNEL"
+msgid "Control channel"
+msgstr "CC 信道"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_ADVERTISED"
+msgid "Advertised frequency"
+msgstr "广播频率"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_RSSI"
+msgid "RSSI"
+msgstr "RSSI"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_VALID"
+msgid "Valid blocks"
+msgstr "有效数据"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_INVALID"
+msgid "CRC failures"
+msgstr "CRC 失败"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_PLAN"
+msgid "Plan"
+msgstr "信道表"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_SPACING"
+msgid "Spacing (Hz)"
+msgstr "间隔 (Hz)"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_PLAN_PARAMS"
+msgid "Offset raw / slots"
+msgstr "原始偏移 / 时隙"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_NEIGHBOR"
+msgid "Advertised neighbor"
+msgstr "广播其他站点"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_SECONDARY"
+msgid "Secondary CC"
+msgstr "备用CC 信道"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_RUN"
+msgid "Receive only"
+msgstr "仅接收"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_FREQ"
+msgid "Frequency"
+msgstr "频率"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_BAUD"
+msgid "Baud rate"
+msgstr "波特率"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_SYNC"
+msgid "Software syncs"
+msgstr "SW 同步"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_DATA"
+msgid "Samples"
+msgstr "数据数"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_VALID"
+msgid "Valid words"
+msgstr "有效码字"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_CORRECTED"
+msgid "Corrected words"
+msgstr "修正码字"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_INVALID"
+msgid "Invalid words"
+msgstr "无效码字"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_REJECTED"
+msgid "Rejected pages"
+msgstr "拒绝消息数"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_BITS"
+msgid "Recovered bits"
+msgstr "恢复位数"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_LOSSES"
+msgid "Lost locks"
+msgstr "失锁次数"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_HWSYNC"
+msgid "Hardware sync"
+msgstr "HW 同步"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_GAPS"
+msgid "Sample gaps"
+msgstr "数据间断"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_REPLACED"
+msgid "Unread replaced"
+msgstr "未读删除数"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_FAILED"
+msgid "Failed"
+msgstr "失败"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_LOCKED"
+msgid " locked"
+msgstr " 已锁定"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_SEARCH"
+msgid " search"
+msgstr " 搜索中"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_UNAVAILABLE"
+msgid "Unavailable"
+msgstr "不可用"
+
+#: core/ui/ui_menus.c core/ui/ui_screens.c
+msgctxt "PAGER_ACK"
+msgid "OK acknowledge"
+msgstr "OK 确认"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_DELETE_ASK"
+msgid "Delete all pager messages?"
+msgstr "删除所有呼叫消息？"
+
+#: core/ui/ui_menus.c core/ui/ui_screens.c
+msgctxt "PAGER_DELETE_ALL"
+msgid "Delete all"
+msgstr "全部删除"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_VALUE_BACKLIGHT_10S_DIM"
@@ -5443,6 +5708,31 @@ msgstr "{返回：信道通话组|返回 默认目标}"
 msgctxt "HOME_HINT_VFO"
 msgid "0-9 freq  * Quick  Up/Dn"
 msgstr "0-9 频率  * 快捷  上下"
+
+#: core/ui/ui_screens.c
+msgctxt "PAGER_STORED"
+msgid " stored"
+msgstr " 已存"
+
+#: core/ui/ui_screens.c
+msgctxt "PAGER_HOME_MENU"
+msgid "Menu"
+msgstr "菜单"
+
+#: core/ui/ui_screens.c
+msgctxt "PAGER_READ_ALL"
+msgid "Read all"
+msgstr "全部已读"
+
+#: core/ui/ui_screens.c
+msgctxt "PAGER_ACK_ALL"
+msgid "Acknowledge all"
+msgstr "全部确认"
+
+#: core/ui/ui_screens.c
+msgctxt "PAGER_HOME_HINT"
+msgid "Up/Dn select  OK open"
+msgstr "上下选择 OK 打开"
 
 #: core/ui/ui_screens.c
 msgctxt "DUAL_BODY_HEARD"
