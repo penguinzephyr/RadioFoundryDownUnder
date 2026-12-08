@@ -3943,6 +3943,46 @@ msgid "Pager TX"
 msgstr "Téléavertisseur TX"
 
 #: core/ui/ui_menus.c
+msgctxt "WATERFALL_ROW_CENTER"
+msgid "Center frequency"
+msgstr "Fréquence centrale"
+
+#: core/ui/ui_menus.c
+msgctxt "WATERFALL_ROW_SPAN"
+msgid "Span"
+msgstr "Largeur"
+
+#: core/ui/ui_menus.c
+msgctxt "WATERFALL_ROW_START"
+msgid "Start sweep"
+msgstr "Lancer le balayage"
+
+#: core/ui/ui_menus.c
+msgctxt "WATERFALL_TITLE"
+msgid "Waterfall"
+msgstr "Cascade"
+
+#: core/ui/ui_menus.c
+msgctxt "WATERFALL_HINT_BACK"
+msgid "Back"
+msgstr "Retour"
+
+#: core/ui/ui_menus.c
+msgctxt "WATERFALL_HINT_PAUSE"
+msgid "OK pause  Back"
+msgstr "OK pause  Retour"
+
+#: core/ui/ui_menus.c
+msgctxt "WATERFALL_HINT_RESUME"
+msgid "OK resume  Back"
+msgstr "OK reprendre  Retour"
+
+#: core/ui/ui_menus.c
+msgctxt "WATERFALL_ERROR_START"
+msgid "Sweep unavailable"
+msgstr "Balayage indisponible"
+
+#: core/ui/ui_menus.c
 msgctxt "CUSTOM_PAGER_RX_LABEL"
 msgid "Pager RX"
 msgstr "Pager RX"

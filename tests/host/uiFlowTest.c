@@ -59,6 +59,17 @@ typedef struct {
 #define TALK_BACK	"ok 7 3 down down down down down down down down down down ok long:back quick 7 ctx 3 5 ok "	// on, and A 3 / B 5
 
 static const flow_t flows[] = {
+#if CONFIG_WATERFALL
+	{ "Waterfall opens from Custom Tools", "waterfall", "ok 8 4",
+	  "screen=waterfall shows=600_kHz", 3, false },
+	{ "Waterfall draws a completed sweep", "waterfall dlvfo:446100000", "ok 8 4 down down ok wait:1700",
+	  "screen=waterfall-plot shows=445.800 shows=446.3875", 6, false },
+	{ "Waterfall pauses and resumes", "waterfall dlvfo:446100000 ok 8 4 down down ok wait:1700",
+	  "ok expect:shows=resume ok", "screen=waterfall-plot shows=pause", 2, false },
+	{ "Waterfall span cycles", "waterfall ok 8 4", "down ok", "screen=waterfall shows=1200_kHz", 2, false },
+	{ "Waterfall edits center frequency", "waterfall ok 8 4", "ok 4 4 5 5 ok",
+	  "screen=waterfall shows=445.500", 6, false },
+#endif
 #if CONFIG_PAGER_TX
 	{ "Pager TX opens from Custom Tools", "", "ok 8 3", "screen=pager-tx shows=Recipient_RIC", 3, false },
 	{ "Pager TX opens the RIC editor", "", "ok 8 3 ok", "screen=pager-tx-text", 4, false },

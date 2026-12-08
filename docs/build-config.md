@@ -147,6 +147,7 @@ below are for an STM32F4 radio.
 | `CONFIG_MBE2400` | n | the 2400 bit/s MBE voice codec, compatible with D-STAR's voice frames (`core/mbe/mbe2400.h`, `docs/spec/mbe-2400.md`): the encoder, the decoder and the frame's FEC on the MBE core. No mode uses the codec yet |
 | `CONFIG_POCSAG` | n | experimental receive-only pager (see [POCSAG](spec/pocsag.md)); needs P25 or NXDN and a board discriminator tap |
 | `CONFIG_P25_DISCOVERY` | n | passive [P25 site finder](spec/p25-discovery.md); needs P25 trunking receive decoder |
+| `CONFIG_WATERFALL` | n | receive-only RSSI waterfall in Custom Tools. Needs FM and a receiver that reports RSSI ([RSSI waterfall](spec/waterfall.md)) |
 | `CONFIG_PAGER_TX` | n | on-radio alphanumeric paging at 512, 1200, or 2400 bit/s. Needs `CONFIG_AIR_RAW=y` and a compatible raw-air provider ([POCSAG TX](spec/pocsag-tx.md)) |
 | `CONFIG_AIR_RAW` | n | diagnostics: debug link commands that open an air interface session and move raw symbols and tap samples, for bench tests (`docs/spec/debuglink.md`). Needs P25 or NXDN (an air-framed mode) and DEBUGLINK |
 | `CONFIG_SFR` | = DMR (n where the modem can't) | single frequency repeater: MMDVM SFR (the hotspot, duplex with RX = TX) and Standalone SFR (the repeater and user roles of a channel, `docs/spec/sfr.md`) |

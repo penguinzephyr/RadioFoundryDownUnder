@@ -59,6 +59,7 @@ typedef enum {
 	SCR_PAGER_TX,
 	SCR_PAGER_TX_TEXT,
 	SCR_PAGER_TX_CONFIRM,
+	SCR_WATERFALL, SCR_WATERFALL_PLOT,
 	SCR_COUNT
 } ui_scr_t;
 
@@ -127,7 +128,7 @@ typedef struct {
 	bool (*key)(const input_event_t *ev);		// screen keys before the list's own (true: used)
 	void (*draw)(void);				// own drawing instead of the list
 	void (*enter)(void);				// on push
-#if CONFIG_BACKLIGHT_TEST || CONFIG_SATELLITE_TLE || CONFIG_POCSAG || CONFIG_P25_DISCOVERY
+#if CONFIG_BACKLIGHT_TEST || CONFIG_SATELLITE_TLE || CONFIG_POCSAG || CONFIG_P25_DISCOVERY || CONFIG_WATERFALL
 	void (*leave)(void);				// on leaving the stack (BACK, Home, replaced)
 #endif
 	const ui_filter_def_t *filter;			// SF_FILTER: the rows before filtering (NULL: not a filtered list)

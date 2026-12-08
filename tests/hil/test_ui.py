@@ -882,3 +882,18 @@ def test_pager_tx_editor(home):
     assert r.core().get("pager_tx.state") == "idle"
     r.press("back")
     wait_screen(r, "custom-tools")
+
+
+@pytest.mark.feature("waterfall")
+def test_waterfall_menu(home):
+    """Open the waterfall setup without tuning or transmitting."""
+    r = home
+    if "WATERFALL" not in r.features():
+        skip("not_built", "built without CONFIG_WATERFALL")
+    r.press("ok")
+    wait_screen(r, "hub")
+    r.press("8")
+    wait_screen(r, "custom-tools")
+    r.press("4")
+    wait_screen(r, "waterfall")
+    assert r.core().get("waterfall.state") == "idle"

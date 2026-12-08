@@ -630,3 +630,9 @@ switch = "PAGER_TX"
 spec = "docs/spec/pocsag-tx.md"
 source = ["core/pocsag", "core/radio", "core/ui"]
 manual = "On an owner-authorized bench, send one page and check its RIC and text on a separate receiver."
+
+[feature.waterfall]
+switch = "WATERFALL"
+spec = "docs/spec/waterfall.md"
+source = ["core/radio", "core/ui"]
+manual = "Sweep across a known carrier and compare the plotted peak with its frequency and received level."

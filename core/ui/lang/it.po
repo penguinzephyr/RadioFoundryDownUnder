@@ -3943,6 +3943,46 @@ msgid "Pager TX"
 msgstr "Cercapersone TX"
 
 #: core/ui/ui_menus.c
+msgctxt "WATERFALL_ROW_CENTER"
+msgid "Center frequency"
+msgstr "Frequenza centrale"
+
+#: core/ui/ui_menus.c
+msgctxt "WATERFALL_ROW_SPAN"
+msgid "Span"
+msgstr "Ampiezza"
+
+#: core/ui/ui_menus.c
+msgctxt "WATERFALL_ROW_START"
+msgid "Start sweep"
+msgstr "Avvia scansione"
+
+#: core/ui/ui_menus.c
+msgctxt "WATERFALL_TITLE"
+msgid "Waterfall"
+msgstr "Cascata"
+
+#: core/ui/ui_menus.c
+msgctxt "WATERFALL_HINT_BACK"
+msgid "Back"
+msgstr "Indietro"
+
+#: core/ui/ui_menus.c
+msgctxt "WATERFALL_HINT_PAUSE"
+msgid "OK pause  Back"
+msgstr "OK pausa  Indietro"
+
+#: core/ui/ui_menus.c
+msgctxt "WATERFALL_HINT_RESUME"
+msgid "OK resume  Back"
+msgstr "OK riprendi  Indietro"
+
+#: core/ui/ui_menus.c
+msgctxt "WATERFALL_ERROR_START"
+msgid "Sweep unavailable"
+msgstr "Scansione non disponibile"
+
+#: core/ui/ui_menus.c
 msgctxt "CUSTOM_PAGER_RX_LABEL"
 msgid "Pager RX"
 msgstr "Pager RX"

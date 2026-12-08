@@ -474,6 +474,11 @@ static const hal_vocoder_t vocoder = { .options = v_options };
 static bool r_rx_am(uint32_t hz, radio_bw_t bw) { (void)hz; (void)bw; return true; }
 static const hal_radio_t am_radio = { .rx_am = r_rx_am };
 
+#if CONFIG_WATERFALL
+static void sim_rssi(radio_status_t *out) { out->rssi_dbm = -110; }
+static const hal_radio_t waterfall_radio = { .status = sim_rssi };
+#endif
+
 // The support info on About (docs/spec/support-info.md): an STM32F4, a small image to hash, a DMR and an RF chip
 static bool s_chip(hal_chip_t *c)
 {
@@ -1396,6 +1401,42 @@ static void changed(void)
 	view.vfo_step_auto = sim_step == 0;
 	serial++;
 }
+
+#if CONFIG_WATERFALL
+static uint32_t waterfall_next_ms;
+
+void radio_req_waterfall(uint32_t center_hz, uint32_t step_hz)
+{
+	view.waterfall.state = center_hz ? WATERFALL_SWEEPING : WATERFALL_IDLE;
+	if (center_hz) {
+		view.waterfall.first_hz = center_hz - WATERFALL_BINS / 2u * step_hz;
+		view.waterfall.step_hz = step_hz;
+		waterfall_next_ms = now_ms + 1440u;
+	}
+	changed();
+}
+
+void radio_req_waterfall_pause(void)
+{
+	view.waterfall.state = view.waterfall.state == WATERFALL_PAUSED ? WATERFALL_SWEEPING : WATERFALL_PAUSED;
+	waterfall_next_ms = now_ms + 1440u;
+	changed();
+}
+
+static void waterfall_sim_step(void)
+{
+	if (view.waterfall.state != WATERFALL_SWEEPING || (int32_t)(now_ms - waterfall_next_ms) < 0)
+		return;
+	for (unsigned bin = 0; bin < WATERFALL_BINS; bin++) {
+		unsigned noise = (bin * 17u + view.waterfall.row * 53u + bin * view.waterfall.row) % 18u;
+		unsigned peak = bin >= 16 && bin <= 18 ? 42u : bin >= 31 && bin <= 32 && view.waterfall.row % 6u < 3u ? 50u : 0;
+		view.waterfall.strength[bin] = (uint8_t)(noise + peak);
+	}
+	view.waterfall.row++;
+	waterfall_next_ms += 1440u;
+	changed();
+}
+#endif
 
 static void default_target(void)
 {
@@ -2702,6 +2743,9 @@ static void step(void)
 	}
 	view.hotspot = hotspot_on;
 	view.hs_power = view.power;	// as the radio core with the host's RF level at its default (FF)
+#if CONFIG_WATERFALL
+	waterfall_sim_step();
+#endif
 	if (ui_app_tick(&view, now_ms))
 		ui_app_draw();
 	if (tick_hook != NULL)
@@ -4005,6 +4049,13 @@ static bool run_token(char *t, char *err, size_t len)
 		bcast_rx = true;
 		return true;
 	}
+#if CONFIG_WATERFALL
+	if (strcmp(t, "waterfall") == 0) {
+		board.radio = &waterfall_radio;
+		changed();
+		return true;
+	}
+#endif
 	if (strcmp(t, "p25") == 0) {		// this radio runs P25
 		p25_radio = true;
 		return true;

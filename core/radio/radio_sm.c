@@ -1614,6 +1614,9 @@ static bool sfr_repeats_now(void)
 static bool tx_held(const radio_sm_t *sm)
 {
 	return sm->set.tx_inhibit ||
+#if CONFIG_WATERFALL
+	       sm->waterfall_held ||
+#endif
 #if CONFIG_P25_DISCOVERY
 	       sm->discovery_held ||
 #endif
@@ -7844,6 +7847,10 @@ void radio_sm_pager_tx(radio_sm_t *sm, pager_tx_settings_t settings,
 	if (sm->discovery_held)
 		return;
 #endif
+#if CONFIG_WATERFALL
+	if (sm->waterfall_held)
+		return;
+#endif
 	if (!bench_enter(sm, settings.hz, now_ms)) {
 		bench_leave(sm, now_ms);
 		return;
@@ -9769,8 +9776,162 @@ static void pager_enter(radio_sm_t *sm, uint32_t hz, uint32_t baud, uint32_t now
 }
 #endif
 
+#if CONFIG_WATERFALL
+#define WATERFALL_SETTLE_MS 30u
+
+static void waterfall_leave(radio_sm_t *sm, waterfall_state_t state, uint32_t now_ms)
+{
+	sm->view.waterfall.state = state;
+	sm->waterfall_exit = sm->ptt && sm->waterfall_held;
+	if (sm->waterfall_held && !sm->waterfall_exit) {
+		sm->waterfall_held = false;
+		tune(sm, now_ms);
+	}
+	changed(sm);
+}
+
+static bool waterfall_tune(radio_sm_t *sm, uint32_t now_ms)
+{
+	static const subtone_t none = { TONE_NONE, 0 };
+	const waterfall_view_t *view = &sm->view.waterfall;
+	uint32_t hz = view->first_hz + sm->waterfall_bin * view->step_hz;
+	sm->waterfall_tuned_ms = now_ms;
+	return board_in_band(hz, false) && !radio_listen_band(hz) &&
+	       board.radio->rx(hz, RADIO_BW_12K5, &none);
+}
+
+static bool waterfall_range(uint32_t center, uint32_t step, uint32_t *first)
+{
+	if ((step != 6250u && step != WATERFALL_STEP_DEFAULT && step != 25000u) ||
+	    center < WATERFALL_BINS / 2u * step || center > UINT32_MAX - WATERFALL_BINS / 2u * step)
+		return false;
+	*first = center - WATERFALL_BINS / 2u * step;
+	for (unsigned i = 0; i < WATERFALL_BINS; i++) {
+		uint32_t hz = *first + i * step;
+		if (!board_in_band(hz, false) || radio_listen_band(hz))
+			return false;
+	}
+	return true;
+}
+
+static void waterfall_enter(radio_sm_t *sm, uint32_t center, uint32_t step, uint32_t now_ms)
+{
+	uint32_t first;
+	if (sm->waterfall_held)
+		return;
+	if (sm->hotspot || BENCH_HELD(sm) || sm->ptt || sm->view.state == RS_TX || sm->air_keyed ||
+	    !board.radio->status || codeplug_kind_trunked(sm->view.ch.kind) || sm->view.scan ||
+#if CONFIG_DMR
+	    sm->dmr_keyed ||
+#endif
+#if CONFIG_POCSAG
+	    sm->pager_held ||
+#endif
+#if CONFIG_P25_DISCOVERY
+	    sm->discovery_held ||
+#endif
+#if CONFIG_SATELLITE_TLE
+	    sm->satellite_session || sm->satellite_pending ||
+#endif
+	    !waterfall_range(center, step, &first)) {
+		waterfall_leave(sm, WATERFALL_FAILED, now_ms);
+		return;
+	}
+
+	sm->waterfall_held = true;
+	aprs_rf_abort(sm, now_ms);
+	roam_cancel(sm, now_ms);
+	end_reception(sm, now_ms);
+#if CONFIG_APRS_RX
+	aprs_rx_release();
+#endif
+#if CONFIG_SFR_CWID
+	cw_cancel(sm);
+#endif
+#if CONFIG_BCAST_FM
+	bcast_power(sm, false);
+	sm->view.bcast = sm->view.bcast_fault = false;
+#endif
+	dmr_end(sm);
+	sm->board_mode = RADIO_MODE_FM;
+	board.radio->set_mode(RADIO_MODE_FM);
+	sm->view.state = RS_IDLE;
+	sm->view.monitor = false;
+#if CONFIG_BATTERY_SAVE
+	sm->save_on = sm->save_asleep = false;
+	sm->view.rx_sleeping = false;
+#endif
+	sm->view.waterfall.first_hz = first;
+	sm->view.waterfall.step_hz = step;
+	sm->view.waterfall.state = WATERFALL_SWEEPING;
+	sm->waterfall_bin = 0;
+	outputs(sm);
+	if (!waterfall_tune(sm, now_ms))
+		waterfall_leave(sm, WATERFALL_FAILED, now_ms);
+	changed(sm);
+}
+
+static void waterfall_tick(radio_sm_t *sm, uint32_t now_ms)
+{
+	waterfall_view_t *view = &sm->view.waterfall;
+	if (view->state != WATERFALL_SWEEPING || now_ms - sm->waterfall_tuned_ms < WATERFALL_SETTLE_MS)
+		return;
+	radio_status_t status = { .rssi_dbm = WATERFALL_RSSI_MIN };
+	board.radio->status(&status);
+	int dbm = status.rssi_dbm < WATERFALL_RSSI_MIN ? WATERFALL_RSSI_MIN :
+		status.rssi_dbm > WATERFALL_RSSI_MAX ? WATERFALL_RSSI_MAX : status.rssi_dbm;
+	sm->waterfall_row[sm->waterfall_bin++] = (uint8_t)(dbm - WATERFALL_RSSI_MIN);
+	if (sm->waterfall_bin == WATERFALL_BINS) {
+		sm->waterfall_bin = 0;
+		memcpy(view->strength, sm->waterfall_row, sizeof view->strength);
+		++view->row;
+		changed(sm);
+	}
+	if (!waterfall_tune(sm, now_ms))
+		waterfall_leave(sm, WATERFALL_FAILED, now_ms);
+}
+
+static void waterfall_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
+{
+	if (req->arg > 0) {
+		waterfall_enter(sm, (uint32_t)req->arg, req->arg2, now_ms);
+	} else if (sm->waterfall_held) {
+		if (req->arg == 0) {
+			waterfall_leave(sm, WATERFALL_IDLE, now_ms);
+		} else if (sm->view.waterfall.state == WATERFALL_SWEEPING) {
+			sm->view.waterfall.state = WATERFALL_PAUSED;
+			changed(sm);
+		} else if (sm->view.waterfall.state == WATERFALL_PAUSED) {
+			sm->view.waterfall.state = WATERFALL_SWEEPING;
+			// Start a fresh row so it represents one sweep without the paused interval.
+			sm->waterfall_bin = 0;
+			if (!waterfall_tune(sm, now_ms))
+				waterfall_leave(sm, WATERFALL_FAILED, now_ms);
+			changed(sm);
+		}
+	}
+}
+#endif
+
 void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 {
+#if CONFIG_WATERFALL
+	if (req->type == RREQ_WATERFALL) {
+		waterfall_request(sm, req, now_ms);
+		return;
+	}
+	if (sm->waterfall_held) {
+		if (req->type == RREQ_PTT) {
+			sm->ptt = req->arg != 0;
+			if (!sm->ptt && sm->waterfall_exit)
+				waterfall_leave(sm, sm->view.waterfall.state, now_ms);
+			return;
+		}
+		if (req->type != RREQ_POWER_OFF)
+			return;
+		waterfall_leave(sm, WATERFALL_IDLE, now_ms);
+	}
+#endif
 #if CONFIG_PAGER_TX
 	if (sm->pager_tx_page != NULL) {
 		if (req->type == RREQ_PTT) {
@@ -10400,6 +10561,13 @@ static int16_t rssi_held(radio_sm_t *sm, int16_t rssi_dbm)
 
 void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 {
+#if CONFIG_WATERFALL
+	if (sm->waterfall_held) {
+		follow_volume(sm);
+		battery_poll(sm, now_ms);
+		return;
+	}
+#endif
 #if CONFIG_P25_DISCOVERY
 	if (sm->discovery_held) {
 		follow_volume(sm);
@@ -10751,6 +10919,12 @@ static void t3_kv_retry(radio_sm_t *sm)
 
 void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms)
 {
+#if CONFIG_WATERFALL
+	if (sm->waterfall_held) {
+		waterfall_tick(sm, now_ms);
+		return;
+	}
+#endif
 #if CONFIG_PAGER_TX
 	if (sm->pager_tx_page != NULL) {
 		pager_tx_tick(sm, now_ms);

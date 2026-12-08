@@ -89,7 +89,7 @@ static bool hub_has_last(void)
 }
 
 // Keep numbers fixed even when a feature or the whole submenu is unavailable.
-enum { CUSTOM_PAGER_RX = 1, CUSTOM_P25 = 2, CUSTOM_PAGER_TX = 3 };
+enum { CUSTOM_PAGER_RX = 1, CUSTOM_P25 = 2, CUSTOM_PAGER_TX = 3, CUSTOM_WATERFALL = 4 };
 
 static bool custom_tool_shown(uint16_t slot)
 {
@@ -107,6 +107,9 @@ static bool custom_tool_shown(uint16_t slot)
 #if CONFIG_PAGER_TX
 	case CUSTOM_PAGER_TX: return radio_pager_tx_available();
 #endif
+#if CONFIG_WATERFALL
+	case CUSTOM_WATERFALL: return board.radio != NULL && board.radio->status != NULL;
+#endif
 	default: return false;
 	}
 }
@@ -114,14 +117,14 @@ static bool custom_tool_shown(uint16_t slot)
 static uint16_t custom_count(void)
 {
 	uint16_t n = 0;
-	for (uint16_t slot = 1; slot <= CUSTOM_PAGER_TX; ++slot)
+	for (uint16_t slot = 1; slot <= CUSTOM_WATERFALL; ++slot)
 		if (custom_tool_shown(slot)) ++n;
 	return n;
 }
 
 static uint16_t custom_row(uint16_t row)
 {
-	for (uint16_t slot = 1; slot <= CUSTOM_PAGER_TX; ++slot)
+	for (uint16_t slot = 1; slot <= CUSTOM_WATERFALL; ++slot)
 		if (custom_tool_shown(slot) && row-- == 0) return slot;
 	return 0;
 }
@@ -7207,6 +7210,179 @@ static const ui_scr_def_t pager_tx_confirm_screen = {
 };
 #endif
 
+#if CONFIG_WATERFALL
+#define WATERFALL_HISTORY 32u
+enum { WF_CENTER, WF_SPAN, WF_START, WF_COUNT };
+static const uint32_t waterfall_steps[] = { 6250u, WATERFALL_STEP_DEFAULT, 25000u };
+static uint32_t waterfall_center;
+static uint8_t waterfall_span;
+static bool waterfall_edit;
+static char waterfall_digits[UI_ENTRY_MAX + 1];
+static uint8_t waterfall_len;
+static uint8_t waterfall_history[WATERFALL_HISTORY][WATERFALL_BINS];
+static uint32_t waterfall_last_row;
+static uint8_t waterfall_next, waterfall_rows;
+
+static void waterfall_menu_enter(void)
+{
+	waterfall_center = ui_view()->ch.rx_hz;
+	waterfall_span = 1;
+	waterfall_edit = false;
+}
+
+static uint16_t waterfall_menu_count(void) { return WF_COUNT; }
+
+static void waterfall_menu_item(uint16_t row, ui_item_t *it)
+{
+	static const tr_id_t labels[] = { TRN(WATERFALL_ROW_CENTER, "Center frequency"),
+		TRN(WATERFALL_ROW_SPAN, "Span"), TRN(WATERFALL_ROW_START, "Start sweep") };
+	str_copy(it->label, sizeof it->label, tr(labels[row]));
+	sbuf_t b;
+	sb_init(&b, it->value, sizeof it->value);
+	if (row == WF_CENTER) {
+		if (waterfall_edit)
+			sb_str(&b, waterfall_digits);
+		else
+			sb_freq(&b, waterfall_center);
+	} else if (row == WF_SPAN) {
+		sb_u32(&b, WATERFALL_BINS * waterfall_steps[waterfall_span] / 1000u, 1);
+		sb_str(&b, " kHz");
+	}
+}
+
+static void waterfall_menu_select(uint16_t row, bool hold)
+{
+	(void)hold;
+	if (row == WF_CENTER) {
+		waterfall_edit = true;
+		waterfall_len = 0;
+		waterfall_digits[0] = 0;
+	} else if (row == WF_SPAN) {
+		waterfall_span = (uint8_t)((waterfall_span + 1u) % (sizeof waterfall_steps / sizeof waterfall_steps[0]));
+	} else {
+		ui_push(SCR_WATERFALL_PLOT, 0);
+	}
+}
+
+static bool waterfall_menu_key(const input_event_t *ev)
+{
+	if (!waterfall_edit)
+		return false;
+	if (ev->gesture != GESTURE_PRESS)
+		return true;
+	if (ev->action >= ACT_DIGIT_0 && ev->action <= ACT_DIGIT_9) {
+		ui_freq_entry_digit(waterfall_digits, &waterfall_len, (char)('0' + ev->action - ACT_DIGIT_0));
+	} else if (ev->action == ACT_BACK) {
+		if (waterfall_len)
+			waterfall_digits[--waterfall_len] = 0;
+		else
+			waterfall_edit = false;
+	} else if (ev->action == ACT_SELECT) {
+		uint32_t hz = ui_freq_entry_hz(waterfall_digits, waterfall_len);
+		if (hz) {
+			waterfall_center = hz;
+			waterfall_edit = false;
+		}
+	}
+	ui_dirty();
+	return true;
+}
+
+static void waterfall_plot_enter(void)
+{
+	waterfall_last_row = ui_view()->waterfall.row;
+	waterfall_next = waterfall_rows = 0;
+	if (waterfall_center)
+		radio_req_waterfall(waterfall_center, waterfall_steps[waterfall_span]);
+}
+
+static void waterfall_plot_leave(void) { radio_req_waterfall(0, 0); }
+
+static bool waterfall_plot_key(const input_event_t *ev)
+{
+	if (ev->action == ACT_SELECT && ev->gesture == GESTURE_PRESS) {
+		radio_req_waterfall_pause();
+		return true;
+	}
+	return false;
+}
+
+static void waterfall_plot_draw(void)
+{
+	const waterfall_view_t *view = &ui_view()->waterfall;
+	if (waterfall_last_row != view->row) {
+		memcpy(waterfall_history[waterfall_next], view->strength, WATERFALL_BINS);
+		waterfall_next = (uint8_t)((waterfall_next + 1u) % WATERFALL_HISTORY);
+		if (waterfall_rows < WATERFALL_HISTORY)
+			waterfall_rows++;
+		waterfall_last_row = view->row;
+	}
+	gfx_clear(ui_col.bg);
+	const font_t *f = ui_layout.tiny;
+	int top = ui_draw_top(ui_view(), &ui_st, TR(WATERFALL_TITLE, "Waterfall"), NULL) + 2;
+	int w = gfx_width(), axis = ui_layout.hint_y - f->h - 1;
+	int height = axis - top - 1;
+	const char *hint = TR(WATERFALL_HINT_BACK, "Back");
+	if (view->state == WATERFALL_SWEEPING)
+		hint = TR(WATERFALL_HINT_PAUSE, "OK pause  Back");
+	else if (view->state == WATERFALL_PAUSED)
+		hint = TR(WATERFALL_HINT_RESUME, "OK resume  Back");
+	ui_draw_hint(hint, false);
+
+	if (view->state == WATERFALL_FAILED || waterfall_center == 0) {
+		char text[72];
+		gfx_text_fit(f, TR(WATERFALL_ERROR_START, "Sweep unavailable"), w, text, sizeof text);
+		gfx_text(f, 1, top, text, ui_col.fg);
+		return;
+	}
+	if (height <= 0 || view->state == WATERFALL_IDLE)
+		return;
+
+	// Seven steps fit alongside the existing colors on a 16-color display. Newest sweep is at the top.
+	static const color_t palette[] = { RGB565(11, 16, 32), RGB565(29, 38, 99), RGB565(36, 71, 153),
+		RGB565(23, 127, 167), RGB565(35, 178, 151), RGB565(150, 215, 81), RGB565(255, 240, 153) };
+	bool mono = gfx_bpp() == 1 || ui_theme_get() == UI_THEME_HIGH_CONTRAST;
+	bool night = ui_theme_get() == UI_THEME_NIGHT;
+	gfx_fill(0, top, w, height, mono || night ? ui_col.bg : palette[0]);
+	for (unsigned row = 0; row < waterfall_rows; row++) {
+		unsigned slot = (waterfall_next + WATERFALL_HISTORY - 1u - row) % WATERFALL_HISTORY;
+		int y = top + (int)row * height / (int)WATERFALL_HISTORY;
+		int h = top + (int)(row + 1u) * height / (int)WATERFALL_HISTORY - y;
+		if (h <= 0)
+			continue;
+		for (unsigned bin = 0; bin < WATERFALL_BINS; bin++) {
+			unsigned level = waterfall_history[slot][bin] / 10u;
+			int x = (int)bin * w / (int)WATERFALL_BINS;
+			int next = (int)(bin + 1u) * w / (int)WATERFALL_BINS;
+			if (level >= sizeof palette / sizeof palette[0])
+				level = sizeof palette / sizeof palette[0] - 1u;
+			color_t color = mono ? (level >= 3u ? ui_col.fg : ui_col.bg) :
+				night ? RGB565(level * 42u, 0, 0) : palette[level];
+			gfx_fill(x, y, next - x, h, color);
+		}
+	}
+	char hz[16];
+	sbuf_t b;
+	sb_init(&b, hz, sizeof hz);
+	sb_freq(&b, view->first_hz);
+	gfx_text(f, 1, axis, hz, ui_col.fg);
+	sb_init(&b, hz, sizeof hz);
+	sb_freq(&b, view->first_hz + (WATERFALL_BINS - 1u) * view->step_hz);
+	gfx_text(f, w - gfx_text_width(f, hz) - 1, axis, hz, ui_col.fg);
+}
+
+static const ui_scr_def_t waterfall_screen = {
+	.name = "waterfall", .flags = SF_LIST, .prefix = TRN(WATERFALL_TITLE, "Waterfall"),
+	.count = waterfall_menu_count, .item = waterfall_menu_item, .select = waterfall_menu_select,
+	.key = waterfall_menu_key, .enter = waterfall_menu_enter,
+};
+
+static const ui_scr_def_t waterfall_plot_screen = {
+	.name = "waterfall-plot", .key = waterfall_plot_key, .draw = waterfall_plot_draw,
+	.enter = waterfall_plot_enter, .leave = waterfall_plot_leave,
+};
+#endif
+
 // ======================= Down Under custom tools =======================
 
 static void custom_item(uint16_t row, ui_item_t *it)
@@ -7238,6 +7414,11 @@ static void custom_item(uint16_t row, ui_item_t *it)
 		str_copy(it->label, sizeof it->label, TR(PAGER_TX_TITLE, "Pager TX"));
 		break;
 #endif
+#if CONFIG_WATERFALL
+	case CUSTOM_WATERFALL:
+		str_copy(it->label, sizeof it->label, TR(WATERFALL_TITLE, "Waterfall"));
+		break;
+#endif
 	default: break;
 	}
 }
@@ -7254,6 +7435,9 @@ static void custom_select(uint16_t row, bool hold)
 #endif
 #if CONFIG_PAGER_TX
 	case CUSTOM_PAGER_TX: ui_push(SCR_PAGER_TX, 0); break;
+#endif
+#if CONFIG_WATERFALL
+	case CUSTOM_WATERFALL: ui_push(SCR_WATERFALL, 0); break;
 #endif
 	default: break;
 	}
@@ -8959,6 +9143,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 	[SCR_MESSAGE_READ] = &message_read_screen,
 	[SCR_RECENT] = &recent_screen, [SCR_ZONES] = &channels_screen, [SCR_ZONE] = &zone_screen,
 	[SCR_CUSTOM_TOOLS] = &custom_tools_screen,
+#if CONFIG_WATERFALL
+	[SCR_WATERFALL] = &waterfall_screen, [SCR_WATERFALL_PLOT] = &waterfall_plot_screen,
+#endif
 #if CONFIG_PAGER_TX
 	[SCR_PAGER_TX] = &pager_tx_screen,
 	[SCR_PAGER_TX_TEXT] = &pager_tx_text_screen,

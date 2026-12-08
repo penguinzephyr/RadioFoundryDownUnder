@@ -90,6 +90,12 @@ static void core_section(const radio_view_t *v, dl_text_t *t)
 	dl_text(t, "view=%u\n", DL_VIEW_VERSION);
 	dl_text(t, "state=%s\n", state_key((uint8_t)v->state));
 	dl_text(t, "tx_deny=%s\n", deny_key(v->tx_deny));
+#if CONFIG_WATERFALL
+	static const char *const waterfall_states[] = { "idle", "sweeping", "paused", "failed" };
+	dl_text(t, "waterfall.state=%s\nwaterfall.row=%u\nwaterfall.first_hz=%u\nwaterfall.step_hz=%u\n",
+		waterfall_states[v->waterfall.state], (unsigned)v->waterfall.row,
+		(unsigned)v->waterfall.first_hz, (unsigned)v->waterfall.step_hz);
+#endif
 #if CONFIG_PAGER_TX
 	static const char *const page_states[] = { "idle", "sending", "transmitted", "failed" };
 	dl_text(t, "pager_tx.available=%u\npager_tx.state=%s\n", radio_pager_tx_available(),

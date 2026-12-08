@@ -12349,8 +12349,59 @@ static void test_pager(void)
 	CHECK(hw.tx_calls == txs);
 }
 #endif
+#if CONFIG_WATERFALL
+static void test_waterfall(void)
+{
+	setup_codeplug();
+	start();
+	const uint32_t center = 446100000u, step = WATERFALL_STEP_DEFAULT;
+	const uint32_t original = sm.view.ch.rx_hz;
+	const int txs = hw.tx_calls;
+	radio_req_t sweep = { .type = RREQ_WATERFALL, .arg = (int32_t)center, .arg2 = step };
+	radio_sm_request(&sm, &sweep, now);
+	CHECK(sm.waterfall_held && sm.view.waterfall.state == WATERFALL_SWEEPING);
+	CHECK(hw.rx_hz == center - 24u * step && sm.view.ch.rx_hz == original);
+	hw.st.rssi_dbm = -99;
+	run(1400);
+	CHECK(sm.view.waterfall.row == 0);
+	run(40);
+	CHECK(sm.view.waterfall.row == 1 && sm.view.waterfall.strength[0] == 31);
+	CHECK(sm.view.waterfall.strength[WATERFALL_BINS - 1] == 31);
+	req(RREQ_WATERFALL, -1);
+	run(1500);
+	CHECK(sm.view.waterfall.state == WATERFALL_PAUSED && sm.view.waterfall.row == 1);
+	req(RREQ_WATERFALL, -1);
+	run(1460);
+	CHECK(sm.view.waterfall.state == WATERFALL_SWEEPING && sm.view.waterfall.row == 2);
+	req(RREQ_PTT, 1);
+	req(RREQ_VFO_SET, 145500000);
+	req(RREQ_P25_DISCOVERY, 419725000);
+	CHECK(sm.waterfall_held && hw.tx_calls == txs && sm.view.ch.rx_hz == original);
+	req(RREQ_WATERFALL, 0);
+	CHECK(sm.waterfall_held && sm.view.waterfall.state == WATERFALL_IDLE && hw.tx_calls == txs);
+	req(RREQ_PTT, 0);
+	CHECK(!sm.waterfall_held && hw.rx_hz == original && hw.tx_calls == txs);
+
+	sweep.arg = 174000000;
+	radio_sm_request(&sm, &sweep, now);
+	CHECK(sm.view.waterfall.state == WATERFALL_FAILED && !sm.waterfall_held && hw.rx_hz == original);
+#if CONFIG_POCSAG
+	radio_req_t pager = { .type = RREQ_PAGER, .arg = PAGER_DEFAULT_HZ, .arg2 = 1200 };
+	radio_sm_request(&sm, &pager, now);
+	CHECK(sm.pager_held);
+	sweep.arg = center;
+	radio_sm_request(&sm, &sweep, now);
+	CHECK(sm.pager_held && !sm.waterfall_held && sm.view.waterfall.state == WATERFALL_FAILED);
+	req(RREQ_PAGER, 0);
+#endif
+}
+#endif
+
 int main(void)
 {
+#if CONFIG_WATERFALL
+	test_waterfall();
+#endif
 #if CONFIG_P25_DISCOVERY
 	test_discovery();
 #endif

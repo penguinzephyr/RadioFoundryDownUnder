@@ -473,6 +473,25 @@ typedef struct {
 bool radio_req_pager_tx(pager_tx_settings_t settings, uint32_t ric, const char *text);
 #endif
 
+#if CONFIG_WATERFALL
+#define WATERFALL_BINS 48u
+#define WATERFALL_RSSI_MIN (-130)
+#define WATERFALL_RSSI_MAX (-60)
+#define WATERFALL_STEP_DEFAULT 12500u
+
+typedef enum { WATERFALL_IDLE, WATERFALL_SWEEPING, WATERFALL_PAUSED, WATERFALL_FAILED } waterfall_state_t;
+typedef struct {
+	uint32_t row;			// increments after publishing a complete sweep
+	uint32_t first_hz;
+	uint32_t step_hz;
+	waterfall_state_t state;
+	uint8_t strength[WATERFALL_BINS];	// dB above WATERFALL_RSSI_MIN
+} waterfall_view_t;
+
+void radio_req_waterfall(uint32_t center_hz, uint32_t step_hz);
+void radio_req_waterfall_pause(void);
+#endif
+
 #define RADIO_LED_GREEN		0x01u	// radio_view_t.leds
 #define RADIO_LED_RED		0x02u
 
@@ -586,6 +605,9 @@ typedef struct {
 #endif
 #if CONFIG_PAGER_TX
 	pager_tx_status_t pager_tx;
+#endif
+#if CONFIG_WATERFALL
+	waterfall_view_t waterfall;
 #endif
 } radio_view_t;
 

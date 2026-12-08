@@ -3945,6 +3945,46 @@ msgid "Pager TX"
 msgstr "呼叫发射"
 
 #: core/ui/ui_menus.c
+msgctxt "WATERFALL_ROW_CENTER"
+msgid "Center frequency"
+msgstr "主频率"
+
+#: core/ui/ui_menus.c
+msgctxt "WATERFALL_ROW_SPAN"
+msgid "Span"
+msgstr "频率范围"
+
+#: core/ui/ui_menus.c
+msgctxt "WATERFALL_ROW_START"
+msgid "Start sweep"
+msgstr "开始扫描"
+
+#: core/ui/ui_menus.c
+msgctxt "WATERFALL_TITLE"
+msgid "Waterfall"
+msgstr "信号扫描"
+
+#: core/ui/ui_menus.c
+msgctxt "WATERFALL_HINT_BACK"
+msgid "Back"
+msgstr "返回"
+
+#: core/ui/ui_menus.c
+msgctxt "WATERFALL_HINT_PAUSE"
+msgid "OK pause  Back"
+msgstr "OK 暂停  返回"
+
+#: core/ui/ui_menus.c
+msgctxt "WATERFALL_HINT_RESUME"
+msgid "OK resume  Back"
+msgstr "OK 继续  返回"
+
+#: core/ui/ui_menus.c
+msgctxt "WATERFALL_ERROR_START"
+msgid "Sweep unavailable"
+msgstr "无法扫描"
+
+#: core/ui/ui_menus.c
 msgctxt "CUSTOM_PAGER_RX_LABEL"
 msgid "Pager RX"
 msgstr "Pager RX"

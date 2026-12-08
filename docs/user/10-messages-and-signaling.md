@@ -215,3 +215,13 @@ frequency, and any decoded channel plans, neighbors and secondary control channe
 not independent reception confirmations. Results are held in RAM until the next scan or power cycle.
 Select the scan row again or leave the finder to restore ordinary radio operation. The finder never transmits,
 registers, affiliates, or follows voice calls. It remains receive-only after the sweep completes until exit.
+
+
+## Waterfall
+
+Open **8 Custom Tools → 4 Waterfall** on a build with `CONFIG_WATERFALL=y`. Set **Center frequency** and **Span**,
+then choose **Start sweep**. Each row shows one pass across the displayed frequency range. Brighter bands are stronger
+signals. Short transmissions can fall between sweeps.
+
+Press **OK** to pause or resume and **Back** to return to the previous channel. Stop Pager RX or leave Site Finder
+before starting a sweep. The waterfall uses the receiver while it is open, including while paused.

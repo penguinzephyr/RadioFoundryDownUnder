@@ -321,7 +321,7 @@ static void radio_task(void *arg)
 	TickType_t tick_period = pdMS_TO_TICKS(RADIO_TICK_MS);
 	TickType_t next_poll = xTaskGetTickCount() + period;
 	TickType_t next_tick = xTaskGetTickCount() + tick_period;
-#if CONFIG_P25_DISCOVERY
+#if CONFIG_P25_DISCOVERY || CONFIG_WATERFALL
 	bool deferred_settings = false;
 #endif
 
@@ -333,6 +333,16 @@ static void radio_task(void *arg)
 		if (xQueueReceive(requests, &req, left > 0 ? (TickType_t)left : 0) == pdTRUE) {
 			do {
 				req_handled++;
+#if CONFIG_WATERFALL
+				if (sm.waterfall_held) {
+					if (req.type == RREQ_SETTINGS) deferred_settings = true;
+#if CONFIG_DMR
+					if (req.type == RREQ_WAKE) wake_posted = false;
+#endif
+					radio_sm_request(&sm, &req, hal_millis());
+					continue;
+				}
+#endif
 #if CONFIG_P25_DISCOVERY
 				if (req.type == RREQ_P25_DISCOVERY || sm.discovery_held) {
 					if (req.type == RREQ_SETTINGS) deferred_settings = true;
@@ -436,6 +446,9 @@ static void radio_task(void *arg)
 #if CONFIG_P25_DISCOVERY
 		if (!sm.discovery_held)
 #endif
+#if CONFIG_WATERFALL
+		if (!sm.waterfall_held)
+#endif
 		satellite_run(hal_millis());
 		#endif
 		if ((int32_t)(now - next_poll) >= 0) {
@@ -448,8 +461,14 @@ static void radio_task(void *arg)
 				next_poll = now + period;
 			}
 		}
+#if CONFIG_P25_DISCOVERY || CONFIG_WATERFALL
 #if CONFIG_P25_DISCOVERY
-		if (!sm.discovery_held && deferred_settings) {
+		if (!sm.discovery_held)
+#endif
+#if CONFIG_WATERFALL
+		if (!sm.waterfall_held)
+#endif
+		if (deferred_settings) {
 			apply_pending_settings();
 			deferred_settings = false;
 		}
@@ -895,6 +914,14 @@ static void post_pair(uint8_t type, int32_t arg, uint32_t arg2, TickType_t wait)
 	send(&req, wait);
 }
 
+#if CONFIG_WATERFALL
+void radio_req_waterfall(uint32_t center_hz, uint32_t step_hz)
+{
+	post_pair(RREQ_WATERFALL, (int32_t)center_hz, step_hz, pdMS_TO_TICKS(50));
+}
+
+void radio_req_waterfall_pause(void) { post(RREQ_WATERFALL, -1, 0); }
+#endif
 #if CONFIG_P25_DISCOVERY
 void radio_req_discovery(uint32_t start, uint32_t end) { post_pair(RREQ_P25_DISCOVERY, (int32_t)start, end, pdMS_TO_TICKS(50)); }
 #endif

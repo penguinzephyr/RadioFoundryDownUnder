@@ -363,6 +363,9 @@
 #ifndef CONFIG_P25_DISCOVERY
 #define CONFIG_P25_DISCOVERY 0
 #endif
+#ifndef CONFIG_WATERFALL
+#define CONFIG_WATERFALL		0
+#endif
 #ifndef CONFIG_PAGER_TX
 #define CONFIG_PAGER_TX		0
 #endif
