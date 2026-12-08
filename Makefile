@@ -281,7 +281,7 @@ endif
 endif
 RFOUNDRY_VERSION := $(GITVERSION)$(GITDIRTY)
 # Keep branch names safe for the shell, C string literals, and the splash font.
-GITBRANCH := $(shell git symbolic-ref --quiet HEAD 2>/dev/null | sed -n 's|^refs/heads/||p' | LC_ALL=C tr -c 'A-Za-z0-9_./-\n' '-')
+GITBRANCH := $(shell git symbolic-ref --quiet HEAD 2>/dev/null | sed -n 's|^refs/heads/||p' | LC_ALL=C tr -c 'A-Za-z0-9_./\n-' '-')
 RFOUNDRY_GIT_SPLASH := $(GITVERSION)$(if $(GITBRANCH),-$(GITBRANCH))
 # The same as the crash record's build number and dirty flag (core/crash/crash.c): the version's leading hex digits
 # (at most 8, then its end or "-") as a number, 0 when it isn't a commit. Worked out here, not in the image
