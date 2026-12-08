@@ -612,3 +612,9 @@ source = ["core/debuglink/debuglink_dmrip.c", "core/debuglink/dl_dmrip.c", "core
 [feature.audio_probe]
 switch = "AUDIO_PROBE"
 spec = "docs/spec/usb-audio.md"
+
+[feature.p25_discovery]
+switch = "P25_DISCOVERY"
+spec = "docs/spec/p25-discovery.md"
+source = ["core/p25/p25_discovery.c", "core/radio", "core/ui"]
+manual = "Sweep a known control channel with the radio isolated from a live system; verify site identity and no RF keying, then exit."

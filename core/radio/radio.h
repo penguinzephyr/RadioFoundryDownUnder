@@ -597,6 +597,13 @@ typedef struct {
 void radio_core_start(void);
 // A consistent copy of the current state
 void radio_get_view(radio_view_t *v);
+#if CONFIG_P25_DISCOVERY
+#include "p25/p25_discovery.h"
+void radio_req_discovery(uint32_t start, uint32_t end);
+void radio_discovery_status(p25_discovery_status_t *out);
+bool radio_discovery_result(unsigned index, p25_discovery_site_t *out);
+bool radio_discovery_detail(unsigned site, unsigned index, p25_discovery_detail_t *out);
+#endif
 // The current channel settings, with nominal satellite frequencies when Doppler tracking is active
 void radio_get_channel_profile(channel_t *ch);
 #if CONFIG_SATELLITE_TLE

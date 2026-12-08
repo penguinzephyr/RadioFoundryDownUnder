@@ -3578,6 +3578,11 @@ msgid "Zones/Chs Received"
 msgstr "Zones/Canaux reçus"
 
 #: core/ui/ui_menus.c
+msgctxt "DISC_TITLE"
+msgid "P25 Site Finder"
+msgstr "Recherche sites P25"
+
+#: core/ui/ui_menus.c
 msgctxt "WORD_DUAL_WATCH"
 msgid "Dual watch"
 msgstr "Double écoute"
@@ -3591,6 +3596,156 @@ msgstr "Réseau"
 msgctxt "TOOLS_VALUE_USB_SERIAL"
 msgid "Serial"
 msgstr "Série"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_RUN_LABEL"
+msgid "RX-only scan"
+msgstr "Scan RX seul"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_START_LABEL"
+msgid "Start frequency"
+msgstr "Fréquence de début"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_END_LABEL"
+msgid "End frequency"
+msgstr "Fréquence de fin"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_STEP_LABEL"
+msgid "Step"
+msgstr "Pas"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_FREQ_LABEL"
+msgid "Scanning frequency"
+msgstr "Fréquence du scan"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_CHECKED_LABEL"
+msgid "Frequencies checked"
+msgstr "Fréquences vérifiées"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_FOUND_LABEL"
+msgid "Sites found"
+msgstr "Sites trouvés"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_PARTIAL_LABEL"
+msgid "Partial detections"
+msgstr "Détections partielles"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_DROPPED_LABEL"
+msgid "Results dropped"
+msgstr "Résultats écartés"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_SCANNING"
+msgid "Scanning"
+msgstr "Scan en cours"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_FAILED"
+msgid "Failed"
+msgstr "Échec"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_DONE"
+msgid "Done - RX only"
+msgstr "Fini - RX seul"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_OBS_FREQ"
+msgid "Observed frequency"
+msgstr "Fréquence observée"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_NAC"
+msgid "NAC"
+msgstr "NAC"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_WACN"
+msgid "WACN"
+msgstr "WACN"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_SYS"
+msgid "System ID"
+msgstr "ID système"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_RFSS"
+msgid "RFSS"
+msgstr "RFSS"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_SITE"
+msgid "Site ID"
+msgstr "ID site"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_LRA"
+msgid "LRA"
+msgstr "LRA"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_SSC"
+msgid "Service class"
+msgstr "Classe de service"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_CHANNEL"
+msgid "Control channel"
+msgstr "Canal de contrôle"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_ADVERTISED"
+msgid "Advertised frequency"
+msgstr "Fréquence annoncée"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_RSSI"
+msgid "RSSI"
+msgstr "RSSI"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_VALID"
+msgid "Valid blocks"
+msgstr "Blocs valides"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_INVALID"
+msgid "CRC failures"
+msgstr "Erreurs CRC"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_PLAN"
+msgid "Plan"
+msgstr "Plan"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_SPACING"
+msgid "Spacing (Hz)"
+msgstr "Espacement (Hz)"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_PLAN_PARAMS"
+msgid "Offset raw / slots"
+msgstr "Décalage brut / slots"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_NEIGHBOR"
+msgid "Advertised neighbor"
+msgstr "Voisin annoncé"
+
+#: core/ui/ui_menus.c
+msgctxt "DISC_SECONDARY"
+msgid "Secondary CC"
+msgstr "CC secondaire"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_VALUE_BACKLIGHT_10S_DIM"

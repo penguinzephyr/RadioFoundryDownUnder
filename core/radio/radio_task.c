@@ -100,6 +100,9 @@ static volatile uint32_t shared_serial;
 static volatile bool power_off_busy;	// radio_req_power_off until the radio core is done
 static volatile bool power_off_wanted;	// published view.power_off
 static SemaphoreHandle_t view_lock;
+#if CONFIG_P25_DISCOVERY
+static SemaphoreHandle_t discovery_lock;
+#endif
 static QueueHandle_t requests;
 
 static volatile uint32_t req_handled, req_dropped;
@@ -272,6 +275,9 @@ static void radio_task(void *arg)
 	TickType_t tick_period = pdMS_TO_TICKS(RADIO_TICK_MS);
 	TickType_t next_poll = xTaskGetTickCount() + period;
 	TickType_t next_tick = xTaskGetTickCount() + tick_period;
+#if CONFIG_P25_DISCOVERY
+	bool deferred_settings = false;
+#endif
 
 	for (;;) {
 		TickType_t due = (int32_t)(next_tick - next_poll) < 0 ? next_tick : next_poll;
@@ -281,6 +287,18 @@ static void radio_task(void *arg)
 		if (xQueueReceive(requests, &req, left > 0 ? (TickType_t)left : 0) == pdTRUE) {
 			do {
 				req_handled++;
+#if CONFIG_P25_DISCOVERY
+				if (req.type == RREQ_P25_DISCOVERY || sm.discovery_held) {
+					if (req.type == RREQ_SETTINGS) deferred_settings = true;
+#if CONFIG_DMR
+					if (req.type == RREQ_WAKE) wake_posted = false;
+#endif
+					xSemaphoreTake(discovery_lock, portMAX_DELAY);
+					radio_sm_request(&sm, &req, hal_millis());
+					xSemaphoreGive(discovery_lock);
+					continue;
+				}
+#endif
 				if (req.type == RREQ_WAKE) {
 #if CONFIG_DMR
 					wake_posted = false;
@@ -322,13 +340,23 @@ static void radio_task(void *arg)
 		}
 		TickType_t now = xTaskGetTickCount();
 		if (woken || (int32_t)(now - next_tick) >= 0) {
+#if CONFIG_P25_DISCOVERY
+			bool discovery_locked = sm.discovery_held;
+			if (discovery_locked) xSemaphoreTake(discovery_lock, portMAX_DELAY);
+#endif
 			radio_sm_tick(&sm, hal_millis());
+#if CONFIG_P25_DISCOVERY
+			if (discovery_locked) xSemaphoreGive(discovery_lock);
+#endif
 			next_tick += tick_period;
 			if (woken || (int32_t)(now - next_tick) >= 0) {
 				next_tick = now + tick_period;	// a wake's tick counts as the next one
 			}
 		}
 		#if CONFIG_SATELLITE_TLE
+#if CONFIG_P25_DISCOVERY
+		if (!sm.discovery_held)
+#endif
 		satellite_run(hal_millis());
 		#endif
 		if ((int32_t)(now - next_poll) >= 0) {
@@ -341,6 +369,12 @@ static void radio_task(void *arg)
 				next_poll = now + period;
 			}
 		}
+#if CONFIG_P25_DISCOVERY
+		if (!sm.discovery_held && deferred_settings) {
+			apply_pending_settings();
+			deferred_settings = false;
+		}
+#endif
 		publish();
 	}
 }
@@ -383,6 +417,10 @@ void radio_core_start(void)
 	dmr_emergency_set_lock(data_lock, data_unlock);	// the same short copies
 #endif
 	view_lock = xSemaphoreCreateMutex();
+#if CONFIG_P25_DISCOVERY
+	discovery_lock = xSemaphoreCreateMutex();
+	configASSERT(discovery_lock != NULL);
+#endif
 	requests = xQueueCreate(RADIO_QUEUE_LEN, sizeof(radio_req_t));
 	configASSERT(view_lock != NULL && requests != NULL);
 #if CONFIG_SATELLITE_TLE
@@ -432,6 +470,32 @@ void radio_get_view(radio_view_t *v)
 	xSemaphoreGive(view_lock);
 }
 
+#if CONFIG_P25_DISCOVERY
+void radio_discovery_status(p25_discovery_status_t *out)
+{
+	memset(out, 0, sizeof *out);
+	if (!discovery_lock) return;
+	xSemaphoreTake(discovery_lock, portMAX_DELAY);
+	p25_discovery_status(out);
+	xSemaphoreGive(discovery_lock);
+}
+bool radio_discovery_result(unsigned index, p25_discovery_site_t *out)
+{
+	if (!discovery_lock) return false;
+	xSemaphoreTake(discovery_lock, portMAX_DELAY);
+	bool ok = p25_discovery_result(index, out);
+	xSemaphoreGive(discovery_lock);
+	return ok;
+}
+bool radio_discovery_detail(unsigned site, unsigned index, p25_discovery_detail_t *out)
+{
+	if (!discovery_lock) return false;
+	xSemaphoreTake(discovery_lock, portMAX_DELAY);
+	bool ok = p25_discovery_detail(site, index, out);
+	xSemaphoreGive(discovery_lock);
+	return ok;
+}
+#endif
 void radio_get_channel_profile(channel_t *ch)
 {
 	if (ch == NULL)
@@ -717,6 +781,9 @@ static void post_pair(uint8_t type, int32_t arg, uint32_t arg2, TickType_t wait)
 	send(&req, wait);
 }
 
+#if CONFIG_P25_DISCOVERY
+void radio_req_discovery(uint32_t start, uint32_t end) { post_pair(RREQ_P25_DISCOVERY, (int32_t)start, end, pdMS_TO_TICKS(50)); }
+#endif
 #if CONFIG_DMR || CONFIG_P25 || CONFIG_NXDN
 void radio_req_mode(uint8_t mode) { post(RREQ_MODE, mode, 0); }
 #endif

@@ -6408,11 +6408,18 @@ void ui_crash_tick(uint32_t now_ms)
 
 // Every tool keeps its number on every radio and build, so a key path (OK 6 7: Diagnostics; tests/hil/test_ui.py and the
 // user guide) is the same everywhere. A build without diagnostics skips 7, and one without satellite skips 9.
-enum { T_SCAN, T_POSITION, T_HOTSPOT, T_USB_NET, T_SFR, T_ROAM, T_DIAG, T_APRS, T_SATELLITE, T_ZONE_OFFER, T_COUNT };
+enum { T_SCAN, T_POSITION, T_HOTSPOT, T_USB_NET, T_SFR, T_ROAM, T_DIAG, T_APRS, T_SATELLITE, T_ZONE_OFFER, T_DISCOVERY, T_COUNT };
 
 // A tool this build doesn't have is left out of the list
 static bool tool_shown(uint16_t i)
 {
+	if (i == T_DISCOVERY) {
+#if CONFIG_P25_DISCOVERY
+		return board.air != NULL && (feats() & UI_FEAT_P25) != 0;
+#else
+		return false;
+#endif
+	}
 #if CONFIG_ZONE_SHARE
 	if (i == T_ZONE_OFFER)
 		return offer_waiting();	// 0 on the keypad: only while another radio's zone waits
@@ -6463,12 +6470,12 @@ static void tools_item(uint16_t row, ui_item_t *it)
 	static const tr_id_t names[] = { TRN(WORD_SCAN, "Scan"), TRN(TITLE_POSITION, "Position"), TRN(TITLE_HOTSPOT, "Hotspot"),
 					 TRN(TOOLS_ROW_USB_NETWORK, "USB network"), TRN(TOOLS_ROW_SFR, "Single-freq repeater"),
 					 TRN(TITLE_ROAMING, "Roaming"), TRN(TITLE_DIAGNOSTICS, "Diagnostics"), TRX(WORD_APRS, "APRS"),
-					 TRN(SATELLITE_2, "Satellite"), TRN(TOOLS_ROW_SHARES_RECEIVED, "Zones/Chs Received") };
+					 TRN(SATELLITE_2, "Satellite"), TRN(TOOLS_ROW_SHARES_RECEIVED, "Zones/Chs Received"), TRN(DISC_TITLE, "P25 Site Finder") };
 	uint16_t i = tools_row(row);
 	if (i >= T_COUNT)
 		return;
 	str_copy(it->label, sizeof it->label, tr(names[i]));
-	item_num(it, (uint16_t)(i + 1u));	// the tool's own number, not its row (see the enum)
+	if (i != T_DISCOVERY) item_num(it, (uint16_t)(i + 1u));	// the tool's own number, not its row (see the enum)
 	sbuf_t b;
 	sb_init(&b, it->value, sizeof it->value);
 	switch (i) {
@@ -6554,6 +6561,9 @@ static void tools_select(uint16_t row, bool hold)
 	case T_APRS: ui_push(SCR_APRS, 0); break;
 	case T_ZONE_OFFER: ui_push(SCR_OFFER, 0); break;
 	case T_SATELLITE: ui_push(SCR_SATELLITE_PASSES, 0); break;
+#if CONFIG_P25_DISCOVERY
+	case T_DISCOVERY: ui_push(SCR_P25_DISCOVERY, 0); break;
+#endif
 	default: break;
 	}
 }
@@ -6563,6 +6573,172 @@ static const ui_scr_def_t tools_screen = {
 	.hint_fn = tools_hint,
 	.count = tools_count, .item = tools_item, .select = tools_select,
 };
+
+#if CONFIG_P25_DISCOVERY
+static uint32_t disc_start = P25_DISCOVERY_START, disc_end = P25_DISCOVERY_END;
+static uint8_t disc_edit, disc_digits_len;
+static char disc_digits[12];
+static int disc_site = -1;
+enum { DISC_RUN, DISC_START, DISC_END, DISC_STEP, DISC_FREQ, DISC_CHECKED, DISC_FOUND, DISC_PARTIAL, DISC_DROPPED, DISC_ROWS };
+enum { DS_FREQ, DS_NAC, DS_WACN, DS_SYS, DS_RFSS, DS_SITE, DS_LRA, DS_SSC, DS_CHANNEL, DS_ADVERTISED, DS_RSSI, DS_VALID, DS_INVALID, DS_ROWS };
+static void disc_enter(void) { disc_edit = 0; disc_site = -1; }
+static void disc_leave(void) { disc_edit = 0; disc_site = -1; radio_req_discovery(0, 0); }
+static uint16_t disc_count(void)
+{
+	p25_discovery_status_t st;
+	radio_discovery_status(&st);
+	if (disc_site < 0) return DISC_ROWS + st.count;
+	p25_discovery_detail_t d;
+	uint16_t n = 0;
+	while (radio_discovery_detail((unsigned)disc_site, n, &d)) ++n;
+	return DS_ROWS + n * 3u;
+}
+// Resolve an advertised channel only with a plan learned for this site.
+static uint32_t disc_channel_hz(unsigned site, uint16_t ch)
+{
+	p25_discovery_detail_t d;
+	for (unsigned i = 0; radio_discovery_detail(site, i, &d); ++i) {
+		if (d.kind != P25_TSBK_IDEN || d.u.plan.id != ch >> 12 || !d.u.plan.base ||
+		    !d.u.plan.spacing || !d.u.plan.slots) continue;
+		uint64_t hz = (uint64_t)d.u.plan.base * 5u + (uint32_t)((ch & 0xFFFu) / d.u.plan.slots) * d.u.plan.spacing * 125u;
+		if (hz <= UINT32_MAX) return (uint32_t)hz;
+	}
+	return 0;
+}
+static void disc_item(uint16_t i, ui_item_t *it)
+{
+	p25_discovery_status_t st;
+	radio_discovery_status(&st);
+	sbuf_t b, l;
+	sb_init(&b, it->value, sizeof it->value);
+	sb_init(&l, it->label, sizeof it->label);
+	if (disc_site < 0) {
+		static const tr_id_t names[] = { TRN(DISC_RUN_LABEL, "RX-only scan"), TRN(DISC_START_LABEL, "Start frequency"),
+			TRN(DISC_END_LABEL, "End frequency"), TRN(DISC_STEP_LABEL, "Step"), TRN(DISC_FREQ_LABEL, "Scanning frequency"),
+			TRN(DISC_CHECKED_LABEL, "Frequencies checked"), TRN(DISC_FOUND_LABEL, "Sites found"), TRN(DISC_PARTIAL_LABEL, "Partial detections"), TRN(DISC_DROPPED_LABEL, "Results dropped") };
+		if (i < DISC_ROWS) {
+			sb_str(&l, tr(names[i]));
+			switch (i) {
+			case DISC_RUN: sb_str(&b, st.scanning ? TR(DISC_SCANNING, "Scanning") : st.failed ? TR(DISC_FAILED, "Failed") :
+				st.held ? TR(DISC_DONE, "Done - RX only") : TR(VALUE_OFF, "Off")); break;
+			case DISC_START: case DISC_END:
+				if (disc_edit == i + 1u) sb_str(&b, disc_digits);
+				else sb_freq(&b, i == DISC_START ? disc_start : disc_end); break;
+			case DISC_STEP: sb_str(&b, "6.25 kHz"); break;
+			case DISC_FREQ: if (st.hz) sb_freq(&b, st.hz); break;
+			case DISC_CHECKED:
+				sb_u32(&b, st.checked, 1);
+				if (st.start && st.end >= st.start) {
+					sb_chr(&b, '/'); sb_u32(&b, (st.end - st.start) / P25_DISCOVERY_STEP + 1u, 1);
+				}
+				break;
+			case DISC_FOUND: sb_u32(&b, st.count, 1); break;
+			case DISC_PARTIAL: sb_u32(&b, st.partial, 1); break;
+			case DISC_DROPPED: sb_u32(&b, st.dropped, 1); break;
+			}
+		} else {
+			p25_discovery_site_t site;
+			if (radio_discovery_result(i - DISC_ROWS, &site)) {
+				sb_freq(&l, site.hz); sb_hex(&b, site.sysid, 3); sb_chr(&b, '/');
+				sb_u32(&b, site.rfss, 1); sb_chr(&b, '/'); sb_u32(&b, site.site, 1);
+			}
+		}
+		return;
+	}
+	p25_discovery_site_t s;
+	if (!radio_discovery_result((unsigned)disc_site, &s)) return;
+	static const tr_id_t labels[] = { TRN(DISC_OBS_FREQ, "Observed frequency"), TRN(DISC_NAC, "NAC"), TRN(DISC_WACN, "WACN"),
+		TRN(DISC_SYS, "System ID"), TRN(DISC_RFSS, "RFSS"), TRN(DISC_SITE, "Site ID"), TRN(DISC_LRA, "LRA"),
+		TRN(DISC_SSC, "Service class"), TRN(DISC_CHANNEL, "Control channel"), TRN(DISC_ADVERTISED, "Advertised frequency"), TRN(DISC_RSSI, "RSSI"),
+		TRN(DISC_VALID, "Valid blocks"), TRN(DISC_INVALID, "CRC failures") };
+	if (i < DS_ROWS) {
+		sb_str(&l, tr(labels[i]));
+		switch (i) {
+		case DS_FREQ: sb_freq(&b, s.hz); break;
+		case DS_NAC: sb_hex(&b, s.nac, 3); break;
+		case DS_WACN: sb_hex(&b, s.wacn, 5); break;
+		case DS_SYS: sb_hex(&b, s.sysid, 3); break;
+		case DS_RFSS: sb_u32(&b, s.rfss, 1); break;
+		case DS_SITE: sb_u32(&b, s.site, 1); break;
+		case DS_LRA: sb_u32(&b, s.lra, 1); break;
+		case DS_SSC: sb_hex(&b, s.ssc, 2); break;
+		case DS_CHANNEL: sb_hex(&b, s.channel, 4); break;
+		case DS_ADVERTISED: if (s.advertised_hz) sb_freq(&b, s.advertised_hz); else sb_chr(&b, '-'); break;
+		case DS_RSSI: if (s.rssi) sb_i32(&b, s.rssi); else sb_chr(&b, '-'); break;
+		case DS_VALID: sb_u32(&b, s.valid, 1); break;
+		case DS_INVALID: sb_u32(&b, s.invalid, 1); break;
+		}
+		return;
+	}
+	p25_discovery_detail_t d;
+	unsigned row = (i - DS_ROWS) % 3u;
+	if (!radio_discovery_detail((unsigned)disc_site, (i - DS_ROWS) / 3u, &d)) return;
+	if (d.kind == P25_TSBK_IDEN) {
+		if (row == 0) {
+			sb_str(&l, TR(DISC_PLAN, "Plan")); sb_chr(&l, ' '); sb_u32(&l, d.u.plan.id, 1);
+			if (d.u.plan.base <= UINT32_MAX / 5u) sb_freq(&b, d.u.plan.base * 5u);
+		} else if (row == 1) {
+			sb_str(&l, TR(DISC_SPACING, "Spacing (Hz)")); sb_u32(&b, d.u.plan.spacing * 125u, 1);
+		} else {
+			sb_str(&l, TR(DISC_PLAN_PARAMS, "Offset raw / slots")); sb_i32(&b, d.u.plan.tx_off);
+			sb_chr(&b, '/'); sb_u32(&b, d.u.plan.slots, 1);
+		}
+	} else if (d.kind == P25_TSBK_ADJ) {
+		if (row == 0) {
+			sb_str(&l, TR(DISC_NEIGHBOR, "Advertised neighbor"));
+			sb_u32(&b, d.u.neighbor.rfss, 1); sb_chr(&b, '/'); sb_u32(&b, d.u.neighbor.site, 1);
+		} else if (row == 1) { sb_str(&l, TR(DISC_SYS, "System ID")); sb_hex(&b, d.u.neighbor.sysid, 3); }
+		else {
+			uint32_t hz = disc_channel_hz((unsigned)disc_site, d.u.neighbor.ch);
+			sb_str(&l, TR(DISC_CHANNEL, "Control channel")); sb_chr(&l, ' '); sb_hex(&l, d.u.neighbor.ch, 4);
+			if (hz) sb_freq(&b, hz); else sb_chr(&b, '-');
+		}
+	} else {
+		sb_str(&l, TR(DISC_SECONDARY, "Secondary CC"));
+		if (row == 0) { sb_u32(&b, d.u.secondary.rfss, 1); sb_chr(&b, '/'); sb_u32(&b, d.u.secondary.site, 1); }
+		else {
+			uint16_t ch = d.u.secondary.ch[row - 1u];
+			uint32_t hz = ch ? disc_channel_hz((unsigned)disc_site, ch) : 0;
+			if (ch) { sb_chr(&l, ' '); sb_hex(&l, ch, 4); }
+			if (hz) sb_freq(&b, hz); else sb_chr(&b, '-');
+		}
+	}
+}
+static void disc_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	if (disc_site >= 0) return;
+	p25_discovery_status_t st;
+	radio_discovery_status(&st);
+	if (i == DISC_RUN) radio_req_discovery(st.held ? 0 : disc_start, disc_end);
+	else if (!st.held && (i == DISC_START || i == DISC_END)) {
+		disc_edit = (uint8_t)(i + 1u); disc_digits_len = 0; disc_digits[0] = 0;
+	} else if (i >= DISC_ROWS) { disc_site = i - DISC_ROWS; ui_frame()->focus = ui_frame()->top = 0; }
+	ui_dirty();
+}
+static bool disc_key(const input_event_t *ev)
+{
+	if (ev->gesture != GESTURE_PRESS) return disc_edit != 0;
+	if (disc_site >= 0 && ev->action == ACT_BACK) {
+		disc_site = -1; ui_frame()->focus = ui_frame()->top = 0; ui_dirty(); return true;
+	}
+	if (!disc_edit) return false;
+	if (ev->action >= ACT_DIGIT_0 && ev->action <= ACT_DIGIT_9)
+		ui_freq_entry_digit(disc_digits, &disc_digits_len, (char)('0' + ev->action - ACT_DIGIT_0));
+	else if (ev->action == ACT_BACK) {
+		if (disc_digits_len) disc_digits[--disc_digits_len] = 0; else disc_edit = 0;
+	} else if (ev->action == ACT_SELECT) {
+		uint32_t hz = ui_freq_entry_hz(disc_digits, disc_digits_len);
+		if (hz) { if (disc_edit == DISC_START + 1u) disc_start = hz; else disc_end = hz; disc_edit = 0; }
+	}
+	ui_dirty();
+	return true;
+}
+static const ui_scr_def_t disc_screen = {
+	.name = "p25-discovery", .flags = SF_LIST | SF_FIELD | SF_NO_STRIP, .prefix = TRN(DISC_TITLE, "P25 Site Finder"),
+	.count = disc_count, .item = disc_item, .select = disc_select, .key = disc_key, .enter = disc_enter, .leave = disc_leave,
+};
+#endif
 
 // ======================= Settings by intent (information-architecture.md 6) =======================
 // CONFIG_UI_SETTINGS=n leaves the whole menu out (the settings keep their stored values; qdmr sets them)
@@ -8245,6 +8421,9 @@ static const ui_scr_def_t cpf_screen = {
 };
 
 const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
+#if CONFIG_P25_DISCOVERY
+	[SCR_P25_DISCOVERY] = &disc_screen,
+#endif
 	[SCR_HOME] = &home_screen, [SCR_QUICK] = &quick_screen, [SCR_HUB] = &hub_screen,
 	[SCR_FIND] = &ui_find_screen, [SCR_ACTIONS] = &actions_screen, [SCR_CONTACTS] = &contacts_screen,
 	[SCR_MESSAGES] = &messages_screen, [SCR_MESSAGE] = &message_screen, [SCR_COMPOSE] = &compose_screen,

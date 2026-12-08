@@ -32,6 +32,9 @@
 #if CONFIG_DMR_AES
 #include "radio/radio_aes.h"
 #endif
+#if CONFIG_P25_DISCOVERY
+#include "p25/p25_discovery.h"
+#endif
 #include "radio/beep.h"	// beep_t (beep_play only with CONFIG_BEEP)
 #include "radio/spk_aux.h"
 #include "radio/sigtone.h"
@@ -1006,6 +1009,9 @@ static void satellite_apply_pending(radio_sm_t *sm, uint32_t now_ms);
 
 static void tune(radio_sm_t *sm, uint32_t now_ms)
 {
+#if CONFIG_P25_DISCOVERY
+	if (sm->discovery_held) return;
+#endif
 	#if CONFIG_SATELLITE_TLE
 	if ((sm->satellite_session || (sm->satellite_pending && sm->satellite_restore_config_pending)) &&
 	    !satellite_same_channel(sm)) {
@@ -1600,7 +1606,11 @@ static bool sfr_repeats_now(void)
 // can't key there would
 static bool tx_held(const radio_sm_t *sm)
 {
-	return sm->set.tx_inhibit || (board_hwopt_pending() != NULL) || (sm->batt.level == BATT_CRITICAL);
+	return sm->set.tx_inhibit ||
+#if CONFIG_P25_DISCOVERY
+	       sm->discovery_held ||
+#endif
+	       (board_hwopt_pending() != NULL) || (sm->batt.level == BATT_CRITICAL);
 }
 
 static bool key_tx(const radio_sm_t *sm, uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *tone)
@@ -9424,8 +9434,117 @@ static void bench_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_m
 }
 #endif
 
+#if CONFIG_P25_DISCOVERY
+static bool discovery_tune(radio_sm_t *sm, uint32_t now)
+{
+	static const subtone_t none = { TONE_NONE, 0 };
+	p25_discovery_status_t st;
+	p25_discovery_status(&st);
+	sm->discovery_open = false;
+	sm->discovery_since = now;
+	return board.radio->rx(st.hz, RADIO_BW_12K5, &none);
+}
+
+static void discovery_leave(radio_sm_t *sm, uint32_t now)
+{
+	p25_discovery_stop();
+	sm->discovery_open = sm->discovery_held = sm->discovery_exit = false;
+	tune(sm, now);
+	changed(sm);
+}
+
+static void discovery_enter(radio_sm_t *sm, uint32_t start, uint32_t end, uint32_t now)
+{
+	if (sm->discovery_held || sm->hotspot || BENCH_HELD(sm) || sm->ptt || sm->view.state == RS_TX ||
+	#if CONFIG_DMR
+	    sm->dmr_keyed ||
+#endif
+	    sm->air_keyed || codeplug_kind_trunked(sm->view.ch.kind) ||
+#if CONFIG_POCSAG
+	    sm->pager_held ||
+#endif
+#if CONFIG_SATELLITE_TLE
+	    sm->satellite_session || sm->satellite_pending ||
+#endif
+	    sm->view.scan || start > end || (end - start) % P25_DISCOVERY_STEP ||
+	    !board_in_band(start, false) || !board_in_band(end, false) ||
+	    radio_listen_band(start) || radio_listen_band(end) ||
+	    !p25_discovery_begin(board.air, start, end)) {
+		if (!sm->discovery_held) { p25_discovery_fail(); changed(sm); }
+		return;
+	}
+	sm->discovery_held = true;
+	aprs_rf_abort(sm, now);
+	roam_cancel(sm, now);
+	end_reception(sm, now);
+#if CONFIG_APRS_RX
+	aprs_rx_release();
+#endif
+#if CONFIG_SFR_CWID
+	cw_cancel(sm);
+#endif
+#if CONFIG_BCAST_FM
+	bcast_power(sm, false);
+	sm->view.bcast = sm->view.bcast_fault = false;
+#endif
+	dmr_end(sm);
+	sm->board_mode = RADIO_MODE_DMR;
+	board.radio->set_mode(RADIO_MODE_DMR);
+	sm->view.state = RS_IDLE;
+	sm->view.monitor = false;
+	outputs(sm);
+	if (!discovery_tune(sm, now)) p25_discovery_fail();
+	changed(sm);
+}
+
+static void discovery_tick(radio_sm_t *sm, uint32_t now)
+{
+	p25_discovery_status_t st;
+	p25_discovery_status(&st);
+	if (!st.scanning) return; // still RX-only until explicit exit
+	if (!sm->discovery_open) {
+		if (now - sm->discovery_since < 50u) return;
+		if (!p25_discovery_open()) { p25_discovery_fail(); changed(sm); return; }
+		sm->discovery_open = true;
+		sm->discovery_since = now;
+		return;
+	}
+	uint32_t dwell = p25_discovery_signal() ? 4000u : 200u;
+	if (now - sm->discovery_since < dwell) return;
+	radio_status_t rx_status = {0};
+	if (board.radio->status) board.radio->status(&rx_status);
+	p25_discovery_finish_frequency(rx_status.rssi_dbm);
+	sm->discovery_open = false;
+	p25_discovery_status(&st);
+	if (st.scanning && (!board_in_band(st.hz, false) || radio_listen_band(st.hz) || !discovery_tune(sm, now)))
+		p25_discovery_fail();
+	changed(sm);
+}
+#endif
+
 void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 {
+#if CONFIG_P25_DISCOVERY
+	if (req->type == RREQ_P25_DISCOVERY) {
+		if (req->arg > 0) discovery_enter(sm, (uint32_t)req->arg, req->arg2, now_ms);
+		else if (sm->discovery_held) {
+			if (sm->ptt) { p25_discovery_cancel(); sm->discovery_exit = true; changed(sm); }
+			else discovery_leave(sm, now_ms);
+		}
+		return;
+	}
+	if (sm->discovery_held) {
+		if (req->type == RREQ_PTT) {
+			sm->ptt = req->arg != 0;
+			if (!sm->ptt && sm->discovery_exit) discovery_leave(sm, now_ms);
+		}
+		if (req->type == RREQ_POWER_OFF) {
+			sm->power_off_req = req->arg == 0;
+			sm->power_off_busy = false;
+		}
+		return;
+	}
+#endif
 	sm->led_now = now_ms;
 	uint8_t flags = req->type < RREQ_COUNT ? req_flags[req->type] : 0;
 	if ((flags & (RQ_ALERT | RQ_KEEP_APRS)) == 0) {
@@ -9979,6 +10098,13 @@ static int16_t rssi_held(radio_sm_t *sm, int16_t rssi_dbm)
 
 void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 {
+#if CONFIG_P25_DISCOVERY
+	if (sm->discovery_held) {
+		follow_volume(sm);
+		battery_poll(sm, now_ms);
+		return;
+	}
+#endif
 	radio_status_t st;
 	sm->led_now = now_ms;
 	if (sm->led_timed || sm->deny_led || ptt_line_stuck()) {
@@ -10313,6 +10439,12 @@ static void t3_kv_retry(radio_sm_t *sm)
 
 void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms)
 {
+#if CONFIG_P25_DISCOVERY
+	if (sm->discovery_held) {
+		discovery_tick(sm, now_ms);
+		return;
+	}
+#endif
 	sm->led_now = now_ms;
 	if (codeplug_kv_serial() != kv_seen) {
 #if CONFIG_DMR_AES

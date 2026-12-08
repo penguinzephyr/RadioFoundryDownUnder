@@ -832,3 +832,20 @@ def test_factory_reset(home):
     assert as_int(s.get("settings.failures"), 0) == 0, s
     # The channel position goes back to the default (another zone), so the zone count says the codeplug stayed
     assert r.core().get("zone_count") == zones, "the codeplug changed"
+
+@pytest.mark.feature("p25_discovery")
+def test_p25_discovery_menu(home):
+    """Open the passive finder without starting a frequency sweep."""
+    r = home
+    if "P25_DISCOVERY" not in r.features():
+        skip("not_built", "built without CONFIG_P25_DISCOVERY")
+    r.press("ok")
+    wait_screen(r, "hub")
+    r.press("6")
+    v = wait_screen(r, "tools")
+    for _ in range(as_int(v["ui.count"]) - 1):
+        r.press("down")
+    r.press("ok")
+    wait_screen(r, "p25-discovery")
+    r.press("back")
+    wait_screen(r, "tools")

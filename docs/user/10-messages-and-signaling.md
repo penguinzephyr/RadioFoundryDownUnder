@@ -149,3 +149,14 @@ codeplug, so the [Codeplug Editor](04-programming.md) can set it too.
 LRRP answers location requests from a dispatcher. A radio without GPS ([Radio reference](23-radios.md)) answers "no
 fix". Periodic reports go 30 s to 1 day apart, whatever the dispatcher asks. **Settings > Location > Answer GPS
 requests** turns the answers off.
+
+## P25 Site Finder
+
+On builds with the optional P25 discovery feature, open **Tools > P25 Site Finder** from a normal FM, DMR or
+conventional P25 channel. Stop other receiver services first. Set the start and end frequencies (default 400–430 MHz,
+6.25 kHz step), then select **RX-only scan**. A sweep can take 20 minutes or more. Confirmed control channels appear
+below the counters; select a result to view the NAC, WACN, system, RFSS, site, signal level, received and advertised
+frequency, and any decoded channel plans, neighbors and secondary control channels. Neighbor advertisements are
+not independent reception confirmations. Results are held in RAM until the next scan or power cycle.
+Select the scan row again or leave the finder to restore ordinary radio operation. The finder never transmits,
+registers, affiliates, or follows voice calls. It remains receive-only after the sweep completes until exit.

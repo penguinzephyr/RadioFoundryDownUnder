@@ -497,7 +497,28 @@ static bool s_hw_line(uint8_t i, uint8_t *role, char *buf, uint8_t len)
 	return true;
 }
 
+#if CONFIG_P25_DISCOVERY
+static const hal_air_t sim_discovery_air = {0};
+static p25_discovery_status_t disc_sim;
+void radio_req_discovery(uint32_t start, uint32_t end)
+{
+	if (start) disc_sim = (p25_discovery_status_t){ .start = start, .end = end, .hz = start, .held = true, .scanning = true, .count = 1 };
+	else disc_sim.held = disc_sim.scanning = false;
+}
+void radio_discovery_status(p25_discovery_status_t *out) { *out = disc_sim; }
+bool radio_discovery_result(unsigned index, p25_discovery_site_t *out)
+{
+	if (index || !disc_sim.count) return false;
+	*out = (p25_discovery_site_t){ .hz = 419725000, .nac = 0x293, .wacn = 0xA4C21, .sysid = 0x2F3,
+		.rfss = 1, .site = 7, .valid = 100, .rssi = -83 };
+	return true;
+}
+bool radio_discovery_detail(unsigned site, unsigned index, p25_discovery_detail_t *out) { (void)site; (void)index; (void)out; return false; }
+#endif
 board_t board = {
+#if CONFIG_P25_DISCOVERY
+	.air = &sim_discovery_air,
+#endif
 	.name = "Simulator", .bands = bands, .band_count = 3, .power_count = 9, .power_names = power_names,
 	.power_default = 4, .display = &disp, .power = &power, .afsk = &afsk, .vocoder = &vocoder,
 	.system = &sim_system, .hw_line = s_hw_line,
@@ -2660,6 +2681,9 @@ void ui_svc_next_aes_key(channel_t *c)
 
 void sim_reset(const sim_geom_t *g, sim_map_t map)
 {
+#if CONFIG_P25_DISCOVERY
+	memset(&disc_sim, 0, sizeof disc_sim);
+#endif
 	emergency_on = false;
 	sim_foreign = sim_held = false;
 	disp.width = g->w;
