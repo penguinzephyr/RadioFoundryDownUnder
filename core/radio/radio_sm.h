@@ -401,7 +401,7 @@ typedef struct {
 	const pocsag_tx_page_t *pager_tx_page;	// radio task holds the request until the session closes
 	pager_tx_settings_t pager_tx_settings;
 	uint32_t pager_tx_ready_ms;
-	uint16_t pager_tx_bit;
+	uint16_t pager_tx_symbol;
 	bool pager_tx_open;
 	uint8_t pager_tx_events;
 #endif

@@ -7711,7 +7711,7 @@ static void bench_tick(radio_sm_t *sm, uint32_t now_ms)
 	}
 }
 #if CONFIG_PAGER_TX
-// The same continuous profile as the bench encoder, at 1200 or 2400 bits/s.
+// The same continuous profile as the bench encoder, with firmware timing for all three paging rates.
 static const air_profile_t pager_tx_profile = {
 	.sym_rate = 4800, .levels = 2, .shape = AIR_SHAPE_NRZ,
 	.dev_outer_hz = 4500, .timing = AIR_TIMING_CONTINUOUS, .idle = 0xFF,
@@ -7738,34 +7738,48 @@ static void pager_tx_event(const air_event_t *event, void *ctx)
 				 __ATOMIC_RELEASE);
 }
 
+static unsigned pager_tx_symbols(const radio_sm_t *sm)
+{
+	unsigned baud = sm->pager_tx_settings.baud;
+	unsigned bits = 32u * sm->pager_tx_page->count;
+	return (bits * pager_tx_profile.sym_rate + baud - 1u) / baud;
+}
+
 static void pager_tx_fill(radio_sm_t *sm)
 {
 	const hal_air_t *air = board.air;
-	unsigned end = 32u * sm->pager_tx_page->count;
-	unsigned at = sm->pager_tx_bit;
-	unsigned repeat = pager_tx_profile.sym_rate / sm->pager_tx_settings.baud;
+	unsigned end = pager_tx_symbols(sm);
+	unsigned at = sm->pager_tx_symbol;
+	unsigned baud = sm->pager_tx_settings.baud;
+	unsigned rate = pager_tx_profile.sym_rate;
+	// Round each bit boundary to the nearest modem symbol. At 512 baud, eight bits take 75 symbols.
+	unsigned pos = at * baud + (baud - 1u) / 2u;
+	unsigned bit = pos / rate;
+	unsigned phase = pos % rate;
 	while (at < end && air->tx_space()) {
 		air_tx_chunk_t chunk = { 0 };
 		unsigned n = end - at;
-		if (n > air->tx_chunk_syms / repeat)
-			n = air->tx_chunk_syms / repeat;
-		chunk.nsyms = (uint16_t)(repeat * n);
+		if (n > air->tx_chunk_syms)
+			n = air->tx_chunk_syms;
+		chunk.nsyms = (uint16_t)n;
 		if (at + n == end)
 			chunk.flags = AIR_TX_LAST;
 		for (unsigned i = 0; i < n; i++) {
-			unsigned bit = at + i;
 			uint32_t word = sm->pager_tx_page->words[bit / 32u];
-			bool one = (word & (0x80000000u >> (bit % 32u))) != 0;
-			if (repeat == 4)
-				chunk.syms[i] = one ? 0xFF : 0x55;
-			else
-				chunk.syms[i / 2u] |= (one ? 0xFu : 0x5u) << (i % 2u ? 0 : 4);
+			unsigned symbol = (word & (0x80000000u >> (bit % 32u))) ? 3u : 1u;
+			chunk.syms[i / 4u] |= symbol << (6u - 2u * (i % 4u));
+			phase += baud;
+			if (phase >= rate) {
+				phase -= rate;
+				bit++;
+			}
 		}
 		if (!air->tx_queue(&chunk))
 			break;
 		at += n;
 	}
-	sm->pager_tx_bit = (uint16_t)at;
+	// A full queue can reject a chunk. Resume from the last accepted symbol on the next fill.
+	sm->pager_tx_symbol = (uint16_t)at;
 }
 
 static void pager_tx_finish(radio_sm_t *sm, bool sent, uint32_t now_ms)
@@ -7801,7 +7815,7 @@ static void pager_tx_start(radio_sm_t *sm, uint32_t now_ms)
 		pager_tx_fill(sm);
 		unsigned bits = 32u * sm->pager_tx_page->count;
 		unsigned duration = (bits * 1000u + settings->baud - 1u) / settings->baud;
-		if (sm->pager_tx_bit != 0)
+		if (sm->pager_tx_symbol != 0)
 			bench_key(sm, settings->hz, settings->power, false, (uint16_t)(duration + 1000u), now_ms);
 	}
 	if (!sm->bench_keyed)
@@ -7815,7 +7829,7 @@ void radio_sm_pager_tx(radio_sm_t *sm, pager_tx_settings_t settings,
 	changed(sm);
 	if (!radio_sm_pager_tx_available() || !page->count || sm->air_bench || sm->ptt ||
 	    sm->power_off_req || sm->view.state != RS_IDLE || sm->view.ch.mode != RADIO_MODE_FM ||
-	    (settings.baud != 1200 && settings.baud != 2400) || settings.power >= board.power_count ||
+	    (settings.baud != 512 && settings.baud != 1200 && settings.baud != 2400) || settings.power >= board.power_count ||
 	    tx_check_on(sm, settings.hz, false) != TXDENY_NONE)
 		return;
 #if CONFIG_SATELLITE_TLE
@@ -7836,7 +7850,7 @@ void radio_sm_pager_tx(radio_sm_t *sm, pager_tx_settings_t settings,
 	}
 	sm->pager_tx_page = page;
 	sm->pager_tx_settings = settings;
-	sm->pager_tx_bit = 0;
+	sm->pager_tx_symbol = 0;
 	sm->pager_tx_ready_ms = now_ms + 50u;	// let the receiver settle on the page frequency before carrier sensing
 	sm->view.pager_tx = PAGER_TX_SENDING;
 	changed(sm);
@@ -7853,7 +7867,7 @@ static void pager_tx_tick(radio_sm_t *sm, uint32_t now_ms)
 	if ((events & PAGE_UNDERRUN) || tx_held(sm) || !tx_limit_allows(sm->pager_tx_settings.hz)) {
 		pager_tx_finish(sm, false, now_ms);
 	} else if (events & PAGE_DONE) {
-		bool sent = (events & PAGE_STARTED) && sm->pager_tx_bit == 32u * sm->pager_tx_page->count;
+		bool sent = (events & PAGE_STARTED) && sm->pager_tx_symbol == pager_tx_symbols(sm);
 		pager_tx_finish(sm, sent, now_ms);
 	} else {
 		bench_tick(sm, now_ms);

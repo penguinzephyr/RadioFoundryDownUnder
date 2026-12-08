@@ -11,8 +11,7 @@ An output file is optional; all three paging rates can be encoded offline.
 The existing raw air debug-link bench (`CONFIG_AIR_RAW=y`, see [debuglink.md](debuglink.md#328-air))
 is the experimental RF transport. It needs a provider that accepts a continuous two-level 4800-symbol/s
 profile. Repeat each outer symbol four or two times for 1200 or 2400 bits/s respectively. The requested
-NRZ pulse shaping may be approximated by the provider's fixed filter. 512 bits/s is offline-only because
-4800 is not an integer multiple of 512. Nominal deviation is 4500 Hz; logical 1 is negative deviation
+NRZ pulse shaping may be approximated by the provider's fixed filter. The host bench tool supports 512 bits/s only for offline encoding. Nominal deviation is 4500 Hz; logical 1 is negative deviation
 and logical 0 positive. Inverted polarity is optional. RF deviation, waveform, timing and readable
 reception have not been validated on a physical radio.
 
@@ -20,8 +19,8 @@ reception have not been validated on a physical radio.
 
 `CONFIG_PAGER_TX=y` requires `CONFIG_AIR_RAW=y` and a provider that fits the continuous two-level profile.
 Custom Tools > Pager TX composes one page for a decimal RIC, function 3, and up to 40 printable ASCII characters.
-Its session settings default to 439.9875 MHz, 1200 bit/s, and the board's lowest power. Baud cycles between 1200 and
-2400 bit/s. Power cycles through the board's levels. The confirmation shows the frequency, baud, and power.
+Its session settings default to 439.9875 MHz, 1200 bit/s, and the board's lowest power. Baud cycles through 512, 1200, and 2400 bit/s. At 512 bit/s the firmware uses nine or ten modem symbols per bit,
+rounding each bit boundary to the nearest 4800-symbol/s tick. The timing error is at most half a modem symbol. Power cycles through the board's levels. The confirmation shows the frequency, baud, and power.
 The selected FM channel must allow transmission. The radio task tunes temporarily to the page frequency and applies
 the normal transmit band, inhibit, battery, and hardware checks. With busy-channel lockout enabled, a carrier on the
 page frequency prevents transmission. One bounded page is streamed through the raw-air provider. The modem returns

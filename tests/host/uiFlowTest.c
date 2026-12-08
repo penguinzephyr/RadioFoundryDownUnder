@@ -67,6 +67,8 @@ static const flow_t flows[] = {
 	{ "Pager TX confirmation reflects frequency, baud, and power", "dlvfo:446100000 dlmode:fm ok 8 3 ok 1 2 3 ok down ok 2 ok down",
 	  "ok 4 4 0 1 2 5 ok down ok down ok down ok",
 	  "screen=pager-tx-confirm shows=440.125 shows=2400 shows=250mW", 15, false },
+	{ "Pager TX can select 512 baud", "", "ok 8 3 down down down ok ok",
+	  "screen=pager-tx shows=512", 8, false },
 #endif
 #if CONFIG_P25_DISCOVERY
 	{ "Standard Tools hide P25 Site Finder", "p25", "ok 6", "screen=tools hides=P25_Site_Finder", 2, false },

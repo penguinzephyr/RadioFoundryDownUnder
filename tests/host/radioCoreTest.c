@@ -7789,7 +7789,7 @@ static void test_pager_tx(void)
 	CHECK(pocsag_tx_encode(&page, 1234567, "TEST"));
 	radio_sm_pager_tx(&sm, (pager_tx_settings_t){ .hz = 1, .baud = 1200 }, &page, now);
 	CHECK(sm.view.pager_tx == PAGER_TX_FAILED && !hw.keyed);
-	radio_sm_pager_tx(&sm, (pager_tx_settings_t){ .hz = settings.hz, .baud = 512 }, &page, now);
+	radio_sm_pager_tx(&sm, (pager_tx_settings_t){ .hz = settings.hz, .baud = 513 }, &page, now);
 	CHECK(sm.view.pager_tx == PAGER_TX_FAILED && !hw.keyed);
 	radio_sm_pager_tx(&sm, (pager_tx_settings_t){ .hz = settings.hz, .baud = 1200,
 			   .power = board.power_count }, &page, now);
@@ -7820,6 +7820,25 @@ static void test_pager_tx(void)
 	run(1300);
 	CHECK(sm.view.pager_tx == PAGER_TX_SENT && !hw.keyed && hw.rx_hz == hz);
 	CHECK(fair[0].sent == 64u * page.count && fair[0].underruns == 0);
+	settings.baud = 512;
+	radio_sm_pager_tx(&sm, settings, &page, now);
+	run(50);
+	CHECK(hw.keyed && hw.tx_hz == settings.hz);
+	// The alternating preamble takes nine or ten symbols per bit, continuously across chunks.
+	unsigned start_bit = 0;
+	for (unsigned q = 0; q < fair[0].qn; q++) {
+		const air_tx_chunk_t *chunk = &fair[0].q[q];
+		for (unsigned i = 0; i < chunk->nsyms; i++) {
+			unsigned at = q * AIR_CHUNK + i;
+			while (at >= ((start_bit + 1u) * 75u + 4u) / 8u)
+				start_bit++;
+			unsigned symbol = (chunk->syms[i / 4u] >> (6u - 2u * (i % 4u))) & 3u;
+			CHECK(symbol == (start_bit % 2u ? 1u : 3u));
+		}
+	}
+	run(3800);
+	CHECK(sm.view.pager_tx == PAGER_TX_SENT && !hw.keyed && hw.rx_hz == hz);
+	CHECK(fair[0].sent == 300u * page.count && fair[0].underruns == 0);
 	sm.set.bcl = RADIO_BCL_CARRIER;
 	hw.st.carrier = true;
 	radio_sm_pager_tx(&sm, settings, &page, now);

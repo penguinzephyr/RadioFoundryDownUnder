@@ -7109,7 +7109,7 @@ static void pager_tx_select(uint16_t row, bool hold)
 		pager_tx_freq_len = 0;
 		pager_tx_digits[0] = 0;
 	} else if (row == PT_BAUD) {
-		pager_tx_settings.baud = pager_tx_settings.baud == 1200 ? 2400 : 1200;
+		pager_tx_settings.baud = pager_tx_settings.baud == 512 ? 1200 : pager_tx_settings.baud == 1200 ? 2400 : 512;
 	} else if (row == PT_POWER && board.power_count > 1) {
 		pager_tx_settings.power = (uint8_t)((pager_tx_settings.power + 1u) % board.power_count);
 	} else if (row == PT_SEND) {
