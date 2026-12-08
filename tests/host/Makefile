@@ -2048,3 +2048,9 @@ run-ui: run-custom-tools
 run-custom-tools: uiFlowTestCustomTools
 	./uiFlowTestCustomTools
 .PHONY: run-custom-tools ui-gallery-custom-tools
+
+# Offline POCSAG encoder and mocked raw-air transmit control.
+run: run-pocsag-tx
+run-pocsag-tx:
+	$(PYTHON) -B pocsagTxTest.py
+.PHONY: run-pocsag-tx
