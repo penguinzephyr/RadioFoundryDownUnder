@@ -249,39 +249,3 @@ between Baofeng DM-32UV radios and between a DM-32UV and Kenwood 5000-series rad
   offline. A power cycle cleared it, and the full radio-only HIL file set plus an SFR run didn't bring it back.
   If it returns, read `voice.rx_bad_at` (which frame of the burst fails) and the FD6818 and HR_C7000 registers
   before power-cycling.
-
-
-## POCSAG discriminator validation (2026-12-06)
-
-Owner-reported bench test, source baseline `813adf8f1c0dd2f3704100a177bec03fa45a23f5` with `CONFIG_AIR_RAW=y`.
-The debug link reported `air.built=1`, `air.provider=1`, `air.tap=1`, `air.core=1` and `air.keyed=0` before receiver
-capture. A 1200 baud test transmitter produced the following offline decoder result from 159744 signed 8-bit samples:
-
-```
-RIC=1234567 function=3 truncated=0 text=TEST MESSAGE
-samples=159744 bits=24457 software_syncs=2 valid=32 corrected=0 invalid=0 losses=1 pages=1 locked=0 inverted=1 hardware_sync=unavailable
-```
-
-This establishes that the existing HR_C7000/FD6818 receive path can deliver decodable POCSAG at 1200 baud without
-new RF register writes. Capture gaps, exact image fingerprint, board revision, 512 and 2400 baud on-air results,
-standalone firmware reception, alert isolation and restoration of normal radio operation remain unverified.
-
-The owner subsequently confirmed that the standalone Pager application receives at 1200 baud from an MMDVM hotspot.
-The initial implementation stopped receiving when the owner left the Pager screen. The session now remains active
-across menu navigation until explicitly stopped; this navigation change has host coverage but awaits an on-radio check.
-
-The owner subsequently reported that background paging works well. The message arrival popup now advances through
-unread pages and Home shows the active paging frequency and baud, rather than the suspended VFO. These UI changes
-are covered by host simulation and still await on-radio confirmation.
-
-The owner confirmed the popup and paging Home behavior work on the radio. Home now presents a scrollable inbox with
-RICs, message previews, unread indicators, individual acknowledgment and an Acknowledge all action. This replaces
-the single-page arrival popup. Host coverage passes for paging and non-paging UI flows, decoder, and receiver ownership.
-The revised inbox still requires an on-radio check.
-
-The owner read the proposed relocated alias region (0xFDB000–0xFFEFFF) with the RAM stub and confirmed all
-36 sectors were erased (147,456 bytes, SHA-256
-`4ae2e6e6e32dace013ba173d69a66ac11951b0d718d68aaf31816a8b69264794`). The previous reservation overlapped
-the factory sentinel sector at 0xFFF000, which was nonblank. The firmware now excludes that sector from
-the alias reservation and refuses writes and erases there. The relocated database has simulated round-trip
-and sentinel-preservation coverage; a formal hardware test of the final image remains outstanding.

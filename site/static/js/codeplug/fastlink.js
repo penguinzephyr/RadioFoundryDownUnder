@@ -97,8 +97,6 @@ export class FastLink {
 			version: d[0], staging: !!(d[1] & 1), writable: !!(d[1] & 2), block: u16le(d, 2), sums: d[4], data: d[5],
 			read: u16le(d, 6), eeSize: u32le(d, 8), flashStart: u32le(d, 12), end: u32le(d, 16), base: u32le(d, 20),
 			stageMax: u16le(d, 24),
-			pagerAliasAddr: d.length >= 34 ? u32le(d, 26) : 0,
-			pagerAliasBank: d.length >= 34 ? u32le(d, 30) : 0,
 		};
 		return this.limits;
 	}

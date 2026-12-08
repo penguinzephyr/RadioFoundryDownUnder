@@ -413,12 +413,3 @@ The stub stays the tool for firmware and whole-flash work.
   written once the owner flashes a build with the switch. The web editor speaks the protocol
   (`site/static/js/codeplug/fastlink.js`) and is tested against the host simulator only; it keeps the CPS for
   radios that don't list `CPS_FAST`.
-
-
-### Pager alias bank extension
-
-When the board reserves dedicated pager alias flash, INFO appends two u32 little-endian fields after its
-standard 26 data bytes: image-relative alias region start and individual bank size. Two banks follow
-consecutively. These blocks support READ, SUMS and direct block writes, outside the normal codeplug image.
-The native reservation's header must be erased before writes are accepted. The bank protocol and validation
-are in [pocsag.md](pocsag.md).

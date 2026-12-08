@@ -497,38 +497,7 @@ static bool s_hw_line(uint8_t i, uint8_t *role, char *buf, uint8_t len)
 	return true;
 }
 
-#if CONFIG_POCSAG
-static bool sim_pager_rx_start(void) { return true; }
-static uint16_t sim_pager_rx_read(int16_t *buf, uint16_t max) { (void)buf; (void)max; return 0; }
-static void sim_pager_rx_stop(void) { }
-static const hal_baseband_t sim_pager_tap = { .rx_rate_hz = 8000, .rx_channels = 1,
-	.rx_start = sim_pager_rx_start, .rx_read = sim_pager_rx_read, .rx_stop = sim_pager_rx_stop };
-#endif
-#if CONFIG_P25_DISCOVERY
-static const hal_air_t sim_discovery_air = {0};
-static p25_discovery_status_t disc_sim;
-void radio_req_discovery(uint32_t start, uint32_t end)
-{
-	if (start) disc_sim = (p25_discovery_status_t){ .start = start, .end = end, .hz = start, .held = true, .scanning = true, .count = 1 };
-	else disc_sim.held = disc_sim.scanning = false;
-}
-void radio_discovery_status(p25_discovery_status_t *out) { *out = disc_sim; }
-bool radio_discovery_result(unsigned index, p25_discovery_site_t *out)
-{
-	if (index || !disc_sim.count) return false;
-	*out = (p25_discovery_site_t){ .hz = 419725000, .nac = 0x293, .wacn = 0xA4C21, .sysid = 0x2F3,
-		.rfss = 1, .site = 7, .valid = 100, .rssi = -83 };
-	return true;
-}
-bool radio_discovery_detail(unsigned site, unsigned index, p25_discovery_detail_t *out) { (void)site; (void)index; (void)out; return false; }
-#endif
 board_t board = {
-#if CONFIG_P25_DISCOVERY
-	.air = &sim_discovery_air,
-#endif
-#if CONFIG_POCSAG
-	.baseband = &sim_pager_tap,
-#endif
 	.name = "Simulator", .bands = bands, .band_count = 3, .power_count = 9, .power_names = power_names,
 	.power_default = 4, .display = &disp, .power = &power, .afsk = &afsk, .vocoder = &vocoder,
 	.system = &sim_system, .hw_line = s_hw_line,
@@ -1346,47 +1315,6 @@ static uint32_t check_due, check_id;
 
 const radio_view_t *sim_view(void) { return &view; }
 void radio_get_view(radio_view_t *v) { *v = view; }
-#if CONFIG_POCSAG
-static bool pager_sim_alias;
-static pager_status_t pager_sim;
-bool ui_svc_pager_alias(uint32_t ric, char out[PAGER_ALIAS_LABEL])
-{
-	out[0] = 0;
-	if (!pager_sim_alias || ric != 1234567) return false;
-	str_copy(out, PAGER_ALIAS_LABEL, "Test Agency / Test Pager");
-	return true;
-}
-static pager_message_t pager_sim_messages[PAGER_INBOX];
-void radio_req_pager(uint32_t hz, uint32_t baud)
-{
-	pager_sim.active = hz != 0;
-	pager_sim.hz = hz;
-	pager_sim.baud = baud;
-
-}
-void radio_req_pager_delete_all(void)
-{
-	memset(pager_sim_messages, 0, sizeof pager_sim_messages);
-	pager_sim.count = pager_sim.unread = 0;
-}
-void radio_req_pager_ack(uint16_t id)
-{
-	for (unsigned i = 0; i < pager_sim.count; ++i)
-		if ((id == 0 || pager_sim_messages[i].id == id) && pager_sim_messages[i].unread) {
-			pager_sim_messages[i].unread = false;
-			--pager_sim.unread;
-		}
-}
-void radio_pager_status(pager_status_t *out) { *out = pager_sim; }
-bool radio_pager_message(uint16_t index, bool by_id, pager_message_t *out)
-{
-	for (unsigned i = 0; i < pager_sim.count; ++i) {
-		pager_message_t *m = &pager_sim_messages[pager_sim.count - 1 - i];
-		if (by_id ? m->id == index : i == index) { *out = *m; return true; }
-	}
-	return false;
-}
-#endif
 uint32_t radio_view_serial(void) { return serial; }
 static int32_t sim_step;	// UI_SET_VFO_STEP: 0 auto (the width's), else 10 Hz units
 static void changed(void)
@@ -2732,13 +2660,6 @@ void ui_svc_next_aes_key(channel_t *c)
 
 void sim_reset(const sim_geom_t *g, sim_map_t map)
 {
-#if CONFIG_P25_DISCOVERY
-	memset(&disc_sim, 0, sizeof disc_sim);
-#endif
-#if CONFIG_POCSAG
-	memset(&pager_sim, 0, sizeof pager_sim);
-	pager_sim_alias = false;
-#endif
 	emergency_on = false;
 	sim_foreign = sim_held = false;
 	disp.width = g->w;
@@ -3048,11 +2969,6 @@ static bool check(const char *kv, char *err, size_t len)
 	ui_app_status(&s);
 	bool prefix = false;
 	if (strcmp(key, "screen") == 0) snprintf(got, sizeof got, "%s", s.screen);
-#if CONFIG_POCSAG
-	else if (strcmp(key, "pager") == 0) snprintf(got, sizeof got, "%d", pager_sim.active);
-	else if (strcmp(key, "pagercount") == 0) snprintf(got, sizeof got, "%u", pager_sim.count);
-	else if (strcmp(key, "pagerunread") == 0) snprintf(got, sizeof got, "%u", pager_sim.unread);
-#endif
 	else if (strcmp(key, "focus") == 0) { snprintf(got, sizeof got, "%s", ui_app_focus_label()); prefix = true; }
 	else if (strcmp(key, "zone") == 0) snprintf(got, sizeof got, "%u", view.zone_index);
 	else if (strcmp(key, "pos") == 0) snprintf(got, sizeof got, "%u", view.zone_pos + 1u);
@@ -3709,26 +3625,6 @@ static bool run_token(char *t, char *err, size_t len)
 		advance(200);
 		return true;
 	}
-#if CONFIG_POCSAG
-	if (strcmp(t, "pageralias") == 0) { pager_sim_alias = true; return true; }
-	if ((strcmp(t, "pagerpage") == 0 || strcmp(t, "pagerpagezero") == 0) && arg != NULL && pager_sim.active) {
-		if (pager_sim.count == PAGER_INBOX) {
-			if (pager_sim_messages[0].unread) {
-				--pager_sim.unread;
-				++pager_sim.unread_replaced;
-			}
-			memmove(pager_sim_messages, pager_sim_messages + 1, (PAGER_INBOX - 1) * sizeof pager_sim_messages[0]);
-			--pager_sim.count;
-		}
-		pager_message_t *m = &pager_sim_messages[pager_sim.count++];
-		*m = (pager_message_t){ .page = { .ric = strcmp(t, "pagerpagezero") == 0 ? 123456 : 1234567, .function = 3 }, .id = ++pager_sim.last_id, .unread = true };
-		str_copy(m->page.text, sizeof m->page.text, arg);
-		for (char *p = m->page.text; *p; ++p) if (*p == '_') *p = ' ';
-		++pager_sim.unread;
-		advance(200);
-		return true;
-	}
-#endif
 	if (strcmp(t, "msg") == 0 && arg != NULL) {
 		char text[UI_MSG_TEXT_MAX + 1];
 		unsigned src = 0;

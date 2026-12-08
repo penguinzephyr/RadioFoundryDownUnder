@@ -1522,55 +1522,6 @@ void ui_svc_boot_text(char line1[17], char line2[17])
 	codeplug_boot_text(line1, line2);
 }
 
-#if CONFIG_POCSAG
-#include "pocsag/pager_alias_bank.h"
-// The UI caches only displayed RICs. No complete database occupies RAM.
-bool ui_svc_pager_alias(uint32_t ric, char out[PAGER_ALIAS_LABEL])
-{
-	static struct { uint32_t ric; char label[PAGER_ALIAS_LABEL]; bool used; } cache[10];
-	static uint8_t next;
-	static uint32_t bank_serial;
-	static bool checked, have_bank;
-	static pager_alias_bank_t bank;
-	uint32_t bank_now = storage_pager_alias_serial();
-	if (!checked || bank_serial != bank_now) {
-		const hal_flash_map_t *m = storage_map();
-		have_bank = false;
-		memset(cache, 0, sizeof cache);
-		next = 0;
-		if (m && m->pager_alias_size == 2 * PAGER_BANK_SIZE && board.flash && board.flash->read) {
-			pager_alias_bank_t candidate;
-			storage_lock();
-			have_bank = pager_bank_open(board.flash->read, storage_crc32, m->pager_alias_addr, &bank);
-			if (pager_bank_open(board.flash->read, storage_crc32, m->pager_alias_addr + PAGER_BANK_SIZE, &candidate) &&
-			    (!have_bank || candidate.generation > bank.generation)) {
-				bank = candidate;
-				have_bank = true;
-			}
-			storage_unlock();
-		}
-		bank_serial = bank_now;
-		checked = true;
-	}
-	for (unsigned i = 0; i < sizeof cache / sizeof cache[0]; ++i)
-		if (cache[i].used && cache[i].ric == ric) {
-			memcpy(out, cache[i].label, PAGER_ALIAS_LABEL);
-			return out[0] != 0;
-		}
-	out[0] = 0;
-	if (have_bank) {
-		storage_lock();
-		(void)pager_bank_lookup(board.flash->read, &bank, ric, out);
-		storage_unlock();
-	}
-	cache[next].ric = ric;
-	cache[next].used = true;
-	memcpy(cache[next].label, out, strlen(out) + 1);
-	next = (uint8_t)((next + 1u) % (sizeof cache / sizeof cache[0]));
-	return out[0] != 0;
-}
-#endif
-
 void ui_svc_name_get(uint8_t which, char out[17])
 {
 	char other[CODEPLUG_NAME_LEN + 1];

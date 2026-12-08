@@ -132,12 +132,6 @@ typedef struct {
 	bool knob_lock;		// the volume knob does nothing while the keys are locked (Knob when locked Off)
 	uint16_t auto_off_min;	// switch off after this long without use, 0 = never (Settings > Power saving)
 	uint16_t unread;	// unread messages
-#if CONFIG_POCSAG
-	bool pager_active;
-	uint16_t pager_seen_id;
-	uint8_t pager_count, pager_unread, pager_focus;
-	uint32_t pager_hz, pager_baud;
-#endif
 	const char *home_hint;	// the hint for Home's idle state, built from the board's keys ("OK Menu *Quick #Joe")
 	ui_banner_t banner;
 #if CONFIG_DUAL_WATCH
@@ -254,9 +248,6 @@ void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l
 // A page of text (About, a message) in the smallest font, word-wrapped, never shortened: lines from *first on (clamped
 // so the last page is full). labels: a line's "Label:" is dim (not in a message, whose sender wrote the colons). The
 // status strip only while the radio isn't idle. Returns the largest *first (0: all fits)
-#if CONFIG_POCSAG
-int ui_draw_pager_detail(const radio_view_t *v, const ui_state_t *s, const pager_message_t *m, uint16_t *first);
-#endif
 int ui_draw_text_page(const radio_view_t *v, const ui_state_t *s, const char *title, const char *text,
 	uint16_t *first, bool labels);
 // Rows that fit below the title (and header) on this display, for paging

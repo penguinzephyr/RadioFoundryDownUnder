@@ -45,50 +45,6 @@ to that callsign.
 
 The radio keeps DMR and APRS messages in memory. They are lost when the radio turns off.
 
-## POCSAG pager (experimental)
-
-On a build with POCSAG enabled, open **Tools > Pager** (OK, 6, 0; if a zone/channel offer is pending, scroll to Pager instead). Set the receive frequency and cycle through 512, 1200 and
-2400 baud, then select **Receive only** to begin. The radio listens exclusively to pages even when navigating other
-screens. Home shows the paging frequency and baud instead of the suspended channel or VFO. A Pager status indicator
-shows that normal reception and transmission are suspended. To restore the normal channel, return to Tools > Pager and switch
-Receive only off. The default is 148.5875 MHz at 512 baud.
-
-A new page wakes the display and appears at the top of the Home inbox without interrupting the current screen. Use **Up** and
-**Down** to select a page, then **OK** to open its full text. Unread pages have an asterisk beside their RIC.
-In the message view, press **OK** to acknowledge locally and return to the inbox, or **Back** to leave it unread.
-Select **Read all** (or **Acknowledge all** on compact screens) to mark every stored page as read. Select **Delete all**, then **Yes**, to clear the pager inbox (including unread pages) without stopping reception. Select **Menu** to access the other radio menus.
-All stored pages are also listed under **Messages**. Acknowledgment does not transmit or stop reception. Ten RAM slots are available; when full, a new page replaces the oldest stored page, even if unread. The existing
-rising three-note message chime plays locally when a page is stored. Known RICs show their agency and alias; unknown RICs show their number. RICs are shown as seven digits, including leading zeros. No replies or RF transmissions are supported. Frequency
-and baud changes are retained until power-off. The alpha decoder rejects empty or malformed pages and addresses requiring two-bit repair. The Rejected pages
-count helps distinguish these from successfully stored pages. See the [pager specification](../spec/pocsag.md) for diagnostic counts.
-
-<img src="../ux/screens/240x320i10x5/pager_home.png" width="200" alt="Home while paging is active">
-<img src="../ux/screens/240x320i10x5/pager.png" width="200" alt="Pager settings and diagnostics">
-<img src="../ux/screens/240x320i10x5/pager_message.png" width="200" alt="A test paging message">
-
-### Pager aliases
-
-Aliases are persistent and can be updated without a firmware flash. Create a CSV file:
-
-```csv
-RIC,Agency,Alias
-1234567,Test Agency,Test Pager
-```
-
-Up to 2,000 unique RICs are supported on boards with dedicated alias flash (0–2097151). Firmware with dedicated alias banks is required. Agency and Alias together may contain up to 30 printable ASCII
-characters; either field may be empty, but not both. The dedicated banks are separate from ordinary codeplug storage.
-
-To update via USB, stop paging first and run:
-
-```sh
-python3 tools/pager_aliases.py --port PORT import aliases.csv
-python3 tools/pager_aliases.py --port PORT export aliases-back.csv
-```
-
-Alternatively, open the local or updated RadioFoundry Codeplug Editor, read the radio, select **Pager aliases**,
-import the CSV, then select **Write aliases to radio**. Use **Read aliases from radio** before exporting. The ordinary codeplug write does not update the dedicated alias banks. Import replaces the list; a
-header-only CSV clears it. Resume paging after programming.
-
 ## Sending a message
 
 1. Open the actions for the person or talkgroup. Press **#** on Home for the last caller, or **#** on a contact.
@@ -193,14 +149,3 @@ codeplug, so the [Codeplug Editor](04-programming.md) can set it too.
 LRRP answers location requests from a dispatcher. A radio without GPS ([Radio reference](23-radios.md)) answers "no
 fix". Periodic reports go 30 s to 1 day apart, whatever the dispatcher asks. **Settings > Location > Answer GPS
 requests** turns the answers off.
-
-## P25 Site Finder
-
-On builds with the optional P25 discovery feature, open **Tools > P25 Site Finder** from a normal FM, DMR or
-conventional P25 channel. Stop other receiver services first. Set the start and end frequencies (default 400–430 MHz,
-6.25 kHz step), then select **RX-only scan**. A sweep can take 20 minutes or more. Confirmed control channels appear
-below the counters; select a result to view the NAC, WACN, system, RFSS, site, signal level, received and advertised
-frequency, and any decoded channel plans, neighbors and secondary control channels. Neighbor advertisements are
-not independent reception confirmations. Results are held in RAM until the next scan or power cycle.
-Select the scan row again or leave the finder to restore ordinary radio operation. The finder never transmits,
-registers, affiliates, or follows voice calls. It remains receive-only after the sweep completes until exit.

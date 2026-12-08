@@ -42,8 +42,7 @@ static hal_flash_map_t map = {
 	.settings_addr = 0x011000u, .settings_size = 0x008000u, .journal_addr = 0x019000u,
 	.openfw_eeprom = 0, .openfw_flash = 0x020000u, .openfw_end = 0xE00000u,
 	.calibration_addr = 0x010000u, .calibration_size = 0x200u,
-	.native_addr = 0xE00000u, .native_size = 0xDB000u,
-	.pager_alias_addr = 0xEDB000u, .pager_alias_size = 0x24000u,
+	.native_addr = 0xE00000u, .native_size = 0x100000u,
 	.staging_addr = 0xF00000u, .staging_size = 0x040000u,
 };
 

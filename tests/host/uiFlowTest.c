@@ -59,45 +59,6 @@ typedef struct {
 #define TALK_BACK	"ok 7 3 down down down down down down down down down down ok long:back quick 7 ctx 3 5 ok "	// on, and A 3 / B 5
 
 static const flow_t flows[] = {
-#if CONFIG_P25_DISCOVERY
-	{ "P25 Site Finder opens from Tools", "p25", "ok 6 down down down down down down down down ok",
-	  "screen=p25-discovery", 12, false },
-	{ "P25 Site Finder displays site details", "p25", "ok 6 down down down down down down down down ok ok down down down down down down down down down ok",
-	  "screen=p25-discovery shows=NAC", 23, false },
-#endif
-#if CONFIG_POCSAG
-	{ "Pager opens from Tools", "", "ok 6 down down down down down down down down ok",
-	  "screen=pager", 12, false },
-	{ "Pager opens with zero shortcut", "", "ok 6 0", "screen=pager", 3, false },
-	{ "Pager holds ten and scrolls to the last", "ok 6 0 ok back back back "
-	  "pagerpage:ONE pagerpage:TWO pagerpage:THREE pagerpage:FOUR pagerpage:FIVE "
-	  "pagerpage:SIX pagerpage:SEVEN pagerpage:EIGHT pagerpage:NINE pagerpage:TEN",
-	  "down down down down down down down down down ok expect:screen=pager-message expect:shows=ONE ok down ok",
-	  "screen=home pager=1 pagerunread=0", 13, false },
-	{ "Pager overflow retains newest ten", "ok 6 0 ok back back back "
-	  "pagerpage:ONE pagerpage:TWO pagerpage:THREE pagerpage:FOUR pagerpage:FIVE "
-	  "pagerpage:SIX pagerpage:SEVEN pagerpage:EIGHT pagerpage:NINE pagerpage:TEN pagerpage:ELEVEN",
-	  "ok", "screen=pager-message shows=ELEVEN pagercount=10 pagerunread=10", 1, false },
-	{ "Pager displays leading RIC zeros", "ok 6 0 ok back back back pagerpagezero:TEST_MESSAGE",
-	  "ok", "screen=pager-message shows=RIC_0123456", 1, false },
-	{ "Pager known alias keeps numeric RIC in full view", "ok 6 0 ok back back back pageralias pagerpage:TEST_MESSAGE",
-	  "ok", "screen=pager-message shows=RIC_1234567 shows=Test_Agency", 1, false },
-	{ "Pager arrivals stay on Home", "ok 6 down down down down down down down down ok ok back back back",
-	  "pagerpage:FIRST pagerpage:SECOND", "screen=home pager=1 pagerunread=2", 0, false },
-	{ "Pager opens and acknowledges selected message", "ok 6 down down down down down down down down ok ok back back back pagerpage:FIRST pagerpage:SECOND",
-	  "ok expect:screen=pager-message expect:shows=SECOND ok", "screen=home pager=1 pagerunread=1", 2, false },
-	{ "Pager acknowledges all", "ok 6 down down down down down down down down ok ok back back back pagerpage:FIRST pagerpage:SECOND",
-	  "down down ok", "screen=home pager=1 pagerunread=0", 3, false },
-	{ "Pager cancel delete all retains messages", "ok 6 0 ok back back back pagerpage:FIRST pagerpage:SECOND",
-	  "down down down ok expect:screen=pager-delete ok", "screen=home pager=1 pagercount=2 pagerunread=2", 5, false },
-	{ "Pager delete all clears read and unread and receives again", "ok 6 0 ok back back back pagerpage:FIRST pagerpage:SECOND ok ok",
-	  "down down down ok expect:screen=pager-delete down ok expect:pagercount=0 pagerpage:THIRD",
-	  "screen=home pager=1 pagercount=1 pagerunread=1", 6, false },
-	{ "Pager continues across Home and Messages", "ok 6 down down down down down down down down ok ok back back back pagerpage:TEST_MESSAGE",
-	  "back ok 2 ok", "screen=pager-message pager=1 pagerunread=1", 4, false },
-	{ "Pager stops only when explicitly switched off", "ok 6 down down down down down down down down ok ok",
-	  "back ok ok", "screen=pager pager=0", 3, false },
-#endif
 #if CONFIG_SATELLITE_TLE
 	{ "Satellite asks to load TLEs when the store is empty", "satempty", "ok 6 9",
 	  "screen=satellite-passes shows=No_TLEs:_load_from_site", 4, false },

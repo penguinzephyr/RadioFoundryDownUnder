@@ -868,8 +868,6 @@ static void test_beep_module(void)
 	beep_reset_stats();
 	const beep_seg_t *segs;
 	CHECK(beep_pattern(BEEP_KEY, &segs) == 1 && segs[0].hz == 1000 && segs[0].ms == 25);
-	CHECK(beep_pattern(BEEP_MESSAGE, &segs) == 5 && segs[0].hz == 1000 && segs[2].hz == 1300 &&
-	      segs[4].hz == 1700 && segs[0].ms + segs[1].ms + segs[2].ms + segs[3].ms + segs[4].ms == 270);
 	CHECK(beep_pattern(BEEP_NONE, &segs) == 0 && beep_pattern(BEEP_COUNT, &segs) == 0);
 	for (int b = BEEP_KEY; b < BEEP_COUNT; b++) {
 		uint8_t n = beep_pattern((beep_t)b, &segs);

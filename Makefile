@@ -126,9 +126,6 @@ endif
 ifeq ($(CONFIG_AIR),y)
 CORE_DIRS += core/air core/fec
 endif
-ifeq ($(CONFIG_POCSAG),y)
-CORE_DIRS += core/pocsag
-endif
 ifeq ($(CONFIG_P25),y)
 CORE_DIRS += core/p25
 endif
