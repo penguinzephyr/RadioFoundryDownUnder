@@ -81,14 +81,54 @@ void item_num_set(ui_item_t *it, uint16_t n)
 
 // ======================= Hub =======================
 
-enum { HUB_LAST_CALLER, HUB_CONTACTS, HUB_MESSAGES, HUB_RECENT, HUB_ZONES, HUB_CHANNELS, HUB_TOOLS, HUB_SETTINGS };
+enum { HUB_LAST_CALLER, HUB_CONTACTS, HUB_MESSAGES, HUB_RECENT, HUB_ZONES, HUB_CHANNELS, HUB_TOOLS, HUB_SETTINGS, HUB_CUSTOM_TOOLS };
 
 static bool hub_has_last(void)
 {
 	return !ui_has_action(ACT_CONTEXT);	// few-key boards: "Last caller" stands in for CONTEXT (7.5)
 }
 
-static uint16_t hub_count(void) { return hub_has_last() ? 8 : 7; }
+// Keep numbers fixed even when a feature or the whole submenu is unavailable.
+enum { CUSTOM_PAGER_RX = 1, CUSTOM_P25 = 2, CUSTOM_PAGER_TX = 3 };
+
+static bool custom_tool_shown(uint16_t slot)
+{
+	switch (slot) {
+#if defined(CONFIG_POCSAG) && CONFIG_POCSAG
+	case CUSTOM_PAGER_RX:
+		return board.baseband != NULL && board.baseband->rx_start != NULL &&
+		       board.baseband->rx_read != NULL && board.baseband->rx_stop != NULL &&
+		       board.baseband->rx_channels == 1;
+#endif
+#if defined(CONFIG_P25_DISCOVERY) && CONFIG_P25_DISCOVERY
+	case CUSTOM_P25:
+		return board.air != NULL && (ui_svc_features() & UI_FEAT_P25) != 0;
+#endif
+	default: return false; // slot 3 reserved for a future standalone transmit tool
+	}
+}
+
+static uint16_t custom_count(void)
+{
+	uint16_t n = 0;
+	for (uint16_t slot = 1; slot <= CUSTOM_PAGER_TX; ++slot)
+		if (custom_tool_shown(slot)) ++n;
+	return n;
+}
+
+static uint16_t custom_row(uint16_t row)
+{
+	for (uint16_t slot = 1; slot <= CUSTOM_PAGER_TX; ++slot)
+		if (custom_tool_shown(slot) && row-- == 0) return slot;
+	return 0;
+}
+
+static uint16_t hub_count(void) { return (hub_has_last() ? 8 : 7) + (custom_count() != 0); }
+
+static const char *hub_hint(void)
+{
+	return custom_count() ? TR(HINT_1_8_OPEN_BACK, "1-8 open  Back") : TR(HINT_1_7_OPEN_BACK, "1-7 open  Back");
+}
 
 static uint8_t hub_entry(uint16_t i)
 {
@@ -99,7 +139,8 @@ static void hub_item(uint16_t i, ui_item_t *it)
 {
 	static const tr_id_t names[] = { TRN(HUB_ROW_LAST_CALLER, "Last caller"), TRN(TITLE_CONTACTS, "Contacts"),
 		TRN(TITLE_MESSAGES, "Messages"), TRN(TITLE_RECENT, "Recent"), TRN(TITLE_ZONES, "Zones"),
-		TRN(TITLE_CHANNELS, "Channels"), TRN(TITLE_TOOLS, "Tools"), TRN(TITLE_SETTINGS, "Settings") };
+		TRN(TITLE_CHANNELS, "Channels"), TRN(TITLE_TOOLS, "Tools"), TRN(TITLE_SETTINGS, "Settings"),
+		TRN(CUSTOM_TOOLS_TITLE, "Custom Tools") };
 	uint8_t e = hub_entry(i);
 	str_copy(it->label, sizeof it->label, tr(names[e]));
 	item_num(it, e);
@@ -122,7 +163,7 @@ static void hub_item(uint16_t i, ui_item_t *it)
 static void hub_select(uint16_t i, bool hold)
 {
 	static const uint8_t scr[] = { SCR_RECENT, SCR_CONTACTS, SCR_MESSAGES, SCR_RECENT, SCR_ZONES, SCR_CHANNELS,
-				       SCR_TOOLS, SCR_SETTINGS };
+				       SCR_TOOLS, SCR_SETTINGS, SCR_CUSTOM_TOOLS };
 	(void)hold;
 	uint8_t e = hub_entry(i);
 	if (e == HUB_LAST_CALLER) {
@@ -144,7 +185,7 @@ static void hub_select(uint16_t i, bool hold)
 }
 
 static const ui_scr_def_t hub_screen = {
-	.name = "hub", .flags = SF_LIST | SF_NUMBERED | SF_FIELD, .hint = TRN(HINT_1_7_OPEN_BACK, "1-7 open  Back"),
+	.name = "hub", .flags = SF_LIST | SF_NUMBERED | SF_FIELD | SF_HINT_FN, .hint_fn = hub_hint,
 	.count = hub_count, .item = hub_item, .select = hub_select,
 };
 
@@ -6495,13 +6536,24 @@ static bool tool_shown(uint16_t i)
 	return (i != T_PAGER || CONFIG_POCSAG) && (i != T_DIAG || CONFIG_DIAG) && i != T_ZONE_OFFER && (i != T_SATELLITE || CONFIG_SATELLITE_TLE);
 }
 
+static bool standard_tool_shown(uint16_t i)
+{
+#if defined(CONFIG_POCSAG) && CONFIG_POCSAG
+	if (i == T_PAGER) return false;
+#endif
+#if defined(CONFIG_P25_DISCOVERY) && CONFIG_P25_DISCOVERY
+	if (i == T_DISCOVERY) return false;
+#endif
+	return tool_shown(i);
+}
+
 static uint16_t tools_last;	// the highest tool's number, found on each count (the list counts before the hint)
 
 static uint16_t tools_count(void)
 {
 	uint16_t n = 0, last = 0;
 	for (uint16_t i = 0; i < T_COUNT; i++) {
-		if (tool_shown(i)) {
+		if (standard_tool_shown(i)) {
 			n++;
 			last = (uint16_t)(i + 1u);
 		}
@@ -6519,7 +6571,6 @@ static const char *tools_hint(void)
 	sb_init(&b, hint, sizeof hint);
 	sb_str(&b, "1-");
 	sb_chr(&b, (char)('0' + (last < 9 ? last : 9)));	// "1-9": the zone offer's 0 isn't named
-	if (tool_shown(T_PAGER) && !tool_shown(T_ZONE_OFFER)) sb_str(&b, ",0");
 	sb_str(&b, TR(TOOLS_HINT_OPEN_BACK, " open  Back"));
 	return hint;
 }
@@ -6528,7 +6579,7 @@ static const char *tools_hint(void)
 static uint16_t tools_row(uint16_t row)
 {
 	for (uint16_t i = 0; i < T_COUNT; i++) {
-		if (tool_shown(i) && row-- == 0)
+		if (standard_tool_shown(i) && row-- == 0)
 			return i;
 	}
 	return T_COUNT;
@@ -6980,6 +7031,57 @@ static const ui_scr_def_t pager_delete_screen = {
 };
 
 #endif
+
+// ======================= Down Under custom tools =======================
+
+static void custom_item(uint16_t row, ui_item_t *it)
+{
+	uint16_t slot = custom_row(row);
+	item_num(it, slot);
+	switch (slot) {
+#if defined(CONFIG_POCSAG) && CONFIG_POCSAG
+	case CUSTOM_PAGER_RX: {
+		pager_status_t st;
+		radio_pager_status(&st);
+		str_copy(it->label, sizeof it->label, TR(CUSTOM_PAGER_RX_LABEL, "Pager RX"));
+		str_copy(it->value, sizeof it->value, st.active ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off"));
+		break;
+	}
+#endif
+#if defined(CONFIG_P25_DISCOVERY) && CONFIG_P25_DISCOVERY
+	case CUSTOM_P25: {
+		p25_discovery_status_t st;
+		radio_discovery_status(&st);
+		str_copy(it->label, sizeof it->label, TR(CUSTOM_P25_LABEL, "P25 Site Finder"));
+		str_copy(it->value, sizeof it->value, st.scanning ? TR(HUB_VALUE_SCANNING, "Scanning") :
+			st.held ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off"));
+		break;
+	}
+#endif
+	default: break;
+	}
+}
+
+static void custom_select(uint16_t row, bool hold)
+{
+	(void)hold;
+	switch (custom_row(row)) {
+#if defined(CONFIG_POCSAG) && CONFIG_POCSAG
+	case CUSTOM_PAGER_RX: ui_push(SCR_PAGER, 0); break;
+#endif
+#if defined(CONFIG_P25_DISCOVERY) && CONFIG_P25_DISCOVERY
+	case CUSTOM_P25: ui_push(SCR_P25_DISCOVERY, 0); break;
+#endif
+	default: break;
+	}
+}
+
+static const ui_scr_def_t custom_tools_screen = {
+	.name = "custom-tools", .flags = SF_LIST | SF_NUMBERED | SF_FIELD,
+	.prefix = TRN(CUSTOM_TOOLS_TITLE, "Custom Tools"),
+	.hint = TRN(CUSTOM_TOOLS_HINT, "OK open  Back"),
+	.count = custom_count, .item = custom_item, .select = custom_select,
+};
 
 // ======================= Settings by intent (information-architecture.md 6) =======================
 // CONFIG_UI_SETTINGS=n leaves the whole menu out (the settings keep their stored values; qdmr sets them)
@@ -8673,6 +8775,7 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 	[SCR_MESSAGES] = &messages_screen, [SCR_MESSAGE] = &message_screen, [SCR_COMPOSE] = &compose_screen,
 	[SCR_MESSAGE_READ] = &message_read_screen,
 	[SCR_RECENT] = &recent_screen, [SCR_ZONES] = &channels_screen, [SCR_ZONE] = &zone_screen,
+	[SCR_CUSTOM_TOOLS] = &custom_tools_screen,
 	[SCR_TOOLS] = &tools_screen, [SCR_SETTINGS] = &settings_screen, [SCR_GROUP] = &group_screen,
 	[SCR_PICKER] = &picker_screen, [SCR_INFO] = &info_screen, [SCR_CONFIRM] = &confirm_screen,
 #if CONFIG_DMR_TRUNK

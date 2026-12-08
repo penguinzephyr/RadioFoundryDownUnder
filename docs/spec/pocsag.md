@@ -44,7 +44,7 @@ channel. It suspends normal channel operation, inhibits keying in the radio core
 bounded read every radio tick processes samples and uses the tap clock to identify gaps where available. The modem
 and previous channel are restored on explicit stop after the local alert's PCM has drained. No paging transmit path exists.
 
-Tools > Pager (shortcut 0 when no zone/channel offer is pending) provides a start/stop row, receive frequency (default 148.5875 MHz), and baud (default 512). The numeric
+Custom Tools > Pager RX (OK, 8, 1) provides a start/stop row, receive frequency (default 148.5875 MHz), and baud (default 512). The numeric
 frequency editor reuses the VFO frequency parser. Frequency and baud are retained for the running firmware session;
 there is no persistent paging settings record yet. The pager plays the existing local rising three-note message chime at the configured tone volume.
 The screen shows sync/lock state, sample and bit counts, valid, corrected and invalid words, rejected pages, gaps, losses and unread pages replaced by newer arrivals. Hardware sync is unavailable for the generic sample tap. Leaving the Pager screen does not stop reception.

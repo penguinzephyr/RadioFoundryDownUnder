@@ -58,7 +58,7 @@ The Home screen is the base. Every other screen is at most three levels away fro
 ```
 Home
  |-- *            Quick settings
- |-- OK           Hub: 1 Contacts, 2 Messages, 3 Recent, 4 Zones, 5 Channels, 6 Tools, 7 Settings
+ |-- OK           Hub: 1 Contacts, 2 Messages, 3 Recent, 4 Zones, 5 Channels, 6 Tools, 7 Settings, 8 Custom Tools (when available)
  |                    (a radio without # gets 0 Last caller at the top)
  |-- #            Actions for the last caller
  |-- hold #       Talk target picker (DMR)

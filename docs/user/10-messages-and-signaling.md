@@ -47,10 +47,10 @@ The radio keeps DMR and APRS messages in memory. They are lost when the radio tu
 
 ## POCSAG pager (experimental)
 
-On a build with POCSAG enabled, open **Tools > Pager** (OK, 6, 0; if a zone/channel offer is pending, scroll to Pager instead). Set the receive frequency and cycle through 512, 1200 and
+On a build with POCSAG enabled, open **Custom Tools > Pager RX** (OK, 8, 1). Set the receive frequency and cycle through 512, 1200 and
 2400 baud, then select **Receive only** to begin. The radio listens exclusively to pages even when navigating other
 screens. Home shows the paging frequency and baud instead of the suspended channel or VFO. A Pager status indicator
-shows that normal reception and transmission are suspended. To restore the normal channel, return to Tools > Pager and switch
+shows that normal reception and transmission are suspended. To restore the normal channel, return to Custom Tools > Pager RX and switch
 Receive only off. The default is 148.5875 MHz at 512 baud.
 
 A new page wakes the display and appears at the top of the Home inbox without interrupting the current screen. Use **Up** and
@@ -196,7 +196,7 @@ requests** turns the answers off.
 
 ## P25 Site Finder
 
-On builds with the optional P25 discovery feature, open **Tools > P25 Site Finder** from a normal FM, DMR or
+On builds with the optional P25 discovery feature, open **Custom Tools > P25 Site Finder** from a normal FM, DMR or
 conventional P25 channel. Stop other receiver services first. Set the start and end frequencies (default 400–430 MHz,
 6.25 kHz step), then select **RX-only scan**. A sweep can take 20 minutes or more. Confirmed control channels appear
 below the counters; select a result to view the NAC, WACN, system, RFSS, site, signal level, received and advertised

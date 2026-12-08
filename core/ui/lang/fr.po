@@ -1548,6 +1548,16 @@ msgid "Up Down page  Back"
 msgstr "Haut/Bas page  Ret."
 
 #: core/ui/ui_menus.c
+msgctxt "HINT_1_8_OPEN_BACK"
+msgid "1-8 open  Back"
+msgstr "1-8 ouvrir  Retour"
+
+#: core/ui/ui_menus.c
+msgctxt "HINT_1_7_OPEN_BACK"
+msgid "1-7 open  Back"
+msgstr "1-7 ouvrir  Retour"
+
+#: core/ui/ui_menus.c
 msgctxt "HUB_ROW_LAST_CALLER"
 msgid "Last caller"
 msgstr "Dernier appelant"
@@ -1556,6 +1566,11 @@ msgstr "Dernier appelant"
 msgctxt "TITLE_ZONES"
 msgid "Zones"
 msgstr "Zones"
+
+#: core/ui/ui_menus.c
+msgctxt "CUSTOM_TOOLS_TITLE"
+msgid "Custom Tools"
+msgstr "Outils perso"
 
 #: core/ui/ui_menus.c core/ui/ui_screens.c
 msgctxt "HUB_VALUE_NEW"
@@ -1571,11 +1586,6 @@ msgstr "Balayage"
 msgctxt "WHY_CHANNELS_NOT_IN_BUILD"
 msgid "Channels: not in this build"
 msgstr "Canaux non supportés"
-
-#: core/ui/ui_menus.c
-msgctxt "HINT_1_7_OPEN_BACK"
-msgid "1-7 open  Back"
-msgstr "1-7 ouvrir  Retour"
 
 #: core/ui/ui_menus.c
 msgctxt "ACT_ROW_TALK_TO"
@@ -3856,6 +3866,21 @@ msgstr "Supprimer tous les messages du récepteur de radiomessagerie ?"
 msgctxt "PAGER_DELETE_ALL"
 msgid "Delete all"
 msgstr "Tout supprimer"
+
+#: core/ui/ui_menus.c
+msgctxt "CUSTOM_PAGER_RX_LABEL"
+msgid "Pager RX"
+msgstr "Pager RX"
+
+#: core/ui/ui_menus.c
+msgctxt "CUSTOM_P25_LABEL"
+msgid "P25 Site Finder"
+msgstr "Sites P25"
+
+#: core/ui/ui_menus.c
+msgctxt "CUSTOM_TOOLS_HINT"
+msgid "OK open  Back"
+msgstr "OK ouvrir  Retour"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_VALUE_BACKLIGHT_10S_DIM"

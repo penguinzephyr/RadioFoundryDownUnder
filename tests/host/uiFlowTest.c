@@ -60,42 +60,44 @@ typedef struct {
 
 static const flow_t flows[] = {
 #if CONFIG_P25_DISCOVERY
-	{ "P25 Site Finder opens from Tools", "p25", "ok 6 down down down down down down down down ok",
-	  "screen=p25-discovery", 12, false },
-	{ "P25 Site Finder displays site details", "p25", "ok 6 down down down down down down down down ok ok down down down down down down down down down ok",
-	  "screen=p25-discovery shows=NAC", 23, false },
+	{ "Standard Tools hide P25 Site Finder", "p25", "ok 6", "screen=tools hides=P25_Site_Finder", 2, false },
+	{ "P25 Site Finder opens from Custom Tools", "p25", "ok 8 2",
+	  "screen=p25-discovery", 3, false },
+	{ "P25 Site Finder displays site details", "p25", "ok 8 2 ok down down down down down down down down down ok",
+	  "screen=p25-discovery shows=NAC", 14, false },
 #endif
 #if CONFIG_POCSAG
-	{ "Pager opens from Tools", "", "ok 6 down down down down down down down down ok",
-	  "screen=pager", 12, false },
-	{ "Pager opens with zero shortcut", "", "ok 6 0", "screen=pager", 3, false },
-	{ "Pager holds ten and scrolls to the last", "ok 6 0 ok back back back "
+	{ "Pager opens from Custom Tools", "", "ok 8",
+	  "screen=custom-tools shows=Pager_RX", 2, false },
+	{ "Standard Tools hide Pager", "", "ok 6", "screen=tools hides=Pager", 2, false },
+	{ "Pager opens with fixed shortcut", "", "ok 8 1", "screen=pager", 3, false },
+	{ "Pager holds ten and scrolls to the last", "ok 8 1 ok back back back "
 	  "pagerpage:ONE pagerpage:TWO pagerpage:THREE pagerpage:FOUR pagerpage:FIVE "
 	  "pagerpage:SIX pagerpage:SEVEN pagerpage:EIGHT pagerpage:NINE pagerpage:TEN",
 	  "down down down down down down down down down ok expect:screen=pager-message expect:shows=ONE ok down ok",
 	  "screen=home pager=1 pagerunread=0", 13, false },
-	{ "Pager overflow retains newest ten", "ok 6 0 ok back back back "
+	{ "Pager overflow retains newest ten", "ok 8 1 ok back back back "
 	  "pagerpage:ONE pagerpage:TWO pagerpage:THREE pagerpage:FOUR pagerpage:FIVE "
 	  "pagerpage:SIX pagerpage:SEVEN pagerpage:EIGHT pagerpage:NINE pagerpage:TEN pagerpage:ELEVEN",
 	  "ok", "screen=pager-message shows=ELEVEN pagercount=10 pagerunread=10", 1, false },
-	{ "Pager displays leading RIC zeros", "ok 6 0 ok back back back pagerpagezero:TEST_MESSAGE",
+	{ "Pager displays leading RIC zeros", "ok 8 1 ok back back back pagerpagezero:TEST_MESSAGE",
 	  "ok", "screen=pager-message shows=RIC_0123456", 1, false },
-	{ "Pager known alias keeps numeric RIC in full view", "ok 6 0 ok back back back pageralias pagerpage:TEST_MESSAGE",
+	{ "Pager known alias keeps numeric RIC in full view", "ok 8 1 ok back back back pageralias pagerpage:TEST_MESSAGE",
 	  "ok", "screen=pager-message shows=RIC_1234567 shows=Test_Agency", 1, false },
-	{ "Pager arrivals stay on Home", "ok 6 down down down down down down down down ok ok back back back",
+	{ "Pager arrivals stay on Home", "ok 8 1 ok back back back",
 	  "pagerpage:FIRST pagerpage:SECOND", "screen=home pager=1 pagerunread=2", 0, false },
-	{ "Pager opens and acknowledges selected message", "ok 6 down down down down down down down down ok ok back back back pagerpage:FIRST pagerpage:SECOND",
+	{ "Pager opens and acknowledges selected message", "ok 8 1 ok back back back pagerpage:FIRST pagerpage:SECOND",
 	  "ok expect:screen=pager-message expect:shows=SECOND ok", "screen=home pager=1 pagerunread=1", 2, false },
-	{ "Pager acknowledges all", "ok 6 down down down down down down down down ok ok back back back pagerpage:FIRST pagerpage:SECOND",
+	{ "Pager acknowledges all", "ok 8 1 ok back back back pagerpage:FIRST pagerpage:SECOND",
 	  "down down ok", "screen=home pager=1 pagerunread=0", 3, false },
-	{ "Pager cancel delete all retains messages", "ok 6 0 ok back back back pagerpage:FIRST pagerpage:SECOND",
+	{ "Pager cancel delete all retains messages", "ok 8 1 ok back back back pagerpage:FIRST pagerpage:SECOND",
 	  "down down down ok expect:screen=pager-delete ok", "screen=home pager=1 pagercount=2 pagerunread=2", 5, false },
-	{ "Pager delete all clears read and unread and receives again", "ok 6 0 ok back back back pagerpage:FIRST pagerpage:SECOND ok ok",
+	{ "Pager delete all clears read and unread and receives again", "ok 8 1 ok back back back pagerpage:FIRST pagerpage:SECOND ok ok",
 	  "down down down ok expect:screen=pager-delete down ok expect:pagercount=0 pagerpage:THIRD",
 	  "screen=home pager=1 pagercount=1 pagerunread=1", 6, false },
-	{ "Pager continues across Home and Messages", "ok 6 down down down down down down down down ok ok back back back pagerpage:TEST_MESSAGE",
+	{ "Pager continues across Home and Messages", "ok 8 1 ok back back back pagerpage:TEST_MESSAGE",
 	  "back ok 2 ok", "screen=pager-message pager=1 pagerunread=1", 4, false },
-	{ "Pager stops only when explicitly switched off", "ok 6 down down down down down down down down ok ok",
+	{ "Pager stops only when explicitly switched off", "ok 8 1 ok",
 	  "back ok ok", "screen=pager pager=0", 3, false },
 #endif
 #if CONFIG_SATELLITE_TLE
@@ -1591,7 +1593,11 @@ static const flow_t flows_k[] = {
 	  "talk=3100 pos=4 screen=home", 1, false },
 	{ "N encoder: down a list", "ok", "enc+ enc+", "focus=Recent", 2, false },
 	{ "N encoder: back up a list", "ok enc+ enc+", "enc-", "focus=Messages", 1, false },
+#if CONFIG_POCSAG
+	{ "N encoder: wraps up to the last row", "ok", "enc-", "focus=Custom_Tools", 1, false },
+#else
 	{ "N encoder: wraps up to the last row", "ok", "enc-", "focus=Settings", 1, false },
+#endif
 	{ "N encoder: a number goes up", "ok 7 2 ok", "enc+", "focus=Brightness", 1, false },
 	{ "P auto power off warns", "ok 7 7 down ok long:back", "wait:1741000", "banner=Switching_off poweroff=0", 0,
 	  false },
@@ -1623,7 +1629,11 @@ static const flow_t flows_f[] = {
 	  "writes=1 toast=Saved_channel_3", 1, true },
 #endif
 	// No programmable keys: the Keys group ends at its three general rows (ui.md 3.1)
+#if CONFIG_POCSAG
+	{ "F no key rows without keys", "ok up up ok up up up up up ok", "down down down", "focus=Long hides=Key_1", 3, false },
+#else
 	{ "F no key rows without keys", "ok up ok up up up up up ok", "down down down", "focus=Long hides=Key_1", 3, false },
+#endif
 #if CONFIG_ZONE_EDIT
 	// No CONTEXT: long OK opens a zone's list in Zones and Channel actions in the list (information-architecture 7.5)
 	{ "F 23 move the channel in use down", "", "ok down down down down ok long:ok long:ok down ok",

@@ -835,20 +835,21 @@ uiSimDiscovery: uiSim.c $(UIDEPS) $(CJK)
 	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_DISCOVERY=1 -o $@ uiSim.c $(UIAPP) $(CJK) -lz
 
 ui-gallery-discovery: uiSimDiscovery
-	./uiSimDiscovery --geom 240x320i10x5 --map K --script 'p25 ok 6 down down down down down down down down ok ok expect:screen=p25-discovery' --out $(ROOT)/docs/ux/screens/240x320i10x5/p25_discovery.png
-	./uiSimDiscovery --geom 240x320i10x5 --map K --script 'p25 ok 6 down down down down down down down down ok ok down down down down down down down down down ok expect:screen=p25-discovery' --out $(ROOT)/docs/ux/screens/240x320i10x5/p25_discovery_site.png
+	./uiSimDiscovery --geom 240x320i10x5 --map K --script 'p25 ok 8 2 ok expect:screen=p25-discovery' --out $(ROOT)/docs/ux/screens/240x320i10x5/p25_discovery.png
+	./uiSimDiscovery --geom 240x320i10x5 --map K --script 'p25 ok 8 2 ok down down down down down down down down down ok expect:screen=p25-discovery' --out $(ROOT)/docs/ux/screens/240x320i10x5/p25_discovery_site.png
 
 ui-gallery-pager: uiSimPager
-	./uiSimPager --geom 240x320i10x5 --map K --script 'ok 6 down down down down down down down down down ok expect:screen=pager' --out $(ROOT)/docs/ux/screens/240x320i10x5/pager.png
-	./uiSimPager --geom 240x320i10x5 --map K --script 'ok 6 down down down down down down down down down ok ok back back back pageralias pagerpage:TEST_MESSAGE ok expect:screen=pager-message' --out $(ROOT)/docs/ux/screens/240x320i10x5/pager_message.png
+	./uiSimPager --geom 240x320i10x5 --map K --script 'ok 8 1 expect:screen=pager' --out $(ROOT)/docs/ux/screens/240x320i10x5/pager.png
+	./uiSimPager --geom 240x320i10x5 --map K --script 'ok 8 1 ok back back back pageralias pagerpage:TEST_MESSAGE ok expect:screen=pager-message' --out $(ROOT)/docs/ux/screens/240x320i10x5/pager_message.png
 
-	./uiSimPager --geom 240x320i10x5 --map K --script 'ok 6 down down down down down down down down down ok ok back back back pagerpagezero:RADIO_CHECK_COMPLETE pageralias pagerpage:PLEASE_CONTACT_THE_CONTROL_ROOM pagerpage:TEST_PAGING_MESSAGE_RECEIVED expect:screen=home' --out $(ROOT)/docs/ux/screens/240x320i10x5/pager_home.png
+	./uiSimPager --geom 240x320i10x5 --map K --script 'ok 8 1 ok back back back pagerpagezero:RADIO_CHECK_COMPLETE pageralias pagerpage:PLEASE_CONTACT_THE_CONTROL_ROOM pagerpage:TEST_PAGING_MESSAGE_RECEIVED expect:screen=home' --out $(ROOT)/docs/ux/screens/240x320i10x5/pager_home.png
 
-ui-gallery: uiSim uiSimPager uiSimDiscovery
+ui-gallery: uiSim uiSimPager uiSimDiscovery uiSimCustomTools
 	rm -rf $(ROOT)/docs/ux/screens/*/
 	UI_GALLERY_COLORS="$(UI_GALLERY_COLORS)" ./uiSim --gallery $(ROOT)/docs/ux/screens
 	$(MAKE) ui-gallery-pager
 	$(MAKE) ui-gallery-discovery
+	$(MAKE) ui-gallery-custom-tools
 
 # Contact sheets only (every screen of a display class on one page, to audit layouts), outside docs/: GEOM=128x64
 ui-sheets: uiSim
@@ -2031,3 +2032,19 @@ run: run-hrc-pcm
 run-hrc-pcm: hrc7000PcmTest
 	./hrc7000PcmTest
 .PHONY: run-hrc-pcm
+
+# Combined feature navigation preview.
+uiSimCustomTools: uiSim.c $(UIDEPS) $(CJK)
+	$(CC) $(UIFLAGS) -DCONFIG_POCSAG=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_DISCOVERY=1 -DCONFIG_SATELLITE_TLE=1 -o $@ uiSim.c $(UIAPP) $(CJK) -lz
+uiFlowTestCustomTools: uiFlowTest.c $(UIDEPS)
+	$(CC) $(UIFLAGS) -DCONFIG_POCSAG=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_DISCOVERY=1 -DCONFIG_SATELLITE_TLE=1 -o $@ uiFlowTest.c $(UIAPP) -lz
+
+ui-gallery-custom-tools: uiSimCustomTools
+	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'p25 ok down down down down down down down expect:screen=hub' --out $(ROOT)/docs/ux/screens/240x320i10x5/custom_tools_hub.png
+	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'p25 ok 8 expect:screen=custom-tools' --out $(ROOT)/docs/ux/screens/240x320i10x5/custom_tools.png
+
+TESTS += uiSimCustomTools uiFlowTestCustomTools
+run-ui: run-custom-tools
+run-custom-tools: uiFlowTestCustomTools
+	./uiFlowTestCustomTools
+.PHONY: run-custom-tools ui-gallery-custom-tools

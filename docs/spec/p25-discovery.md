@@ -7,7 +7,7 @@ board with a P25 receive provider). It uses the existing P25 framer and TSBK/AMB
 follower, conventional voice engine or registration machinery. No control channel transmit frequency, subscriber
 ID, registration, affiliation, voice grant following or transmit operation is used.
 
-Tools > P25 Site Finder accepts start and end frequencies (defaults 400 and 430 MHz), on a 6.25 kHz grid relative
+Custom Tools > P25 Site Finder accepts start and end frequencies (defaults 400 and 430 MHz), on a 6.25 kHz grid relative
 to the start. The end must align with the step. The radio checks the supported receive band at each tune. Start
 is refused while paging, scanning, transmitting, in hotspot/bench mode, tracking satellites or on a trunked channel.
 The latter avoids restoring a potentially affiliating channel. The radio task owns the RF receiver until explicit

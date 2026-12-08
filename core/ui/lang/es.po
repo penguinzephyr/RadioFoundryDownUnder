@@ -1548,6 +1548,16 @@ msgid "Up Down page  Back"
 msgstr "Arr Ab página  Atrás"
 
 #: core/ui/ui_menus.c
+msgctxt "HINT_1_8_OPEN_BACK"
+msgid "1-8 open  Back"
+msgstr "1-8 abrir  Atrás"
+
+#: core/ui/ui_menus.c
+msgctxt "HINT_1_7_OPEN_BACK"
+msgid "1-7 open  Back"
+msgstr "1-7 abrir  Atrás"
+
+#: core/ui/ui_menus.c
 msgctxt "HUB_ROW_LAST_CALLER"
 msgid "Last caller"
 msgstr "Último en llamar"
@@ -1556,6 +1566,11 @@ msgstr "Último en llamar"
 msgctxt "TITLE_ZONES"
 msgid "Zones"
 msgstr "Zonas"
+
+#: core/ui/ui_menus.c
+msgctxt "CUSTOM_TOOLS_TITLE"
+msgid "Custom Tools"
+msgstr "Herram. propias"
 
 #: core/ui/ui_menus.c core/ui/ui_screens.c
 msgctxt "HUB_VALUE_NEW"
@@ -1571,11 +1586,6 @@ msgstr "Escaneando"
 msgctxt "WHY_CHANNELS_NOT_IN_BUILD"
 msgid "Channels: not in this build"
 msgstr "Canales: no disponible"
-
-#: core/ui/ui_menus.c
-msgctxt "HINT_1_7_OPEN_BACK"
-msgid "1-7 open  Back"
-msgstr "1-7 abrir  Atrás"
 
 #: core/ui/ui_menus.c
 msgctxt "ACT_ROW_TALK_TO"
@@ -3856,6 +3866,21 @@ msgstr "¿Eliminar todos los mensajes del buscapersonas?"
 msgctxt "PAGER_DELETE_ALL"
 msgid "Delete all"
 msgstr "Eliminar todo"
+
+#: core/ui/ui_menus.c
+msgctxt "CUSTOM_PAGER_RX_LABEL"
+msgid "Pager RX"
+msgstr "Pager RX"
+
+#: core/ui/ui_menus.c
+msgctxt "CUSTOM_P25_LABEL"
+msgid "P25 Site Finder"
+msgstr "Buscador P25"
+
+#: core/ui/ui_menus.c
+msgctxt "CUSTOM_TOOLS_HINT"
+msgid "OK open  Back"
+msgstr "OK abrir  Atrás"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_VALUE_BACKLIGHT_10S_DIM"

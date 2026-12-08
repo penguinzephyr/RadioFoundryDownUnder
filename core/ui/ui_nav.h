@@ -55,6 +55,7 @@ typedef enum {
 #if CONFIG_P25_DISCOVERY
 	SCR_P25_DISCOVERY,
 #endif
+	SCR_CUSTOM_TOOLS,
 	SCR_COUNT
 } ui_scr_t;
 
