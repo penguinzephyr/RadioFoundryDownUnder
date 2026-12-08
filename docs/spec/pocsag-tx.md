@@ -1,0 +1,44 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2026 RadioFoundry Down Under -->
+# Experimental POCSAG bench transmit
+
+The host tool `tools/pocsag_tx.py` encodes one alphanumeric page from ITU-R M.584-2 Annex I.
+It is independent of the receive-only pager and does not change the radio's firmware or TX permission.
+The default is offline generation, with no serial connection. It generates the alternating preamble,
+frame-positioned address, extended BCH words, batch synchronization and idle termination.
+An output file is optional; all three paging rates can be encoded offline.
+
+The existing raw air debug-link bench (`CONFIG_AIR_RAW=y`, see [debuglink.md](debuglink.md#328-air))
+is the experimental RF transport. It needs a provider that accepts a continuous two-level 4800-symbol/s
+profile. Repeat each outer symbol four or two times for 1200 or 2400 bits/s respectively. The requested
+NRZ pulse shaping may be approximated by the provider's fixed filter. 512 bits/s is offline-only because
+4800 is not an integer multiple of 512. Nominal deviation is 4500 Hz; logical 1 is negative deviation
+and logical 0 positive. Inverted polarity is optional. RF deviation, waveform, timing and readable
+reception have not been validated on a physical radio.
+
+Run offline:
+```sh
+python3 tools/pocsag_tx.py --ric 1234567 --text "TEST MESSAGE" --baud 1200 --bits-out /tmp/test-page.bits
+```
+
+For an authorized, isolated RF bench test, configure a simplex FM test channel on the radio with a
+suitable load and attenuation to the receiving test equipment. Stop paging, site discovery and other
+radio tools. The frequency is explicitly confirmed by the operator; there is no default transmit
+frequency, automatic retuning, repeating transmission, or automatic transmission from the pager UI.
+Use the low-power raw bench path only. Do not transmit on operational paging networks.
+
+```sh
+python3 tools/pocsag_tx.py --ric 1234567 --text "TEST MESSAGE" --baud 1200 \
+  --port /dev/your-radio-port --frequency-hz YOUR_TEST_FREQUENCY_HZ --allow-rf
+```
+
+A frequency is required in integer Hz. The tool checks the selected simplex FM channel before and
+after opening the air session, requires TX fit, and invokes the radio core's existing TX checks.
+The burst is bounded by its encoded duration plus a margin; a failure aborts and closes the session.
+An underrun or missing completion is reported as failure, not proof of reception. A successful
+completion reports only modem TX completion; verify the waveform using a separate receiver.
+Hardware TX can be refused by the core or provider. The radio is never accessed by host tests.
+
+```sh
+python3 -B tests/host/pocsagTxTest.py
+```

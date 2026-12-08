@@ -1987,3 +1987,9 @@ run: run-hrc-pcm
 run-hrc-pcm: hrc7000PcmTest
 	./hrc7000PcmTest
 .PHONY: run-hrc-pcm
+
+# Offline POCSAG encoder and mocked raw-air transmit control.
+run: run-pocsag-tx
+run-pocsag-tx:
+	$(PYTHON) -B pocsagTxTest.py
+.PHONY: run-pocsag-tx
