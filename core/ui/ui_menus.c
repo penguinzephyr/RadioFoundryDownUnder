@@ -6699,7 +6699,8 @@ static void disc_item(uint16_t i, ui_item_t *it)
 				st.held ? TR(DISC_DONE, "Done - RX only") : TR(VALUE_OFF, "Off")); break;
 			case DISC_START: case DISC_END:
 				if (disc_edit == i + 1u) sb_str(&b, disc_digits);
-				else sb_freq(&b, i == DISC_START ? disc_start : disc_end); break;
+				else sb_freq(&b, i == DISC_START ? disc_start : disc_end);
+				break;
 			case DISC_STEP: sb_str(&b, "6.25 kHz"); break;
 			case DISC_FREQ: if (st.hz) sb_freq(&b, st.hz); break;
 			case DISC_CHECKED:

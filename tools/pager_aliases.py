@@ -164,7 +164,7 @@ def main():
                 inspect_banks(link, info)
             elif rows_in is not None:
                 if info["base"] + bank_addr == 0xFDC000:
-                    raise ValueError("old DM32 alias layout overlaps the factory sentinel; update firmware first")
+                    raise ValueError("old pager alias layout overlaps the factory sentinel; update firmware first")
                 print(f"Imported {upload_bank(link, bank_addr, rows_in)} aliases")
             else:
                 _, _, rows = active_bank(read_banks(link, bank_addr))
