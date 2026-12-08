@@ -59,6 +59,12 @@ typedef struct {
 #define TALK_BACK	"ok 7 3 down down down down down down down down down down ok long:back quick 7 ctx 3 5 ok "	// on, and A 3 / B 5
 
 static const flow_t flows[] = {
+#if CONFIG_P25_DISCOVERY
+	{ "P25 Site Finder opens from Tools", "p25", "ok 6 down down down down down down down down ok",
+	  "screen=p25-discovery", 12, false },
+	{ "P25 Site Finder displays site details", "p25", "ok 6 down down down down down down down down ok ok down down down down down down down down down ok",
+	  "screen=p25-discovery shows=NAC", 23, false },
+#endif
 #if CONFIG_POCSAG
 	{ "Pager opens from Tools", "", "ok 6 down down down down down down down down ok",
 	  "screen=pager", 12, false },

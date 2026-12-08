@@ -311,7 +311,8 @@ static struct {
 	uint32_t cc_hz, voice_hz;
 	uint16_t grant_tg, grant_ch;	// a group voice grant sent, 0: none
 	bool grant_enc;
-	bool iden2;			// identifier 2 (out of the radio's bands) sent too
+	bool iden2;
+	bool discovery_details;			// identifier 2 (out of the radio's bands) sent too
 	uint32_t units, rot;
 	uint8_t unit[P25_UNIT_BYTES_MAX];
 	uint16_t unit_syms, unit_at;
@@ -8196,7 +8197,7 @@ static void site_unit(void)
 	}
 	while (n < 2) {
 		p25_tsbk_t m = { 0 };
-		switch (site.rot++ % 4) {
+		switch (site.rot++ % (site.discovery_details ? 6 : 4)) {
 		case 0:
 			m.kind = P25_TSBK_NET;
 			m.u.net.lra = 1;
@@ -8211,6 +8212,19 @@ static void site_unit(void)
 			m.u.site.rfss = 1;
 			m.u.site.site = 7;
 			m.u.site.ch = 0x1001;
+			break;
+		case 4:
+			m.kind = P25_TSBK_ADJ;
+			m.u.site.sysid = TS_SYSID;
+			m.u.site.rfss = 1;
+			m.u.site.site = 8;
+			m.u.site.ch = 0x1003;
+			break;
+		case 5:
+			m.kind = P25_TSBK_SCCB;
+			m.u.sccb.rfss = 1;
+			m.u.sccb.site = 7;
+			m.u.sccb.ch[0] = 0x1004;
 			break;
 		case 2:
 			if (!site.iden2) {
@@ -12165,6 +12179,76 @@ static void test_detour(void)
 }
 #endif
 
+#if CONFIG_P25_DISCOVERY
+static void test_discovery(void)
+{
+	setup_codeplug();
+	start();
+	uint32_t original = sm.view.ch.rx_hz;
+	int txs = hw.tx_calls;
+	memset(&site, 0, sizeof site);
+	site.on = true;
+	site.iden2 = true;
+	site.discovery_details = true;
+	site.cc_hz = 419725000u;
+	site.voice_hz = 419800000u;
+	site.grant_tg = 201;
+	site.grant_ch = 0x1002;
+	radio_req_t r = { .type = RREQ_P25_DISCOVERY, .arg = 419718750, .arg2 = 419731250 };
+	radio_sm_request(&sm, &r, now);
+	CHECK(sm.discovery_held && hw.rx_hz == 419718750u);
+	req(RREQ_PTT, 1);
+	req(RREQ_AIR_BENCH, 1);
+	req(RREQ_AIR_TX, 1);
+#if CONFIG_POCSAG
+	radio_req_t pager_req = { .type = RREQ_PAGER, .arg = PAGER_DEFAULT_HZ, .arg2 = 512 };
+	radio_sm_request(&sm, &pager_req, now);
+	CHECK(!sm.pager_held);
+#endif
+	req(RREQ_VFO_SET, 145500000);
+	run(5500);
+	p25_discovery_status_t st;
+	p25_discovery_status(&st);
+	CHECK(st.held && !st.scanning && !st.failed && st.checked == 3 && st.count == 1);
+	p25_discovery_site_t found;
+	CHECK(p25_discovery_result(0, &found));
+	CHECK(found.hz == site.cc_hz && found.nac == TS_NAC && found.wacn == TS_WACN &&
+	      found.sysid == TS_SYSID && found.rfss == 1 && found.site == 7 && found.valid > 0);
+	p25_discovery_detail_t detail;
+	bool plan = false, neighbor = false, secondary = false;
+	for (unsigned i = 0; p25_discovery_detail(0, i, &detail); ++i) {
+		plan |= detail.kind == P25_TSBK_IDEN && detail.u.plan.id == 2;
+		neighbor |= detail.kind == P25_TSBK_ADJ && detail.u.neighbor.site == 8;
+		secondary |= detail.kind == P25_TSBK_SCCB && detail.u.secondary.ch[0] == 0x1004;
+	}
+	CHECK(plan && neighbor && secondary);
+	CHECK(!radio_p25_trunked() && !radio_p25_running() && !hw.keyed && hw.tx_calls == txs);
+	CHECK(!site.reg_rx && !site.aff_rx && !site.req_rx && !fair[0].begins);
+	req(RREQ_P25_DISCOVERY, 0); // exit while PTT is held must not key or restore yet
+	CHECK(sm.discovery_held && hw.tx_calls == txs);
+	req(RREQ_PTT, 0);
+	CHECK(!sm.discovery_held && hw.rx_hz == original && hw.tx_calls == txs);
+	p25_discovery_status(&st);
+	CHECK(!st.held && st.count == 1);
+	site.on = false;
+	r.arg = 419725000; r.arg2 = 419725000;
+	radio_sm_request(&sm, &r, now);
+	run(600);
+	p25_discovery_status(&st);
+	CHECK(st.held && !st.scanning && st.count == 0 && st.checked == 1);
+	req(RREQ_P25_DISCOVERY, 0);
+	r.arg2 = 419724999;
+	radio_sm_request(&sm, &r, now);
+	p25_discovery_status(&st);
+	CHECK(!st.held && st.failed && hw.tx_calls == txs);
+	air_nofit = true;
+	r.arg2 = 419725000;
+	radio_sm_request(&sm, &r, now);
+	CHECK(!sm.discovery_held && hw.tx_calls == txs);
+	air_nofit = false;
+}
+#endif
+
 #if CONFIG_POCSAG
 static void test_pager(void)
 {
@@ -12189,6 +12273,9 @@ static void test_pager(void)
 #endif
 int main(void)
 {
+#if CONFIG_P25_DISCOVERY
+	test_discovery();
+#endif
 #if CONFIG_POCSAG
 	test_pager();
 #endif

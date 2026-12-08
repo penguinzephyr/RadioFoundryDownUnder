@@ -203,6 +203,7 @@ typedef enum {
 #if CONFIG_RADIO_DETOUR
 	RREQ_DETOUR,		// a detour: arg RADIO_DETOUR_MARK (arg2: backstop ms) or _RETURN
 #endif
+	RREQ_P25_DISCOVERY, // arg: start Hz (0 stops), arg2: end Hz
 	RREQ_PAGER,	// arg: receive Hz (0 = stop), arg2: baud
 	RREQ_PAGER_DELETE_ALL,	// clear the inbox, leave the receiver running
 	RREQ_PAGER_ACK,	// arg: local page identifier, 0 = all
@@ -327,6 +328,10 @@ typedef struct {
 	uint8_t ts_pending;		// RREQ_DMR_TS that came during a transmission without PTT: applied at its end
 	uint8_t board_mode;		// radio_mode_t the board was last put in
 	uint8_t vol_step;		// the volume step of a radio without a knob
+#if CONFIG_P25_DISCOVERY
+	bool discovery_held, discovery_open, discovery_exit;
+	uint32_t discovery_since;
+#endif
 #if CONFIG_POCSAG
 	bool pager_held, pager_stopping;
 #endif

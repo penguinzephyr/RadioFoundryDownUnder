@@ -844,9 +844,26 @@ def test_pager_menu(home):
     wait_screen(r, "hub")
     r.press("6")
     v = wait_screen(r, "tools")
-    for _ in range(as_int(v["ui.count"]) - 1):
+    for _ in range(as_int(v["ui.count"]) - (2 if "P25_DISCOVERY" in r.features() else 1)):
         r.press("down")
     r.press("ok")
     wait_screen(r, "pager")
+    r.press("back")
+    wait_screen(r, "tools")
+
+@pytest.mark.feature("p25_discovery")
+def test_p25_discovery_menu(home):
+    """Open the passive finder without starting a frequency sweep."""
+    r = home
+    if "P25_DISCOVERY" not in r.features():
+        skip("not_built", "built without CONFIG_P25_DISCOVERY")
+    r.press("ok")
+    wait_screen(r, "hub")
+    r.press("6")
+    v = wait_screen(r, "tools")
+    for _ in range(as_int(v["ui.count"]) - 1):
+        r.press("down")
+    r.press("ok")
+    wait_screen(r, "p25-discovery")
     r.press("back")
     wait_screen(r, "tools")

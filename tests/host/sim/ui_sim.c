@@ -504,7 +504,28 @@ static void sim_pager_rx_stop(void) { }
 static const hal_baseband_t sim_pager_tap = { .rx_rate_hz = 8000, .rx_channels = 1,
 	.rx_start = sim_pager_rx_start, .rx_read = sim_pager_rx_read, .rx_stop = sim_pager_rx_stop };
 #endif
+#if CONFIG_P25_DISCOVERY
+static const hal_air_t sim_discovery_air = {0};
+static p25_discovery_status_t disc_sim;
+void radio_req_discovery(uint32_t start, uint32_t end)
+{
+	if (start) disc_sim = (p25_discovery_status_t){ .start = start, .end = end, .hz = start, .held = true, .scanning = true, .count = 1 };
+	else disc_sim.held = disc_sim.scanning = false;
+}
+void radio_discovery_status(p25_discovery_status_t *out) { *out = disc_sim; }
+bool radio_discovery_result(unsigned index, p25_discovery_site_t *out)
+{
+	if (index || !disc_sim.count) return false;
+	*out = (p25_discovery_site_t){ .hz = 419725000, .nac = 0x293, .wacn = 0xA4C21, .sysid = 0x2F3,
+		.rfss = 1, .site = 7, .valid = 100, .rssi = -83 };
+	return true;
+}
+bool radio_discovery_detail(unsigned site, unsigned index, p25_discovery_detail_t *out) { (void)site; (void)index; (void)out; return false; }
+#endif
 board_t board = {
+#if CONFIG_P25_DISCOVERY
+	.air = &sim_discovery_air,
+#endif
 #if CONFIG_POCSAG
 	.baseband = &sim_pager_tap,
 #endif
@@ -2711,6 +2732,9 @@ void ui_svc_next_aes_key(channel_t *c)
 
 void sim_reset(const sim_geom_t *g, sim_map_t map)
 {
+#if CONFIG_P25_DISCOVERY
+	memset(&disc_sim, 0, sizeof disc_sim);
+#endif
 #if CONFIG_POCSAG
 	memset(&pager_sim, 0, sizeof pager_sim);
 	pager_sim_alias = false;
