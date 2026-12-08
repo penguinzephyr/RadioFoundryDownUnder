@@ -174,6 +174,8 @@ class FastLink:
                  "read_max": struct.unpack_from("<H", d, 6)[0]}
             v["ee_size"], v["flash_start"], v["end"], v["base"] = struct.unpack_from("<IIII", d, 8)
             v["stage_max"] = struct.unpack_from("<H", d, 24)[0]
+            if len(d) >= 34:
+                v["pager_alias_addr"], v["pager_alias_bank"] = struct.unpack_from("<II", d, 26)
             if v["block"] != BLOCK:
                 raise FastError(f"block size {v['block']}")
             self.info_ = v

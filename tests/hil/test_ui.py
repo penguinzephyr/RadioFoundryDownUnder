@@ -832,3 +832,21 @@ def test_factory_reset(home):
     assert as_int(s.get("settings.failures"), 0) == 0, s
     # The channel position goes back to the default (another zone), so the zone count says the codeplug stayed
     assert r.core().get("zone_count") == zones, "the codeplug changed"
+
+
+@pytest.mark.feature("pocsag")
+def test_pager_menu(home):
+    """Navigate to the pager without tuning or transmitting; the radio owner tests reception separately."""
+    r = home
+    if "POCSAG" not in r.features():
+        skip("not_built", "built without CONFIG_POCSAG")
+    r.press("ok")
+    wait_screen(r, "hub")
+    r.press("6")
+    v = wait_screen(r, "tools")
+    for _ in range(as_int(v["ui.count"]) - 1):
+        r.press("down")
+    r.press("ok")
+    wait_screen(r, "pager")
+    r.press("back")
+    wait_screen(r, "tools")

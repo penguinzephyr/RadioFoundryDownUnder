@@ -192,6 +192,11 @@ TESTS   += fxpTest
 fxpTest: fxpTest.c $(CORE)/dsp/fxp.h
 	$(CC) $(CFLAGS) -Wshadow -o $@ fxpTest.c
 
+# POCSAG framing and sampled bit recovery
+TESTS   += pocsagTest
+pocsagTest: pocsagTest.c $(CORE)/pocsag/pocsag.c $(CORE)/pocsag/pocsag.h $(CORE)/pocsag/pager.c $(CORE)/pocsag/pager.h $(CORE)/pocsag/pager_alias.h $(CORE)/pocsag/pager_alias_bank.h
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -o $@ pocsagTest.c $(CORE)/pocsag/pocsag.c $(CORE)/pocsag/pager.c
+
 # The soft modem's receiver on a modeled tap, alone and under the framer and the P25 receive hooks
 TESTS   += airSoftmodemTest
 airSoftmodemTest: airSoftmodemTest.c $(CORE)/air/air_softmodem.c $(CORE)/air/air_softmodem.h $(CORE)/dsp/fxp.h $(CORE)/air/air_framer.c $(P25) $(FEC) $(ROOT)/hal/hal_baseband.h
@@ -272,6 +277,7 @@ run: $(TESTS)
 	./imbeEncTest | tail -1
 	./mbe2400Test | tail -1
 	for v in $(VOICE_SETS); do ./imbeVoiceGen --check $(VOICE)/$$v.pcm $(VOICE)/$$v.imbe || exit 1; done
+	./pocsagTest
 	./airSoftmodemTest | tail -1
 	./p25EngineTest
 	./nxdnTest | tail -1
@@ -355,13 +361,17 @@ radioCoreTestNoAm: $(RCORE) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/dmr
 
 # The same with P25 conventional (CONFIG_P25) and the air interface bench (CONFIG_AIR_RAW): a fake board.air whose far
 # end is a second P25 engine, and a vocoder that lends its memory as the HR_C7000 platform's does
-TESTS   += radioCoreTestP25
+TESTS   += radioCoreTestP25 radioCoreTestPager
 RCP25   := $(RCORE) $(CORE)/radio/radio_p25.c $(CORE)/p25/p25_engine.c $(CORE)/air/air_session.c $(CORE)/air/air_framer.c \
            $(P25) $(FEC) $(CORE)/p25/p25Voice.c $(MBE) $(CORE)/debuglink/debuglink_view_p25.c $(CORE)/hostlink/build_info.c
 radioCoreTestP25: $(RCP25) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/dmr/call/*.h) $(CORE)/dmr/dmrDataService.h \
                   $(CORE)/ui/ui_svc.h $(wildcard $(CORE)/p25/*.h) $(wildcard $(CORE)/air/*.h)
 	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
 		-DCONFIG_P25=1 -DCONFIG_AIR_RAW=1 -DCONFIG_SATELLITE_TLE=1 -DHAL_VOCODER_LEND_BYTES=0x4000 -o $@ $(RCP25) -lm
+
+radioCoreTestPager: $(RCP25) $(CORE)/pocsag/pager.c $(CORE)/pocsag/pocsag.c
+	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
+		-DCONFIG_P25=1 -DCONFIG_AIR_RAW=1 -DCONFIG_POCSAG=1 -DCONFIG_SATELLITE_TLE=1 -DHAL_VOCODER_LEND_BYTES=0x4000 -o $@ $(RCP25) $(CORE)/pocsag/pager.c $(CORE)/pocsag/pocsag.c -lm
 
 # The same with P25 trunking (CONFIG_P25_TRUNK): a trunked site on the fake air, the follower in the radio core
 TESTS   += radioCoreTestP25T
@@ -523,13 +533,14 @@ boardBandTest: boardBandTest.c $(ROOT)/hal/board.h
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ boardBandTest.c
 
 run: run-core
-run-core: radioCoreTest radioCoreTestNoVfoDmr radioCoreTestNoAm radioCoreTestP25 radioCoreTestP25T radioCoreTestNxdn radioCoreTestP25Nxdn radioCoreTestAprs radioCoreTestAprsDmr radioFeaturesTest radioFeaturesTestNoDual roamTest radioListenBandsTest inputTest switchFollowTest aprsRadioTest quadratureTest serialmicTest miclevelTest resampleTest \
+run-core: radioCoreTest radioCoreTestNoVfoDmr radioCoreTestNoAm radioCoreTestP25 radioCoreTestPager radioCoreTestP25T radioCoreTestNxdn radioCoreTestP25Nxdn radioCoreTestAprs radioCoreTestAprsDmr radioFeaturesTest radioFeaturesTestNoDual roamTest radioListenBandsTest inputTest switchFollowTest aprsRadioTest quadratureTest serialmicTest miclevelTest resampleTest \
           rx2LinkTest keyassignTest volumePotTest powerSwitchTest powerKeyTest boardBandTest batteryTest
 	./aprsRadioTest
 	./radioCoreTest
 	./radioCoreTestNoVfoDmr
 	./radioCoreTestNoAm
 	./radioCoreTestP25
+	./radioCoreTestPager
 	./radioCoreTestNxdn
 	./radioCoreTestP25Nxdn
 	./radioCoreTestP25T
@@ -755,7 +766,10 @@ UIFLAGS := -std=gnu99 -Wall -Wextra -Wno-unused-parameter -Wshadow -g $(COVFLAGS
            '-DGFX_FB_BYTES=(320u*320u*2u)' -DGFX_MAX_ROWS=320 -DCONFIG_FONT_XL=1 -DFONT_BOTH -DGFX_INDEXED=1 -DGFX_FIT_TRACE
 UIDEPS  := $(UIAPP) $(ABOUT_H) $(LANG_H) $(wildcard $(CORE)/ui/*.h $(CORE)/ui/fonts/*.inc sim/ui_sim.h)
 TESTS   += uiFlowTest uiFlowTestNoColor uiSim
-TESTS   += uiFlowTestSatellite
+TESTS   += uiFlowTestSatellite uiFlowTestPager
+uiFlowTestPager: uiFlowTest.c $(UIDEPS)
+	$(CC) $(UIFLAGS) -DCONFIG_POCSAG=1 -DCONFIG_P25=1 -o $@ uiFlowTest.c $(UIAPP) -lz
+
 
 uiFlowTest: uiFlowTest.c $(UIDEPS)
 	$(CC) $(UIFLAGS) -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_NXDN=1 -o $@ uiFlowTest.c $(UIAPP) -lz
@@ -805,16 +819,26 @@ beepReel: beepReel.c beep_names.awk $(UIDEPS) $(BEEP_DIR)/beep.c $(BEEP_DIR)/bee
 # committed gallery and a pull request's before / after pictures show the same colors
 UI_GALLERY_COLORS ?= $(shell sed -n 's/^ *UI_GALLERY_COLORS: *"\([^"]*\)".*/\1/p' $(ROOT)/.github/workflows/ui-gallery.yml)
 
-ui-gallery: uiSim
+uiSimPager: uiSim.c $(UIDEPS) $(CJK)
+	$(CC) $(UIFLAGS) -DCONFIG_POCSAG=1 -DCONFIG_P25=1 -DCONFIG_SATELLITE_TLE=1 -o $@ uiSim.c $(UIAPP) $(CJK) -lz
+
+ui-gallery-pager: uiSimPager
+	./uiSimPager --geom 240x320i10x5 --map K --script 'ok 6 down down down down down down down down down ok expect:screen=pager' --out $(ROOT)/docs/ux/screens/240x320i10x5/pager.png
+	./uiSimPager --geom 240x320i10x5 --map K --script 'ok 6 down down down down down down down down down ok ok back back back pageralias pagerpage:TEST_MESSAGE ok expect:screen=pager-message' --out $(ROOT)/docs/ux/screens/240x320i10x5/pager_message.png
+
+	./uiSimPager --geom 240x320i10x5 --map K --script 'ok 6 down down down down down down down down down ok ok back back back pagerpagezero:RADIO_CHECK_COMPLETE pageralias pagerpage:PLEASE_CONTACT_THE_CONTROL_ROOM pagerpage:TEST_PAGING_MESSAGE_RECEIVED expect:screen=home' --out $(ROOT)/docs/ux/screens/240x320i10x5/pager_home.png
+
+ui-gallery: uiSim uiSimPager
 	rm -rf $(ROOT)/docs/ux/screens/*/
 	UI_GALLERY_COLORS="$(UI_GALLERY_COLORS)" ./uiSim --gallery $(ROOT)/docs/ux/screens
+	$(MAKE) ui-gallery-pager
 
 # Contact sheets only (every screen of a display class on one page, to audit layouts), outside docs/: GEOM=128x64
 ui-sheets: uiSim
 	UI_GALLERY_COLORS="$(UI_GALLERY_COLORS)" ./uiSim --sheets out/sheets $(GEOM)
 
 run: run-ui
-run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiFlowTestNoColor uiFlowTestSatellite uiSim beepReel
+run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault uiFlowTest uiFlowTestNoColor uiFlowTestSatellite uiFlowTestPager uiSim beepReel
 	./gfxTest
 	./gfxTestZh
 	./gfxFbEdgeTest
@@ -823,6 +847,7 @@ run-ui: gfxTest gfxTestZh gfxFbEdgeTest i18nTest i18nTestNoLang i18nTestDefault 
 	./i18nTestDefault
 	./uiFlowTest
 	./uiFlowTestNoColor
+	./uiFlowTestPager
 	./uiFlowTestSatellite
 	./uiSim --layout
 	./beepReel --out out/beep-reel --no-frames > /dev/null	# checks every beep has a scene and the scenes still run
@@ -1712,6 +1737,7 @@ ifneq ($(PYTHON),)
 	$(PYTHON) -B cpsClientTest.py
 	$(PYTHON) -B cpsFastClientTest.py
 	$(PYTHON) -B iddbLookupClientTest.py
+	$(PYTHON) -B pagerAliasesClientTest.py
 else
 	@echo "# cpsClientTest, cpsFastClientTest, iddbLookupClientTest skipped (no python3)"
 endif

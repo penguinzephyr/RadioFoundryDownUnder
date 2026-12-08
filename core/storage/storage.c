@@ -61,6 +61,10 @@ static uint32_t get32(const uint8_t *p)
 	return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
+static uint32_t pager_alias_serial;
+uint32_t storage_pager_alias_serial(void) { return pager_alias_serial; }
+void storage_pager_alias_changed(void) { ++pager_alias_serial; }
+
 const hal_flash_map_t *storage_map(void)
 {
 	return board.flash != NULL ? board.flash->map : NULL;
@@ -81,7 +85,8 @@ uint32_t storage_staging_size(void)
 	uint32_t a = m->staging_addr, n = m->staging_size;
 	bool clear = !overlaps(a, n, m->settings_addr, m->settings_size) && !overlaps(a, n, m->journal_addr, 2u * STORAGE_SECTOR) &&
 		     !overlaps(a, n, m->openfw_eeprom, 0x10000u) && !overlaps(a, n, m->openfw_flash, m->openfw_end - m->openfw_flash) &&
-		     !overlaps(a, n, m->native_addr, m->native_size) && !overlaps(a, n, m->calibration_addr, m->calibration_size);
+		     !overlaps(a, n, m->native_addr, m->native_size) && !overlaps(a, n, m->calibration_addr, m->calibration_size) &&
+		     !overlaps(a, n, m->pager_alias_addr, m->pager_alias_size);
 	return clear ? n - n % STORAGE_SECTOR : 0;
 }
 

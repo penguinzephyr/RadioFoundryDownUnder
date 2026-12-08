@@ -104,9 +104,9 @@ void gfx_text_fit(const font_t *f, const char *s, int max_w, char *out, size_t o
 // name, a message or another catalog carries), so Latin text keeps working in a build with the CJK face. gfx.c decodes
 // with it, and so does the UI where it wraps or cuts text by character
 uint32_t gfx_utf8_next(const char *s, int *len);
+#endif
 // The end cut (keep the start): by whole characters when the text has a wide character, at a word for Latin text
 void gfx_text_fit_end(const font_t *f, const char *s, int max_w, char *out, size_t out_len);
-#endif
 #ifdef GFX_FIT_TRACE
 // Host builds only: called whenever gfx_text_fit had to shorten a text (the simulator lists them per screen)
 void gfx_fit_trace(const char *src, const char *out);

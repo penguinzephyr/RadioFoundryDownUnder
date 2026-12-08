@@ -10,7 +10,8 @@ second, then the radio opens the Home screen. Keys pressed during the boot scree
 
 The boot screen shows the RadioFoundry logo and the two boot text lines from the codeplug. Along the bottom it shows the radio
 model and the firmware version: the release name, such as v26.11 (the year and month it came out), or for a
-build between releases the commit it was built from. The boot text lines are 16 characters each, set in the codeplug, for example your callsign and name.
+build between releases, the short commit ID and branch name. A build from a detached HEAD shows the commit ID alone.
+The boot text lines are 16 characters each, set in the codeplug, for example your callsign and name.
 
 <img src="../ux/screens/160x120i5/boot.png" width="200" alt="Boot screen">
 

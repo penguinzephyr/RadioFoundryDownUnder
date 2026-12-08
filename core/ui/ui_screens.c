@@ -428,6 +428,14 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 	case RS_TX_DENIED: word = TR(TOP_STATE_NO_TX, "NO TX"); pbg = ui_col.warn; pfg = ui_col.pill_dark_fg; break;
 	default: break;
 	}
+#if CONFIG_POCSAG
+	if (s->pager_active) {
+		st = RS_RX;
+		word = gfx_width() >= 220 && gfx_height() >= 200 ? "POCSAG" : TR(PAGER_TITLE, "Pager");
+		pbg = ui_col.rx;
+		pfg = ui_col.pill_dark_fg;
+	}
+#endif
 	if (gfx_bpp() == 1)
 		pfg = ui_col.pill_fg;
 	else if (pfg == pbg)	// high contrast: the idle pill is white, so its word is black
@@ -491,9 +499,16 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 			rx -= bw + 2;
 			gfx_icon_battery(rx, ty + f->ascent - bh, bw, bh, s->battery_pct, sfg, bc);
 		}
+#if CONFIG_POCSAG
+		// The parked channel's RSSI is not a measurement of the paging receiver.
+		if (!s->pager_active) {
+#endif
 		int sw = bh + 4;
 		rx -= sw + f->w / 2;
 		gfx_icon_bars(rx, ty + f->ascent - bh - 1, sw, bh + 1, 4, rssi_bars(v->rssi_dbm), sfg, filled ? ui_col.idle : ui_col.line);
+#if CONFIG_POCSAG
+		}
+#endif
 #if CONFIG_GPS
 		if (s->gps != UI_GPS_NONE) {
 			const gps_glyph_t *g = gps_glyph(bh + 1);
@@ -507,7 +522,12 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 	if (s->unread) {
 		char m[4];
 		sb_init(&b, m, sizeof m);
+#if CONFIG_POCSAG
+		unsigned max_unread = s->pager_active ? 99 : 9;
+		sb_u32(&b, s->unread > max_unread ? max_unread : s->unread, 1);
+#else
 		sb_u32(&b, s->unread > 9 ? 9 : s->unread, 1);
+#endif
 		rx -= gfx_text_width(f, m) + f->w / 2;
 		gfx_text(f, rx, ty, m, swarn);
 		int ew = ih * 3 / 2;
@@ -535,6 +555,9 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 	}
 	// Left side: the mode, and one mode word when there is room for it with a space either side. In dual watch the
 	// mode is the selected channel's (the tuned one alternates) and the word is DUAL
+#if CONFIG_POCSAG
+	if (!s->pager_active) {
+#endif
 	const char *mw = mode_word(v);
 #if CONFIG_DUAL_WATCH
 	if (s->dual.on && !v->aprs_tx)
@@ -583,6 +606,9 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 				lx += aw;
 			}
 		}
+	}
+#endif
+#if CONFIG_POCSAG
 	}
 #endif
 	if (!titled)
@@ -929,22 +955,25 @@ void ui_draw_splash(const char *board_name, const char *version, const char *lin
 		if (gfx_text_width(lf, lines[i]) > w - 2)
 			lf = L->small;
 
-	// Footer: board and version, small and dim along the bottom. Too wide (a beta's name on a 128 px display): one
-	// space between them, then the version alone
+	// Prefer board and version together. If the version needs the row, keep its commit ID at the start.
 	const font_t *ff = L->tiny;
 	char foot[48];
-	static const char *const seps[] = { "  ", " ", NULL };
-	for (int i = 0; i < 3; i++) {
+	static const char *const seps[] = { "  ", " " };
+	bool fits = false;
+	for (size_t i = 0; i < sizeof seps / sizeof seps[0]; i++) {
 		sbuf_t b;
 		sb_init(&b, foot, sizeof foot);
-		if (seps[i] != NULL) {
-			sb_str(&b, board_name);
-			sb_str(&b, seps[i]);
-		}
+		sb_str(&b, board_name);
+		sb_str(&b, seps[i]);
 		sb_str(&b, version);
-		if (gfx_text_width(ff, foot) <= w)
+		if (strlen(board_name) + strlen(seps[i]) + strlen(version) < sizeof foot &&
+		    gfx_text_width(ff, foot) <= w) {
+			fits = true;
 			break;
+		}
 	}
+	if (!fits)
+		gfx_text_fit_end(ff, version, w, foot, sizeof foot);
 	int foot_y = h - ff->h;
 
 	// Stack: mark, wordmark, rule, lines; centered in the space above the footer. The mark takes what is left
@@ -2471,8 +2500,180 @@ static void draw_home_large(const radio_view_t *v, const ui_state_t *s)
 	gfx_text(f, 0, y, fit, v->state == RS_TX ? ui_col.tx : v->state == RS_RX ? ui_col.rx : ui_col.fg);
 }
 
+#if CONFIG_POCSAG
+static void fit_end(const font_t *f, const char *s, int max_w, char *out, size_t len);
+// Large portrait displays have a fixed action bar and two-line message previews.
+static void pager_home_large(const radio_view_t *v, const ui_state_t *s)
+{
+	const ui_layout_t *L = &ui_layout;
+	const font_t *f = L->small, *tiny = L->tiny;
+	int w = gfx_width(), h = gfx_height();
+	char buf[64], fit[64], ric[8];
+	sbuf_t b;
+	color_t panel = ui_col.hint_bg, card = ui_col.bg;
+	if (ui_theme == UI_THEME_DARK && gfx_bpp() != 1) {
+		panel = RGB565(24, 43, 64);
+		card = RGB565(12, 21, 34);
+	}
+	gfx_clear(ui_col.bg);
+	int y = ui_draw_top(v, s, NULL, NULL);
+	int header = L->medium->h + tiny->h + 9;
+	gfx_fill(0, y, w, header, panel);
+	sb_init(&b, buf, sizeof buf);
+	sb_freq(&b, s->pager_hz);
+	int x = gfx_text(L->medium, 5, y + 2, buf, ui_col.fg);
+	gfx_text(tiny, x + 3, y + L->medium->h - tiny->h + 2, "MHz", ui_col.dim);
+	gfx_pill(tiny, w - 4 - 4 * tiny->w, y + 4, tiny->h, "RX", ui_col.pill_dark_fg, ui_col.rx);
+	sb_init(&b, buf, sizeof buf);
+	sb_u32(&b, s->pager_baud, 1);
+	sb_str(&b, " baud");
+	gfx_text(tiny, 5, y + L->medium->h + 5, buf, ui_col.dim);
+	int left = gfx_text_width(tiny, buf) + 9;
+	sb_init(&b, buf, sizeof buf);
+	sb_u32(&b, s->pager_unread, 1);
+	sb_str(&b, TR(HUB_VALUE_NEW, " new"));
+	sb_chr(&b, '/');
+	sb_u32(&b, s->pager_count, 1);
+	sb_str(&b, TR(PAGER_STORED, " stored"));
+	gfx_text_fit(tiny, buf, w - left - 4, fit, sizeof fit);
+	gfx_text(tiny, w - gfx_text_width(tiny, fit) - 4, y + L->medium->h + 5, fit, ui_col.fg);
+	y += header;
+	int footer = h - (tiny->h + 8);
+	if (s->toast) footer = L->hint_y - tiny->h - 8;
+	int rh = f->h + 2 * tiny->h + 9;
+	unsigned visible = (unsigned)((footer - y) / rh);
+	if (!visible) visible = 1;
+	unsigned focus = s->pager_focus;
+	unsigned selected = focus > 0 && focus <= s->pager_count ? focus - 1 : 0;
+	unsigned top = selected >= visible ? selected - visible + 1 : 0;
+	for (unsigned i = top; i < s->pager_count && y + rh <= footer; ++i, y += rh) {
+		pager_message_t m;
+		if (!radio_pager_message(i, false, &m)) break;
+		bool active = focus == i + 1;
+		color_t fg = active ? ui_col.focus_fg : ui_col.fg;
+		color_t sub = active ? fg : ui_col.dim;
+		gfx_fill(0, y, w, rh - 1, active ? ui_col.focus : card);
+		// A filled square and asterisk both identify unread pages, even on monochrome themes.
+		if (m.unread) gfx_fill(0, y + 2, 3, rh - 5, active ? fg : ui_col.priv);
+		sb_init(&b, ric, sizeof ric);
+		sb_u32(&b, m.page.ric, 7);
+		int rw = gfx_text_width(tiny, ric);
+		gfx_text(tiny, w - rw - 4, y + 4, ric, sub);
+		char alias[PAGER_ALIAS_LABEL];
+		sb_init(&b, buf, sizeof buf);
+		sb_str(&b, m.unread ? "* " : "  ");
+		sb_str(&b, ui_svc_pager_alias(m.page.ric, alias) ? alias : "RIC");
+		fit_end(f, buf, w - rw - 14, fit, sizeof fit);
+		gfx_text(f, 5, y + 2, fit, fg);
+		const char *text = m.page.text;
+		for (int line = 0; line < 2 && *text; ++line) {
+			const char *next = wrap_line(tiny, text, w - 10, fit, sizeof fit);
+			if (line == 1 && *next) fit_end(tiny, text, w - 10, fit, sizeof fit);
+			gfx_text(tiny, 5, y + f->h + 4 + line * tiny->h, fit, m.unread ? fg : sub);
+			text = next;
+		}
+		gfx_hline(0, y + rh - 1, w, ui_col.line);
+	}
+	if (top) gfx_fill(w - 3, header + L->strip_h, 3, 3, ui_col.dim);
+	if (top + visible < s->pager_count) gfx_fill(w - 3, footer - 4, 3, 3, ui_col.dim);
+	const char *actions[] = { TR(PAGER_HOME_MENU, "Menu"), TR(PAGER_READ_ALL, "Read all"), TR(PAGER_DELETE_ALL, "Delete all") };
+	unsigned rows[] = { 0, s->pager_count + 1u, s->pager_count + 2u };
+	gfx_fill(0, footer, w, tiny->h + 8, panel);
+	for (unsigned i = 0; i < 3; ++i) {
+		const int edges[] = { 0, w / 4, 3 * w / 5, w };
+		int x0 = edges[i], x1 = edges[i + 1];
+		bool active = focus == rows[i];
+		if (active) gfx_fill(x0, footer, x1 - x0, tiny->h + 8, ui_col.focus);
+		fit_end(tiny, actions[i], x1 - x0 - 4, fit, sizeof fit);
+		gfx_text(tiny, x0 + (x1 - x0 - gfx_text_width(tiny, fit)) / 2, footer + 4, fit,
+			active ? ui_col.focus_fg : ui_col.fg);
+	}
+	ui_draw_banner(s);
+	if (s->toast) ui_draw_bottom(s, NULL);
+}
+#endif
+
 void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
 {
+#if CONFIG_POCSAG
+	if (s->pager_active) {
+		if (gfx_width() >= 220 && gfx_height() >= 200) {
+			pager_home_large(v, s);
+			return;
+		}
+		const ui_layout_t *L = &ui_layout;
+		const font_t *f = L->small;
+		int w = gfx_width();
+		char buf[48], fit[48], baud[16];
+		sbuf_t b;
+		gfx_clear(ui_col.bg);
+		int y = ui_draw_top(v, s, NULL, NULL);
+		sb_init(&b, buf, sizeof buf);
+		sb_freq(&b, s->pager_hz);
+		sb_init(&b, baud, sizeof baud);
+		sb_str(&b, "POCSAG ");
+		sb_u32(&b, s->pager_baud, 1);
+		int bw = gfx_text_width(f, baud);
+		gfx_text_fit(f, buf, w - bw - 2, fit, sizeof fit);
+		gfx_text(f, 0, y, fit, ui_col.fg);
+		gfx_text(f, w - bw, y, baud, ui_col.dim);
+		y += f->h + 2;
+		gfx_hline(0, y++, w, ui_col.line);
+		bool tall = gfx_height() >= 128;
+		int action_h = f->h + 4;
+		int message_h = tall ? 2 * f->h + 5 : action_h;
+		int end = s->hints || s->toast ? L->hint_y : gfx_height();
+		unsigned count = s->pager_count + 3;
+		unsigned focus = s->pager_focus < count ? s->pager_focus : count - 1;
+		unsigned top = focus;
+		int used = focus == 0 || focus > s->pager_count ? action_h : message_h;
+		while (top > 0) {
+			int prev_h = top == 1 || top - 1 > s->pager_count ? action_h : message_h;
+			if (used + prev_h > end - y) break;
+			used += prev_h;
+			--top;
+		}
+		for (unsigned row = top; row < count; ++row) {
+			int rh = row == 0 || row > s->pager_count ? action_h : message_h;
+			if (y + rh > end) break;
+			bool selected = row == focus;
+			color_t fg = selected ? ui_col.focus_fg : ui_col.fg;
+			color_t sub = selected ? fg : ui_col.dim;
+			if (selected) gfx_fill(0, y, w, rh, ui_col.focus);
+			sb_init(&b, buf, sizeof buf);
+			if (row == 0) {
+				sb_str(&b, TR(PAGER_HOME_MENU, "Menu"));
+				sb_str(&b, "   ");
+				sb_u32(&b, s->pager_unread, 1);
+				sb_str(&b, TR(HUB_VALUE_NEW, " new"));
+			} else if (row == count - 1) {
+				sb_str(&b, TR(PAGER_DELETE_ALL, "Delete all"));
+				if (!selected && !s->pager_count) fg = ui_col.dim;
+			} else if (row == count - 2) {
+				sb_str(&b, TR(PAGER_ACK_ALL, "Acknowledge all"));
+			} else {
+				pager_message_t m;
+				if (!radio_pager_message(row - 1, false, &m)) continue;
+				sb_str(&b, m.unread ? "* " : "  ");
+				char alias[PAGER_ALIAS_LABEL];
+				if (ui_svc_pager_alias(m.page.ric, alias)) sb_str(&b, alias);
+				else { sb_str(&b, "RIC "); sb_u32(&b, m.page.ric, 7); }
+				if (!tall) { sb_str(&b, ": "); sb_str(&b, m.page.text); }
+				if (tall) {
+					gfx_text_fit(f, m.page.text, w - 4, fit, sizeof fit);
+					gfx_text(f, 2, y + f->h + 1, fit, sub);
+				}
+			}
+			gfx_text_fit(f, buf, w - 4, fit, sizeof fit);
+			gfx_text(f, 2, y + 1, fit, fg);
+			if (!selected) gfx_hline(0, y + rh - 1, w, ui_col.line);
+			y += rh;
+		}
+		ui_draw_banner(s);
+		ui_draw_bottom(s, TR(PAGER_HOME_HINT, "Up/Dn select  OK open"));
+		return;
+	}
+#endif
 #if CONFIG_DUAL_WATCH
 	if (s->dual.on) {
 		ui_draw_home_dual(v, s);
@@ -3256,6 +3457,59 @@ static size_t label_len(const char *t)
 	}
 	return 0;
 }
+
+#if CONFIG_POCSAG
+int ui_draw_pager_detail(const radio_view_t *v, const ui_state_t *s, const pager_message_t *m, uint16_t *first)
+{
+	const ui_layout_t *L = &ui_layout;
+	const font_t *f = L->small, *tiny = L->tiny;
+	int w = gfx_width(), h = gfx_height();
+	char alias[PAGER_ALIAS_LABEL], line[64], ric[16];
+	sbuf_t b;
+	color_t panel = ui_theme == UI_THEME_DARK ? RGB565(24, 43, 64) : ui_col.hint_bg;
+	gfx_clear(ui_col.bg);
+	int y = ui_draw_top(v, s, NULL, NULL);
+	if (!ui_svc_pager_alias(m->page.ric, alias)) str_copy(alias, sizeof alias, "POCSAG");
+	const char *rest = wrap_line(f, alias, w - 10, line, sizeof line);
+	int name_h = *rest ? 2 * f->h : f->h;
+	int header = name_h + tiny->h + 12;
+	gfx_fill(0, y, w, header, panel);
+	gfx_text(f, 5, y + 4, line, ui_col.fg);
+	if (*rest) {
+		fit_end(f, rest, w - 10, line, sizeof line);
+		gfx_text(f, 5, y + f->h + 4, line, ui_col.fg);
+	}
+	sb_init(&b, ric, sizeof ric);
+	sb_str(&b, "RIC ");
+	sb_u32(&b, m->page.ric, 7);
+	gfx_text(tiny, 5, y + name_h + 7, ric, ui_col.dim);
+	y += header + 6;
+	int footer = h - tiny->h - 8;
+	if (s->toast) footer = L->hint_y - tiny->h - 8;
+	int rows = (footer - y) / f->h;
+	if (rows < 1) rows = 1;
+	int total = 0;
+	for (const char *t = m->page.text; *t; ++total)
+		t = wrap_line(f, t, w - 10, line, sizeof line);
+	int max_first = total > rows ? total - rows : 0;
+	if (*first > max_first) *first = (uint16_t)max_first;
+	const char *t = m->page.text;
+	for (int i = 0; *t && i < (int)*first + rows; ++i) {
+		t = wrap_line(f, t, w - 10, line, sizeof line);
+		if (i >= *first) gfx_text(f, 5, y + (i - *first) * f->h, line, ui_col.fg);
+	}
+	if (*first) gfx_fill(w - 3, y, 3, 3, ui_col.dim);
+	if (*first < max_first) gfx_fill(w - 3, footer - 4, 3, 3, ui_col.dim);
+	if (m->page.truncated && *first == max_first) gfx_text(tiny, w - 4 * tiny->w, footer - tiny->h, "...", ui_col.dim);
+	gfx_fill(0, footer, w, tiny->h + 8, panel);
+	fit_end(tiny, TR(PAGER_ACK, "OK acknowledge"), w - 8 - 5 * tiny->w, line, sizeof line);
+	gfx_text(tiny, 5, footer + 4, line, ui_col.fg);
+	const char *back = TR(HINT_BACK, "Back");
+	gfx_text(tiny, w - gfx_text_width(tiny, back) - 5, footer + 4, back, ui_col.dim);
+	if (s->toast) ui_draw_bottom(s, NULL);
+	return max_first;
+}
+#endif
 
 int ui_draw_text_page(const radio_view_t *v, const ui_state_t *s, const char *title, const char *text,
 	uint16_t *first, bool labels)
