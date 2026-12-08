@@ -5871,7 +5871,7 @@ static void bt_draw(void)
 			sb_str(&sb, "us");
 		}
 	}
-	ui_draw_splash(board.name, RFOUNDRY_RELEASE[0] != '\0' ? RFOUNDRY_RELEASE : RFOUNDRY_GIT, a, b);
+	ui_draw_splash(board.name, RFOUNDRY_RELEASE[0] != '\0' ? RFOUNDRY_RELEASE : RFOUNDRY_GIT_SPLASH, a, b);
 }
 
 // A step from the knob (1) or Up / Down: 1 on a knob with end stops, which can't turn far, else 50

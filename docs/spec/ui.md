@@ -26,6 +26,9 @@ the code is laid out, who owns the data behind each screen, and how the UI is te
 | `ui_svc_radio.c`, `ui_svc_data.c`, `ui_svc_storage.c` | the strong implementations on the radio core, the DMR data service and the settings store / codeplug editing |
 | `ui.c` | the UI task: splash (the mark, beside the name on a panel too short to stack them (128x64), the name, the two CPS boot text lines from the codeplug, board and version; `ui_draw_splash` in ui_screens.c), 50 ms frame pacing, backlight, status copy for the debug link |
 
+The splash version is the release name when present. Other builds show the short commit ID followed by a hyphen
+and the branch name when HEAD points to a branch. The footer shortens long names to fit and keeps the commit ID visible.
+
 `ui_app.c` and `ui_menus.c` never call the RTOS. The firmware drives them from `ui.c`; the host simulator
 (section 7) drives the same files.
 

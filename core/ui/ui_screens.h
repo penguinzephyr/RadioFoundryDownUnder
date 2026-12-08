@@ -264,6 +264,10 @@ int ui_list_rows(const ui_list_t *l);
 // The list's body fits above its rows as ui_draw_list draws it, without being shortened
 bool ui_list_body_fits(const ui_state_t *s, const ui_list_t *l);
 
+#ifndef RFOUNDRY_GIT_SPLASH
+#define RFOUNDRY_GIT_SPLASH RFOUNDRY_GIT
+#endif
+
 // The boot screen: the mark, the name, the owner's two boot text lines (empty: left out), board and version
 void ui_draw_splash(const char *board_name, const char *version, const char *line1, const char *line2);
 void ui_draw_home(const radio_view_t *v, const ui_state_t *s);

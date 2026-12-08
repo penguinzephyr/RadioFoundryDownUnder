@@ -955,22 +955,25 @@ void ui_draw_splash(const char *board_name, const char *version, const char *lin
 		if (gfx_text_width(lf, lines[i]) > w - 2)
 			lf = L->small;
 
-	// Footer: board and version, small and dim along the bottom. Too wide (a beta's name on a 128 px display): one
-	// space between them, then the version alone
+	// Prefer board and version together. If the version needs the row, keep its commit ID at the start.
 	const font_t *ff = L->tiny;
 	char foot[48];
-	static const char *const seps[] = { "  ", " ", NULL };
-	for (int i = 0; i < 3; i++) {
+	static const char *const seps[] = { "  ", " " };
+	bool fits = false;
+	for (size_t i = 0; i < sizeof seps / sizeof seps[0]; i++) {
 		sbuf_t b;
 		sb_init(&b, foot, sizeof foot);
-		if (seps[i] != NULL) {
-			sb_str(&b, board_name);
-			sb_str(&b, seps[i]);
-		}
+		sb_str(&b, board_name);
+		sb_str(&b, seps[i]);
 		sb_str(&b, version);
-		if (gfx_text_width(ff, foot) <= w)
+		if (strlen(board_name) + strlen(seps[i]) + strlen(version) < sizeof foot &&
+		    gfx_text_width(ff, foot) <= w) {
+			fits = true;
 			break;
+		}
 	}
+	if (!fits)
+		gfx_text_fit_end(ff, version, w, foot, sizeof foot);
 	int foot_y = h - ff->h;
 
 	// Stack: mark, wordmark, rule, lines; centered in the space above the footer. The mark takes what is left
