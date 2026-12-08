@@ -1888,6 +1888,14 @@ bool ui_svc_name_set(uint8_t which, const char *text)
 	sim_rec.codeplug_writes++;
 	return true;
 }
+#if CONFIG_PAGER_TX
+bool radio_pager_tx_available(void) { return true; }
+bool radio_req_pager_tx(uint32_t hz, uint32_t ric, const char *text)
+{
+	return hz != 0 && ric <= 0x1FFFFFu && *text != 0;
+}
+#endif
+
 void ui_svc_boot_text(char line1[17], char line2[17])
 {
 	strcpy(line1, sim_names[UI_NAME_BOOT1]);

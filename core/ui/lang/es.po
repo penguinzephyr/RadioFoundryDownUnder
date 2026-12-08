@@ -3868,6 +3868,81 @@ msgid "Delete all"
 msgstr "Eliminar todo"
 
 #: core/ui/ui_menus.c
+msgctxt "PAGER_TX_ROW_RIC"
+msgid "Recipient RIC"
+msgstr "RIC del destinatario"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_TX_ROW_TEXT"
+msgid "Page text"
+msgstr "Texto del aviso"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_TX_ROW_SEND"
+msgid "Send page"
+msgstr "Enviar aviso"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_TX_ROW_STATUS"
+msgid "Send status"
+msgstr "Estado del envío"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_TX_STATUS_IDLE"
+msgid "Ready"
+msgstr "Listo"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_TX_STATUS_SENDING"
+msgid "Sending"
+msgstr "Enviando"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_TX_STATUS_SENT"
+msgid "Transmitted"
+msgstr "Transmitido"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_TX_STATUS_FAILED"
+msgid "Not sent"
+msgstr "No enviado"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_TX_TOAST_INCOMPLETE"
+msgid "Enter a valid RIC and page text"
+msgstr "Introduzca un RIC válido y el texto"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_TX_TOAST_CHANNEL"
+msgid "Select a simplex FM channel"
+msgstr "Seleccione un canal FM símplex"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_TX_ROW_CANCEL"
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_TX_ROW_CONFIRM"
+msgid "Transmit"
+msgstr "Transmitir"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_TX_TOAST_BUSY"
+msgid "Page invalid or transmitter busy"
+msgstr "Aviso no válido o transmisor ocupado"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_TX_ASK"
+msgid "Send this page?"
+msgstr "¿Enviar este aviso?"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_TX_TITLE"
+msgid "Pager TX"
+msgstr "Buscapersonas TX"
+
+#: core/ui/ui_menus.c
 msgctxt "CUSTOM_PAGER_RX_LABEL"
 msgid "Pager RX"
 msgstr "Pager RX"

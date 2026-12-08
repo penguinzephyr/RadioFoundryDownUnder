@@ -126,7 +126,7 @@ endif
 ifeq ($(CONFIG_AIR),y)
 CORE_DIRS += core/air core/fec
 endif
-ifeq ($(CONFIG_POCSAG),y)
+ifneq ($(filter y,$(CONFIG_POCSAG) $(CONFIG_PAGER_TX)),)
 CORE_DIRS += core/pocsag
 endif
 ifeq ($(CONFIG_P25),y)

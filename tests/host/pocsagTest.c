@@ -250,8 +250,35 @@ static void bank_test(void)
 	assert(!pager_bank_open(alias_read, alias_crc, 0, &bank));
 }
 
+static void test_tx_encoder(void)
+{
+	pocsag_tx_page_t page;
+	assert(pocsag_tx_encode(&page, 1234567, "TEST"));
+	assert(page.count == 52);
+	assert(page.words[0] == 0xAAAAAAAAu);
+	assert(page.words[18] == POCSAG_SYNC);
+	assert(page.words[33] == 0x4B5A1A25u);
+	assert(page.words[34] == 0x95A393FCu);
+	assert(page.words[35] == POCSAG_SYNC);
+	assert(page.words[36] == 0xCA90047Cu);
+	assert(page.words[37] == POCSAG_IDLE);
+	for (unsigned i = 18; i < page.count; i++) {
+		if (i == 18 || i == 35)
+			continue;
+		uint32_t word = page.words[i];
+		assert(pocsag_correct(&word) == 0);
+	}
+	assert(!pocsag_tx_encode(&page, 1u << 21, "TEST"));
+	assert(!pocsag_tx_encode(&page, 7, " "));
+	assert(!pocsag_tx_encode(&page, 7, "\n"));
+	assert(pocsag_tx_encode(&page, 7, "1234567890123456789012345678901234567890"));
+	assert(page.count == POCSAG_TX_WORDS_MAX);
+	assert(!pocsag_tx_encode(&page, 7, "12345678901234567890123456789012345678901"));
+}
+
 int main(void)
 {
+	test_tx_encoder();
 	bank_test();
 	validation_test();
 	uint32_t idle = POCSAG_IDLE;

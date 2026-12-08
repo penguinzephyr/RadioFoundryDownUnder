@@ -194,6 +194,13 @@ LRRP answers location requests from a dispatcher. A radio without GPS ([Radio re
 fix". Periodic reports go 30 s to 1 day apart, whatever the dispatcher asks. **Settings > Location > Answer GPS
 requests** turns the answers off.
 
+## Send a page
+
+On a build with Pager TX, select a simplex FM channel and open **8 Custom Tools → 3 Pager TX**. Enter the recipient
+RIC and up to 40 printable ASCII characters. Choose **Send page**, check the frequency, then choose **Transmit**.
+The radio sends one page at 1200 bit/s. **Transmitted** means the modem finished the burst. There is no delivery
+acknowledgment.
+
 ## P25 Site Finder
 
 On builds with the optional P25 discovery feature, open **Custom Tools > P25 Site Finder** from a normal FM, DMR or

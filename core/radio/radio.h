@@ -460,6 +460,13 @@ typedef struct {
 #define RADIO_DETOUR_WHY_BACKSTOP	2	// the radio core's own deadline: the debug link didn't end it in time
 #endif
 
+#if CONFIG_PAGER_TX
+#include "pocsag/pocsag.h"
+typedef enum { PAGER_TX_IDLE, PAGER_TX_SENDING, PAGER_TX_SENT, PAGER_TX_FAILED } pager_tx_status_t;
+bool radio_pager_tx_available(void);
+bool radio_req_pager_tx(uint32_t hz, uint32_t ric, const char *text);
+#endif
+
 #define RADIO_LED_GREEN		0x01u	// radio_view_t.leds
 #define RADIO_LED_RED		0x02u
 
@@ -570,6 +577,9 @@ typedef struct {
 #endif
 #if CONFIG_RADIO_DETOUR
 	radio_detour_view_t detour;
+#endif
+#if CONFIG_PAGER_TX
+	pager_tx_status_t pager_tx;
 #endif
 } radio_view_t;
 

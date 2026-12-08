@@ -16,6 +16,17 @@ NRZ pulse shaping may be approximated by the provider's fixed filter. 512 bits/s
 and logical 0 positive. Inverted polarity is optional. RF deviation, waveform, timing and readable
 reception have not been validated on a physical radio.
 
+## On-radio Pager TX
+
+`CONFIG_PAGER_TX=y` requires `CONFIG_AIR_RAW=y` and a provider that fits the continuous two-level profile.
+Custom Tools > Pager TX composes one page for a decimal RIC, function 3, and up to 40 printable ASCII characters
+at 1200 bit/s. The confirmation shows the simplex FM frequency. The radio task checks that the selected channel is
+still on that frequency and permits transmission. It streams one bounded page through the raw-air provider at the
+board's lowest power and returns the modem to the channel on completion, underrun, timeout, PTT, or power-off.
+A completed transmission is reported as transmitted. Reception must be checked separately.
+
+## Host bench tool
+
 Run offline:
 ```sh
 python3 tools/pocsag_tx.py --ric 1234567 --text "TEST MESSAGE" --baud 1200 --bits-out /tmp/test-page.bits

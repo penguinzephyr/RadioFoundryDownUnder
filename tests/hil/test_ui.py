@@ -863,3 +863,22 @@ def test_p25_discovery_menu(home):
     wait_screen(r, "p25-discovery")
     r.press("back")
     wait_screen(r, "custom-tools")
+
+
+@pytest.mark.feature("pager_tx")
+def test_pager_tx_editor(home):
+    """Open the page editor and verify that opening it leaves TX idle."""
+    r = home
+    if "PAGER_TX" not in r.features():
+        skip("not_built", "built without CONFIG_PAGER_TX")
+    if r.core().get("pager_tx.available") != "1":
+        skip("no_hw", "raw-air provider cannot send pager symbols")
+    r.press("ok")
+    wait_screen(r, "hub")
+    r.press("8")
+    wait_screen(r, "custom-tools")
+    r.press("3")
+    wait_screen(r, "pager-tx")
+    assert r.core().get("pager_tx.state") == "idle"
+    r.press("back")
+    wait_screen(r, "custom-tools")

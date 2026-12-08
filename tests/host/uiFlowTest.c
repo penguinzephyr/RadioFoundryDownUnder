@@ -59,6 +59,12 @@ typedef struct {
 #define TALK_BACK	"ok 7 3 down down down down down down down down down down ok long:back quick 7 ctx 3 5 ok "	// on, and A 3 / B 5
 
 static const flow_t flows[] = {
+#if CONFIG_PAGER_TX
+	{ "Pager TX opens from Custom Tools", "", "ok 8 3", "screen=pager-tx shows=Recipient_RIC", 3, false },
+	{ "Pager TX opens the RIC editor", "", "ok 8 3 ok", "screen=pager-tx-text", 4, false },
+	{ "Pager TX requires confirmation", "dlvfo:446100000 dlmode:fm ok 8 3 ok 1 2 3 ok down ok 2 ok down",
+	  "ok", "screen=pager-tx-confirm shows=446.100", 1, false },
+#endif
 #if CONFIG_P25_DISCOVERY
 	{ "Standard Tools hide P25 Site Finder", "p25", "ok 6", "screen=tools hides=P25_Site_Finder", 2, false },
 	{ "P25 Site Finder opens from Custom Tools", "p25", "ok 8 2",

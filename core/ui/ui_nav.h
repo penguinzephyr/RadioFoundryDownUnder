@@ -56,6 +56,9 @@ typedef enum {
 	SCR_P25_DISCOVERY,
 #endif
 	SCR_CUSTOM_TOOLS,
+	SCR_PAGER_TX,
+	SCR_PAGER_TX_TEXT,
+	SCR_PAGER_TX_CONFIRM,
 	SCR_COUNT
 } ui_scr_t;
 

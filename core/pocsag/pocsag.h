@@ -39,4 +39,13 @@ void pocsag_sample(pocsag_t *p, int16_t sample);
 void pocsag_gap(pocsag_t *p);
 // Returns corrected bit count, or -1 for an uncorrectable word.
 int pocsag_correct(uint32_t *word);
+// A bounded alphanumeric page, including preamble and batch sync words.
+#define POCSAG_TX_TEXT_MAX 40
+#define POCSAG_TX_WORDS_MAX (18 + 2 * 17)
+typedef struct {
+	uint32_t words[POCSAG_TX_WORDS_MAX];
+	uint8_t count;
+} pocsag_tx_page_t;
+
+bool pocsag_tx_encode(pocsag_tx_page_t *page, uint32_t ric, const char *text);
 #endif

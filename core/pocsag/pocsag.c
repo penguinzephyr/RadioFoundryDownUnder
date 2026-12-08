@@ -201,3 +201,56 @@ void pocsag_sample(pocsag_t *p, int16_t sample)
 	if (p->phase >= p->rate / 2 && p->phase - p->rate / 2 < p->baud)
 		pocsag_bit(p, level);
 }
+
+// Add the BCH remainder and even parity to a 21-bit payload.
+static uint32_t tx_word(uint32_t data)
+{
+	uint32_t word = data << 11;
+	word |= syndrome(word) & ~1u;
+	return word | (__builtin_popcount(word) & 1u);
+}
+
+bool pocsag_tx_encode(pocsag_tx_page_t *page, uint32_t ric, const char *text)
+{
+	page->count = 0;
+	uint32_t address = tx_word(((ric >> 3) << 2) | 3u);
+	if (ric > 0x1FFFFFu || address == POCSAG_IDLE)
+		return false;
+	unsigned len = 0;
+	bool nonblank = false;
+	while (text[len]) {
+		if (len == POCSAG_TX_TEXT_MAX || (unsigned char)text[len] < 32u ||
+		    (unsigned char)text[len] > 126u)
+			return false;
+		nonblank |= text[len++] != ' ';
+	}
+	if (!nonblank)
+		return false;
+
+	unsigned at = 0;
+	while (at < 18)
+		page->words[at++] = 0xAAAAAAAAu;
+	unsigned address_slot = (ric & 7u) * 2u;
+	unsigned message_bits = (len + 1u) * 7u;
+	unsigned bit = 0;
+	unsigned slots = address_slot + 1u + (message_bits + 19u) / 20u + 1u;
+	for (unsigned slot = 0; slot < (slots + 15u) / 16u * 16u; slot++) {
+		if (slot % 16u == 0)
+			page->words[at++] = POCSAG_SYNC;
+		uint32_t word = POCSAG_IDLE;
+		if (slot == address_slot) {
+			word = address;
+		} else if (slot > address_slot && bit < message_bits) {
+			uint32_t data = 1;
+			for (unsigned i = 0; i < 20; i++, bit++) {
+				unsigned ch = bit / 7u;
+				uint8_t value = ch < len ? (uint8_t)text[ch] : ch == len ? 4 : 0;
+				data = (data << 1) | ((value >> (bit % 7u)) & 1u);
+			}
+			word = tx_word(data);
+		}
+		page->words[at++] = word;
+	}
+	page->count = (uint8_t)at;
+	return true;
+}

@@ -3870,6 +3870,81 @@ msgid "Delete all"
 msgstr "全部删除"
 
 #: core/ui/ui_menus.c
+msgctxt "PAGER_TX_ROW_RIC"
+msgid "Recipient RIC"
+msgstr "接收方 RIC"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_TX_ROW_TEXT"
+msgid "Page text"
+msgstr "呼叫内容"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_TX_ROW_SEND"
+msgid "Send page"
+msgstr "发送呼叫"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_TX_ROW_STATUS"
+msgid "Send status"
+msgstr "发送状态"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_TX_STATUS_IDLE"
+msgid "Ready"
+msgstr "就绪"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_TX_STATUS_SENDING"
+msgid "Sending"
+msgstr "正在发送"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_TX_STATUS_SENT"
+msgid "Transmitted"
+msgstr "已发射"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_TX_STATUS_FAILED"
+msgid "Not sent"
+msgstr "未发送"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_TX_TOAST_INCOMPLETE"
+msgid "Enter a valid RIC and page text"
+msgstr "请输入有效的 RIC 和呼叫内容"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_TX_TOAST_CHANNEL"
+msgid "Select a simplex FM channel"
+msgstr "请选择单工 FM 信道"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_TX_ROW_CANCEL"
+msgid "Cancel"
+msgstr "取消"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_TX_ROW_CONFIRM"
+msgid "Transmit"
+msgstr "发射"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_TX_TOAST_BUSY"
+msgid "Page invalid or transmitter busy"
+msgstr "呼叫无效或发射机忙"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_TX_ASK"
+msgid "Send this page?"
+msgstr "发送此呼叫？"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_TX_TITLE"
+msgid "Pager TX"
+msgstr "呼叫发射"
+
+#: core/ui/ui_menus.c
 msgctxt "CUSTOM_PAGER_RX_LABEL"
 msgid "Pager RX"
 msgstr "Pager RX"

@@ -136,7 +136,7 @@ without its label, for the cursor's steps. With 1024 channels a key took 0.34 s 
 | Home | `home` | start, long BACK from anywhere |
 | Quick settings | `quick` | QUICK (`*`), or long SELECT on a radio without a QUICK key |
 | Hub | `hub` | SELECT on Home: 1 Contacts, 2 Messages, 3 Recent, 4 Zones, 5 Channels, 6 Tools, 7 Settings, 8 Custom Tools when a custom tool is available (0 Last caller on a radio without CONTEXT) |
-| Custom Tools | `custom-tools` | Hub 8. Pager RX is 1 and P25 Site Finder is 2 when the build and board support them. Hidden tools keep their numbers reserved. |
+| Custom Tools | `custom-tools` | Hub 8. Pager RX is 1 and P25 Site Finder is 2 when the build and board support them. Pager TX is 3 when `CONFIG_PAGER_TX` and a compatible raw-air provider are available. Hidden tools keep their numbers reserved. |
 | Find | `find` | a digit on Home |
 | Actions | `actions` | CONTEXT (`#`) on a person, a talkgroup, the last caller, a message |
 | Recent | `recent` | Hub 3 |

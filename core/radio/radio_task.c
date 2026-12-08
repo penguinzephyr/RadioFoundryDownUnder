@@ -74,6 +74,33 @@ static radio_p25_settings_t pending_p25;	// radio_req_p25_settings -> the radio 
 #if CONFIG_NXDN
 static radio_nxdn_settings_t pending_nxdn;	// radio_req_nxdn_settings -> the radio task, under view_lock
 #endif
+#if CONFIG_PAGER_TX
+// UI writes once, then the radio task owns the page until the air session closes.
+enum { PAGE_FREE, PAGE_WRITING, PAGE_READY, PAGE_OWNED };
+static uint8_t page_request;
+static uint32_t page_hz;
+static pocsag_tx_page_t page;
+
+bool radio_pager_tx_available(void) { return radio_sm_pager_tx_available(); }
+
+bool radio_req_pager_tx(uint32_t hz, uint32_t ric, const char *text)
+{
+	taskENTER_CRITICAL();
+	bool free = __atomic_load_n(&page_request, __ATOMIC_RELAXED) == PAGE_FREE;
+	if (free)
+		__atomic_store_n(&page_request, PAGE_WRITING, __ATOMIC_RELAXED);
+	taskEXIT_CRITICAL();
+	if (!free)
+		return false;
+	if (!pocsag_tx_encode(&page, ric, text)) {
+		__atomic_store_n(&page_request, PAGE_FREE, __ATOMIC_RELEASE);
+		return false;
+	}
+	page_hz = hz;
+	__atomic_store_n(&page_request, PAGE_READY, __ATOMIC_RELEASE);
+	return true;
+}
+#endif
 #if CONFIG_AIR_RAW
 static volatile bool bench_held, bench_keyed;	// published sm.air_bench, sm.bench_keyed
 static volatile uint8_t bench_ack;		// published sm.bench_seq
@@ -202,8 +229,13 @@ static void publish(void)
 	radio_hs_publish(&sm);
 #endif
 #if CONFIG_AIR_RAW
+#if CONFIG_PAGER_TX
+	bench_held = sm.air_bench && sm.pager_tx_page == NULL;
+	bench_keyed = bench_held && sm.bench_keyed;
+#else
 	bench_held = sm.air_bench;
 	bench_keyed = sm.bench_keyed;
+#endif
 	bench_ack = sm.bench_seq;
 #endif
 }
@@ -374,7 +406,18 @@ static void radio_task(void *arg)
 			bool discovery_locked = sm.discovery_held;
 			if (discovery_locked) xSemaphoreTake(discovery_lock, portMAX_DELAY);
 #endif
+#if CONFIG_PAGER_TX
+			if (__atomic_load_n(&page_request, __ATOMIC_ACQUIRE) == PAGE_READY) {
+				__atomic_store_n(&page_request, PAGE_OWNED, __ATOMIC_RELAXED);
+				radio_sm_pager_tx(&sm, page_hz, &page, hal_millis());
+			}
+#endif
 			radio_sm_tick(&sm, hal_millis());
+#if CONFIG_PAGER_TX
+			if (sm.pager_tx_page == NULL &&
+			    __atomic_load_n(&page_request, __ATOMIC_RELAXED) == PAGE_OWNED)
+				__atomic_store_n(&page_request, PAGE_FREE, __ATOMIC_RELEASE);
+#endif
 #if CONFIG_P25_DISCOVERY
 			if (discovery_locked) xSemaphoreGive(discovery_lock);
 #endif

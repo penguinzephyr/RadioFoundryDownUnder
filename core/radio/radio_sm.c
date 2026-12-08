@@ -7704,6 +7704,131 @@ static void bench_tick(radio_sm_t *sm, uint32_t now_ms)
 		bench_unkey(sm);
 	}
 }
+#if CONFIG_PAGER_TX
+// The same continuous profile as the bench encoder, at 1200 bits/s (four modem symbols per bit).
+static const air_profile_t pager_tx_profile = {
+	.sym_rate = 4800, .levels = 2, .shape = AIR_SHAPE_NRZ,
+	.dev_outer_hz = 4500, .timing = AIR_TIMING_CONTINUOUS, .idle = 0xFF,
+};
+
+enum { PAGE_STARTED = 1, PAGE_DONE = 2, PAGE_UNDERRUN = 4 };
+
+bool radio_sm_pager_tx_available(void)
+{
+	const hal_air_t *air = board.air;
+	if (air == NULL || air->tx_chunk_syms < 4 || air->tx_chunk_syms > AIR_CHUNK_SYMS_MAX ||
+	    air->tx_chunk_syms % 4 || !air->tx_queue_depth)
+		return false;
+	return (air->fit(&pager_tx_profile) & (AIR_FIT_TX | AIR_FIT_RATE_DOUBLED)) == AIR_FIT_TX;
+}
+
+static void pager_tx_event(const air_event_t *event, void *ctx)
+{
+	radio_sm_t *sm = ctx;
+	uint8_t bit = event->kind == AIR_EV_TX_DONE ? PAGE_DONE :
+		event->kind == AIR_EV_TX_STARTED ? PAGE_STARTED : event->kind == AIR_EV_TX_UNDERRUN ? PAGE_UNDERRUN : 0;
+	if (bit)
+		__atomic_store_n(&sm->pager_tx_events, __atomic_load_n(&sm->pager_tx_events, __ATOMIC_RELAXED) | bit,
+				 __ATOMIC_RELEASE);
+}
+
+static void pager_tx_fill(radio_sm_t *sm)
+{
+	const hal_air_t *air = board.air;
+	unsigned end = 32u * sm->pager_tx_page->count;
+	unsigned at = sm->pager_tx_bit;
+	while (at < end && air->tx_space()) {
+		air_tx_chunk_t chunk = { 0 };
+		unsigned n = end - at;
+		if (n > air->tx_chunk_syms / 4u)
+			n = air->tx_chunk_syms / 4u;
+		chunk.nsyms = (uint16_t)(4u * n);
+		if (at + n == end)
+			chunk.flags = AIR_TX_LAST;
+		for (unsigned i = 0; i < n; i++) {
+			unsigned bit = at + i;
+			uint32_t word = sm->pager_tx_page->words[bit / 32u];
+			chunk.syms[i] = (word & (0x80000000u >> (bit % 32u))) ? 0xFF : 0x55;
+		}
+		if (!air->tx_queue(&chunk))
+			break;
+		at += n;
+	}
+	sm->pager_tx_bit = (uint16_t)at;
+}
+
+static void pager_tx_finish(radio_sm_t *sm, bool sent, uint32_t now_ms)
+{
+	if (!sent)
+		board.air->tx_abort();
+	bench_unkey(sm);
+	board.air->close();
+	sm->pager_tx_page = NULL;
+	sm->view.pager_tx = sent ? PAGER_TX_SENT : PAGER_TX_FAILED;
+	bench_leave(sm, now_ms);
+	changed(sm);
+}
+
+void radio_sm_pager_tx(radio_sm_t *sm, uint32_t hz, const pocsag_tx_page_t *page, uint32_t now_ms)
+{
+	const channel_t *ch = &sm->view.ch;
+	sm->view.pager_tx = PAGER_TX_FAILED;
+	changed(sm);
+	if (!radio_sm_pager_tx_available() || !page->count || sm->air_bench || sm->ptt ||
+	    sm->power_off_req || sm->view.state != RS_IDLE || ch->mode != RADIO_MODE_FM ||
+	    ch->rx_hz != hz || ch->tx_hz != hz || tx_check(sm) != TXDENY_NONE)
+		return;
+#if CONFIG_SATELLITE_TLE
+	if (sm->satellite_view.tracking)
+		return;
+#endif
+#if CONFIG_POCSAG
+	if (sm->pager_held)
+		return;
+#endif
+#if CONFIG_P25_DISCOVERY
+	if (sm->discovery_held)
+		return;
+#endif
+	bench_enter(sm, now_ms);
+	if (!sm->air_bench)
+		return;
+	__atomic_store_n(&sm->pager_tx_events, 0, __ATOMIC_RELAXED);
+	if (!board.air->open(&pager_tx_profile, pager_tx_event, sm)) {
+		bench_leave(sm, now_ms);
+		return;
+	}
+	sm->pager_tx_page = page;
+	sm->pager_tx_bit = 0;
+	pager_tx_fill(sm);
+	if (sm->pager_tx_bit != 0)
+		bench_key(sm, (uint16_t)((32u * page->count * 1000u + 1199u) / 1200u + 1000u), now_ms);
+	if (!sm->bench_keyed) {
+		pager_tx_finish(sm, false, now_ms);
+		return;
+	}
+	sm->view.pager_tx = PAGER_TX_SENDING;
+	changed(sm);
+}
+
+static void pager_tx_tick(radio_sm_t *sm, uint32_t now_ms)
+{
+	uint8_t events = __atomic_load_n(&sm->pager_tx_events, __ATOMIC_ACQUIRE);
+	if ((events & PAGE_UNDERRUN) || sm->set.tx_inhibit || sm->batt.level == BATT_CRITICAL ||
+	    !tx_limit_allows(sm->view.ch.tx_hz)) {
+		pager_tx_finish(sm, false, now_ms);
+	} else if (events & PAGE_DONE) {
+		bool sent = (events & PAGE_STARTED) && sm->pager_tx_bit == 32u * sm->pager_tx_page->count;
+		pager_tx_finish(sm, sent, now_ms);
+	} else {
+		bench_tick(sm, now_ms);
+		if (sm->bench_keyed)
+			pager_tx_fill(sm);
+		else
+			pager_tx_finish(sm, false, now_ms);
+	}
+}
+#endif
 #endif
 
 // --- Settings: what the radio was set to, back at power-on (core/settings), and saved when it changes ---
@@ -9596,6 +9721,23 @@ static void pager_enter(radio_sm_t *sm, uint32_t hz, uint32_t baud, uint32_t now
 
 void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 {
+#if CONFIG_PAGER_TX
+	if (sm->pager_tx_page != NULL) {
+		if (req->type == RREQ_PTT) {
+			sm->ptt = req->arg != 0;
+			if (sm->ptt)
+				pager_tx_finish(sm, false, now_ms);
+			return;
+		}
+		if (req->type == RREQ_POWER_OFF) {
+			pager_tx_finish(sm, false, now_ms);
+		} else {
+			if (req->type == RREQ_AIR_BENCH || req->type == RREQ_AIR_TX)
+				sm->bench_seq = (uint8_t)(req->arg >> 8);
+			return;
+		}
+	}
+#endif
 #if CONFIG_P25_DISCOVERY
 	if (req->type == RREQ_P25_DISCOVERY) {
 		if (req->arg > 0) discovery_enter(sm, (uint32_t)req->arg, req->arg2, now_ms);
@@ -10559,6 +10701,12 @@ static void t3_kv_retry(radio_sm_t *sm)
 
 void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms)
 {
+#if CONFIG_PAGER_TX
+	if (sm->pager_tx_page != NULL) {
+		pager_tx_tick(sm, now_ms);
+		return;
+	}
+#endif
 #if CONFIG_P25_DISCOVERY
 	if (sm->discovery_held) {
 		discovery_tick(sm, now_ms);

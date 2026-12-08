@@ -371,7 +371,7 @@ radioCoreTestP25: $(RCP25) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/dmr/
 
 radioCoreTestPager: $(RCP25) $(CORE)/pocsag/pager.c $(CORE)/pocsag/pocsag.c
 	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
-		-DCONFIG_P25=1 -DCONFIG_AIR_RAW=1 -DCONFIG_POCSAG=1 -DCONFIG_SATELLITE_TLE=1 -DHAL_VOCODER_LEND_BYTES=0x4000 -o $@ $(RCP25) $(CORE)/pocsag/pager.c $(CORE)/pocsag/pocsag.c -lm
+		-DCONFIG_P25=1 -DCONFIG_AIR_RAW=1 -DCONFIG_POCSAG=1 -DCONFIG_PAGER_TX=1 -DCONFIG_SATELLITE_TLE=1 -DHAL_VOCODER_LEND_BYTES=0x4000 -o $@ $(RCP25) $(CORE)/pocsag/pager.c $(CORE)/pocsag/pocsag.c -lm
 
 # The same with P25 trunking (CONFIG_P25_TRUNK): a trunked site on the fake air, the follower in the radio core
 TESTS   += radioCoreTestP25T
@@ -2035,13 +2035,15 @@ run-hrc-pcm: hrc7000PcmTest
 
 # Combined feature navigation preview.
 uiSimCustomTools: uiSim.c $(UIDEPS) $(CJK)
-	$(CC) $(UIFLAGS) -DCONFIG_POCSAG=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_DISCOVERY=1 -DCONFIG_SATELLITE_TLE=1 -o $@ uiSim.c $(UIAPP) $(CJK) -lz
+	$(CC) $(UIFLAGS) -DCONFIG_AIR_RAW=1 -DCONFIG_PAGER_TX=1 -DCONFIG_POCSAG=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_DISCOVERY=1 -DCONFIG_SATELLITE_TLE=1 -o $@ uiSim.c $(UIAPP) $(CJK) -lz
 uiFlowTestCustomTools: uiFlowTest.c $(UIDEPS)
-	$(CC) $(UIFLAGS) -DCONFIG_POCSAG=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_DISCOVERY=1 -DCONFIG_SATELLITE_TLE=1 -o $@ uiFlowTest.c $(UIAPP) -lz
+	$(CC) $(UIFLAGS) -DCONFIG_AIR_RAW=1 -DCONFIG_PAGER_TX=1 -DCONFIG_POCSAG=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_DISCOVERY=1 -DCONFIG_SATELLITE_TLE=1 -o $@ uiFlowTest.c $(UIAPP) -lz
 
 ui-gallery-custom-tools: uiSimCustomTools
 	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'p25 ok down down down down down down down expect:screen=hub' --out $(ROOT)/docs/ux/screens/240x320i10x5/custom_tools_hub.png
 	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'p25 ok 8 expect:screen=custom-tools' --out $(ROOT)/docs/ux/screens/240x320i10x5/custom_tools.png
+	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'dlvfo:446100000 dlmode:fm ok 8 3 expect:screen=pager-tx' --out $(ROOT)/docs/ux/screens/240x320i10x5/pager_tx.png
+	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'dlvfo:446100000 dlmode:fm ok 8 3 ok 1 2 3 ok down ok 2 ok down ok expect:screen=pager-tx-confirm' --out $(ROOT)/docs/ux/screens/240x320i10x5/pager_tx_confirm.png
 
 TESTS += uiSimCustomTools uiFlowTestCustomTools
 run-ui: run-custom-tools

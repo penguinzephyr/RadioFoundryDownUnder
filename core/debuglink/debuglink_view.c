@@ -90,6 +90,11 @@ static void core_section(const radio_view_t *v, dl_text_t *t)
 	dl_text(t, "view=%u\n", DL_VIEW_VERSION);
 	dl_text(t, "state=%s\n", state_key((uint8_t)v->state));
 	dl_text(t, "tx_deny=%s\n", deny_key(v->tx_deny));
+#if CONFIG_PAGER_TX
+	static const char *const page_states[] = { "idle", "sending", "transmitted", "failed" };
+	dl_text(t, "pager_tx.available=%u\npager_tx.state=%s\n", radio_pager_tx_available(),
+		page_states[v->pager_tx]);
+#endif
 	dl_text(t, "data_deny=%s\npacket_deny=%s\n", deny_key(v->data_deny), deny_key(v->packet_deny));
 	dl_text(t, "can_tx=%u\n", board_can_tx() ? 1u : 0u);
 	{

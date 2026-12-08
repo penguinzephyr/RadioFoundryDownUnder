@@ -104,7 +104,10 @@ static bool custom_tool_shown(uint16_t slot)
 	case CUSTOM_P25:
 		return board.air != NULL && (ui_svc_features() & UI_FEAT_P25) != 0;
 #endif
-	default: return false; // slot 3 reserved for a future standalone transmit tool
+#if CONFIG_PAGER_TX
+	case CUSTOM_PAGER_TX: return radio_pager_tx_available();
+#endif
+	default: return false;
 	}
 }
 
@@ -2225,7 +2228,7 @@ uint8_t ui_menus_zones_moved(ui_frame_t *stack, uint8_t sp, uint32_t from, uint3
 }
 #endif
 
-#if CONFIG_CHANNEL_EDIT || CONFIG_APRS_AFSK || CONFIG_DMR_SMS || CONFIG_SATELLITE_TLE
+#if CONFIG_CHANNEL_EDIT || CONFIG_APRS_AFSK || CONFIG_DMR_SMS || CONFIG_SATELLITE_TLE || CONFIG_PAGER_TX
 // ======================= Text entry: keypad letters (ui.md 2.1) =======================
 // Phone keypad: in ABC / abc, 2-9 cycle their letters, the digit, then the letters in the other case (ABC: A B C 2 a b
 // c); 1 cycles punctuation and 0 a space, 0 and a few signs. The same key within 1 s takes the next one, another key
@@ -2239,6 +2242,9 @@ uint8_t ui_menus_zones_moved(ui_frame_t *stack, uint8_t sp, uint32_t from, uint3
 static char *text_target;
 static void (*text_done)(void);		// called once the text is kept (NULL: none)
 static uint8_t text_max;
+#if CONFIG_PAGER_TX
+static char text_pager_buf[POCSAG_TX_TEXT_MAX + 1];
+#endif
 static char text_name_buf[CODEPLUG_NAME_LEN + 1];
 static char *text_buf;
 static uint8_t text_len;
@@ -2276,6 +2282,13 @@ static void text_open(char *target, uint8_t max, uint8_t screen)
 #if CONFIG_SATELLITE_TLE
 	if (screen == SCR_SATELLITE_TEXT)
 		text_prefix = TEXT_SATELLITE;
+#endif
+#if CONFIG_PAGER_TX
+	if (screen == SCR_PAGER_TX_TEXT) {
+		text_buf = text_pager_buf;
+		text_max = max;
+		text_prefix = max == POCSAG_TX_TEXT_MAX ? TEXT_MESSAGE : TEXT_NAME;
+	}
 #endif
 	ui_push(screen, 0);
 }
@@ -7032,6 +7045,101 @@ static const ui_scr_def_t pager_delete_screen = {
 
 #endif
 
+#if CONFIG_PAGER_TX
+// Edits are drafts. Only the explicit confirmation posts a single page to the radio task.
+static char pager_tx_ric[8];
+static char pager_tx_text[POCSAG_TX_TEXT_MAX + 1];
+static uint32_t pager_tx_hz;
+static uint32_t pager_tx_target;
+
+static uint16_t pager_tx_count(void) { return 4; }
+
+static void pager_tx_item(uint16_t row, ui_item_t *it)
+{
+	static const tr_id_t labels[] = { TRN(PAGER_TX_ROW_RIC, "Recipient RIC"),
+		TRN(PAGER_TX_ROW_TEXT, "Page text"), TRN(PAGER_TX_ROW_SEND, "Send page"),
+		TRN(PAGER_TX_ROW_STATUS, "Send status") };
+	str_copy(it->label, sizeof it->label, tr(labels[row]));
+	const char *value = row == 0 ? pager_tx_ric : row == 1 ? pager_tx_text : "";
+	if (row == 3) {
+		static const tr_id_t statuses[] = { TRN(PAGER_TX_STATUS_IDLE, "Ready"),
+			TRN(PAGER_TX_STATUS_SENDING, "Sending"), TRN(PAGER_TX_STATUS_SENT, "Transmitted"),
+			TRN(PAGER_TX_STATUS_FAILED, "Not sent") };
+		value = tr(statuses[ui_view()->pager_tx]);
+	}
+	str_copy(it->value, sizeof it->value, value);
+}
+
+static void pager_tx_select(uint16_t row, bool hold)
+{
+	(void)hold;
+	if (row == 0) {
+		text_open(pager_tx_ric, sizeof pager_tx_ric - 1u, SCR_PAGER_TX_TEXT);
+		text_mode = TEXT_DIGITS;
+	} else if (row == 1) {
+		text_open(pager_tx_text, POCSAG_TX_TEXT_MAX, SCR_PAGER_TX_TEXT);
+	} else if (row == 2) {
+		uint32_t ric = 0;
+		const char *digit = pager_tx_ric;
+		for (; *digit >= '0' && *digit <= '9'; digit++)
+			ric = ric * 10u + (unsigned)(*digit - '0');
+		if (digit == pager_tx_ric || *digit || ric > 0x1FFFFFu || !pager_tx_text[0]) {
+			ui_toast(TR(PAGER_TX_TOAST_INCOMPLETE, "Enter a valid RIC and page text"));
+			return;
+		}
+		const radio_view_t *v = ui_view();
+		if (v->ch.mode != RADIO_MODE_FM || v->ch.rx_hz != v->ch.tx_hz || v->ch.tx_hz == 0) {
+			ui_toast(TR(PAGER_TX_TOAST_CHANNEL, "Select a simplex FM channel"));
+			return;
+		}
+		pager_tx_hz = v->ch.tx_hz;
+		pager_tx_target = ric;
+		ui_push(SCR_PAGER_TX_CONFIRM, 0);
+	}
+}
+
+static uint16_t pager_tx_confirm_count(void) { return 2; }
+
+static void pager_tx_confirm_item(uint16_t row, ui_item_t *it)
+{
+	str_copy(it->label, sizeof it->label, row == 0 ? TR(PAGER_TX_ROW_CANCEL, "Cancel") :
+		TR(PAGER_TX_ROW_CONFIRM, "Transmit"));
+}
+
+static void pager_tx_confirm_select(uint16_t row, bool hold)
+{
+	(void)hold;
+	ui_pop();
+	if (row == 1 && !radio_req_pager_tx(pager_tx_hz, pager_tx_target, pager_tx_text))
+		ui_toast(TR(PAGER_TX_TOAST_BUSY, "Page invalid or transmitter busy"));
+}
+
+static const char *pager_tx_confirm_body(void)
+{
+	static char text[64];
+	sbuf_t b;
+	sb_init(&b, text, sizeof text);
+	sb_str(&b, TR(PAGER_TX_ASK, "Send this page?"));
+	sb_chr(&b, ' ');
+	sb_freq(&b, pager_tx_hz);
+	return text;
+}
+
+static const ui_scr_def_t pager_tx_screen = {
+	.name = "pager-tx", .flags = SF_LIST | SF_FIELD,
+	.prefix = TRN(PAGER_TX_TITLE, "Pager TX"),
+	.count = pager_tx_count, .item = pager_tx_item, .select = pager_tx_select,
+};
+static const ui_scr_def_t pager_tx_text_screen = {
+	.name = "pager-tx-text", .key = text_key_fn, .enter = text_enter, .draw = text_draw,
+};
+static const ui_scr_def_t pager_tx_confirm_screen = {
+	.name = "pager-tx-confirm", .flags = SF_LIST,
+	.prefix = TRN(PAGER_TX_TITLE, "Pager TX"), .body = pager_tx_confirm_body,
+	.count = pager_tx_confirm_count, .item = pager_tx_confirm_item, .select = pager_tx_confirm_select,
+};
+#endif
+
 // ======================= Down Under custom tools =======================
 
 static void custom_item(uint16_t row, ui_item_t *it)
@@ -7058,6 +7166,11 @@ static void custom_item(uint16_t row, ui_item_t *it)
 		break;
 	}
 #endif
+#if CONFIG_PAGER_TX
+	case CUSTOM_PAGER_TX:
+		str_copy(it->label, sizeof it->label, TR(PAGER_TX_TITLE, "Pager TX"));
+		break;
+#endif
 	default: break;
 	}
 }
@@ -7071,6 +7184,9 @@ static void custom_select(uint16_t row, bool hold)
 #endif
 #if defined(CONFIG_P25_DISCOVERY) && CONFIG_P25_DISCOVERY
 	case CUSTOM_P25: ui_push(SCR_P25_DISCOVERY, 0); break;
+#endif
+#if CONFIG_PAGER_TX
+	case CUSTOM_PAGER_TX: ui_push(SCR_PAGER_TX, 0); break;
 #endif
 	default: break;
 	}
@@ -8776,6 +8892,11 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 	[SCR_MESSAGE_READ] = &message_read_screen,
 	[SCR_RECENT] = &recent_screen, [SCR_ZONES] = &channels_screen, [SCR_ZONE] = &zone_screen,
 	[SCR_CUSTOM_TOOLS] = &custom_tools_screen,
+#if CONFIG_PAGER_TX
+	[SCR_PAGER_TX] = &pager_tx_screen,
+	[SCR_PAGER_TX_TEXT] = &pager_tx_text_screen,
+	[SCR_PAGER_TX_CONFIRM] = &pager_tx_confirm_screen,
+#endif
 	[SCR_TOOLS] = &tools_screen, [SCR_SETTINGS] = &settings_screen, [SCR_GROUP] = &group_screen,
 	[SCR_PICKER] = &picker_screen, [SCR_INFO] = &info_screen, [SCR_CONFIRM] = &confirm_screen,
 #if CONFIG_DMR_TRUNK

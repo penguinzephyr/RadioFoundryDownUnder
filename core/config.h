@@ -363,6 +363,9 @@
 #ifndef CONFIG_P25_DISCOVERY
 #define CONFIG_P25_DISCOVERY 0
 #endif
+#ifndef CONFIG_PAGER_TX
+#define CONFIG_PAGER_TX		0
+#endif
 #ifndef CONFIG_POCSAG
 #define CONFIG_POCSAG			0
 #endif
@@ -526,6 +529,9 @@
 #endif
 #if CONFIG_POCSAG && !CONFIG_AIR
 #error "CONFIG_POCSAG needs CONFIG_P25 or CONFIG_NXDN"
+#endif
+#if CONFIG_PAGER_TX && !CONFIG_AIR_RAW
+#error "CONFIG_PAGER_TX needs CONFIG_AIR_RAW"
 #endif
 #if CONFIG_AIR_RAW && !CONFIG_AIR
 #error "CONFIG_AIR_RAW needs CONFIG_P25 or CONFIG_NXDN (an air-framed mode)"

@@ -7778,6 +7778,37 @@ static void test_air_bench(void)
 	CHECK(!sm.air_bench && radio_p25_running());
 }
 
+#if CONFIG_PAGER_TX
+static void test_pager_tx(void)
+{
+	setup_codeplug_p25();
+	start();
+	uint32_t hz = sm.view.ch.tx_hz;
+	pocsag_tx_page_t page;
+	CHECK(pocsag_tx_encode(&page, 1234567, "TEST"));
+	radio_sm_pager_tx(&sm, hz + 5000, &page, now);
+	CHECK(sm.view.pager_tx == PAGER_TX_FAILED && !hw.keyed);
+	sm.set.tx_inhibit = true;
+	radio_sm_pager_tx(&sm, hz, &page, now);
+	CHECK(sm.view.pager_tx == PAGER_TX_FAILED && !hw.keyed);
+	sm.set.tx_inhibit = false;
+	radio_sm_pager_tx(&sm, hz, &page, now);
+	CHECK(sm.view.pager_tx == PAGER_TX_SENDING && hw.keyed && hw.tx_power == 0);
+	CHECK(fair[0].q[0].syms[0] == 0xFF && fair[0].q[0].syms[1] == 0x55);
+	radio_req_t bench = { RREQ_AIR_BENCH, 1 | (7 << 8), 0 };
+	radio_sm_request(&sm, &bench, now);
+	CHECK(sm.bench_seq == 7 && sm.view.pager_tx == PAGER_TX_SENDING);
+	run(2200);
+	CHECK(sm.view.pager_tx == PAGER_TX_SENT && !hw.keyed && !sm.air_bench && !fair[0].open);
+	CHECK(fair[0].sent == 128u * page.count && fair[0].underruns == 0);
+	CHECK(sm.view.ch.tx_hz == hz && hw_mode == RADIO_MODE_FM);
+	radio_sm_pager_tx(&sm, hz, &page, now);
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.pager_tx == PAGER_TX_FAILED && !hw.keyed && !sm.air_bench);
+	req(RREQ_PTT, 0);
+}
+#endif
+
 // The codec's side (core/p25/p25_codeplug.c, tested in p25CodeplugTest): a stored channel's set-up, by number, and
 // the radio-wide unit ID
 static p25_conv_cfg_t stored_p25[NCH + 1];
@@ -8806,6 +8837,9 @@ static void test_p25(void)
 	test_p25_leave();
 	test_p25_vfo();
 	test_air_bench();
+#if CONFIG_PAGER_TX
+	test_pager_tx();
+#endif
 	// Off P25 for the tests after: an FM channel, nothing of P25 left running
 	setup_codeplug();
 	req(RREQ_RELOAD, 0);
