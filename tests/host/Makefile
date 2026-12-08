@@ -2043,7 +2043,7 @@ ui-gallery-custom-tools: uiSimCustomTools
 	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'p25 ok down down down down down down down expect:screen=hub' --out $(ROOT)/docs/ux/screens/240x320i10x5/custom_tools_hub.png
 	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'p25 ok 8 expect:screen=custom-tools' --out $(ROOT)/docs/ux/screens/240x320i10x5/custom_tools.png
 	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'dlvfo:446100000 dlmode:fm ok 8 3 expect:screen=pager-tx' --out $(ROOT)/docs/ux/screens/240x320i10x5/pager_tx.png
-	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'dlvfo:446100000 dlmode:fm ok 8 3 ok 1 2 3 ok down ok 2 ok down ok expect:screen=pager-tx-confirm' --out $(ROOT)/docs/ux/screens/240x320i10x5/pager_tx_confirm.png
+	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'dlvfo:446100000 dlmode:fm ok 8 3 ok 1 2 3 ok down ok 2 ok down down down down ok expect:screen=pager-tx-confirm' --out $(ROOT)/docs/ux/screens/240x320i10x5/pager_tx_confirm.png
 
 TESTS += uiSimCustomTools uiFlowTestCustomTools
 run-ui: run-custom-tools

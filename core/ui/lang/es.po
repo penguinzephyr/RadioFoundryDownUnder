@@ -3914,8 +3914,13 @@ msgstr "Introduzca un RIC válido y el texto"
 
 #: core/ui/ui_menus.c
 msgctxt "PAGER_TX_TOAST_CHANNEL"
-msgid "Select a simplex FM channel"
-msgstr "Seleccione un canal FM símplex"
+msgid "Select an FM channel"
+msgstr "Seleccione un canal FM"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_TX_TOAST_BAND"
+msgid "Frequency outside the TX band"
+msgstr "Frecuencia fuera de la banda TX"
 
 #: core/ui/ui_menus.c
 msgctxt "PAGER_TX_ROW_CANCEL"
@@ -3931,11 +3936,6 @@ msgstr "Transmitir"
 msgctxt "PAGER_TX_TOAST_BUSY"
 msgid "Page invalid or transmitter busy"
 msgstr "Aviso no válido o transmisor ocupado"
-
-#: core/ui/ui_menus.c
-msgctxt "PAGER_TX_ASK"
-msgid "Send this page?"
-msgstr "¿Enviar este aviso?"
 
 #: core/ui/ui_menus.c
 msgctxt "PAGER_TX_TITLE"

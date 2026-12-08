@@ -1635,21 +1635,21 @@ static bool key_tx(const radio_sm_t *sm, uint32_t hz, radio_bw_t bw, uint8_t pow
 	return board.radio->tx(hz, bw, power, tone);
 }
 
-static uint8_t tx_check(const radio_sm_t *sm)
+static uint8_t tx_check_on(const radio_sm_t *sm, uint32_t hz, bool check_bcl)
 {
 	const channel_t *ch = &sm->view.ch;
 	// A trunked channel's frequencies are the system's: checked when it keys (p25t_tick, p25t_burst)
 	bool trunk = ch->kind == CODEPLUG_KIND_P25_TRUNK;
-	if (sm->set.tx_inhibit || (!trunk && !tx_limit_allows(ch->tx_hz))) {
+	if (sm->set.tx_inhibit || (!trunk && !tx_limit_allows(hz))) {
 		return TXDENY_INHIBIT;		// the test TX limit denies PTT as the inhibit does
 	}
 #if CONFIG_AM_RX
-	if (sm->view.am || radio_am_tx_refused(ch->tx_hz)) {
+	if (sm->view.am || radio_am_tx_refused(hz)) {
 		return TXDENY_AM;	// the air band is receive only, whatever the codeplug says
 	}
 #endif
 #if CONFIG_BCAST_FM
-	if (sm->view.bcast || radio_bcast_tx_refused(ch->tx_hz)) {
+	if (sm->view.bcast || radio_bcast_tx_refused(hz)) {
 		return TXDENY_BCAST;	// so is the broadcast band
 	}
 #endif
@@ -1672,7 +1672,7 @@ static uint8_t tx_check(const radio_sm_t *sm)
 #else
 		return TXDENY_RX_ONLY;
 #endif
-	} else if (ch->tx_hz == 0) {
+	} else if (hz == 0) {
 		return TXDENY_NO_FREQ;
 	} else if (ch->rx_only) {
 		return TXDENY_RX_ONLY;
@@ -1681,7 +1681,7 @@ static uint8_t tx_check(const radio_sm_t *sm)
 	    ch->mode == RADIO_MODE_NXDN ? !CONFIG_NXDN : !CONFIG_FM) {
 		return TXDENY_MODE;
 	}
-	if (!trunk && !board_in_band(ch->tx_hz, true)) {
+	if (!trunk && !board_in_band(hz, true)) {
 		return TXDENY_BAND;
 	}
 	if (board_hwopt_pending() != NULL) {
@@ -1691,10 +1691,15 @@ static uint8_t tx_check(const radio_sm_t *sm)
 	if (sm->batt.level == BATT_CRITICAL) {
 		return TXDENY_BATTERY;
 	}
-	if (bcl_busy(sm)) {
+	if (check_bcl && bcl_busy(sm)) {
 		return TXDENY_BUSY;
 	}
 	return TXDENY_NONE;
+}
+
+static uint8_t tx_check(const radio_sm_t *sm)
+{
+	return tx_check_on(sm, sm->view.ch.tx_hz, true);
 }
 
 // The board didn't key a frequency tx_check passed: a hardware option it still needs, or its own refusal (no
@@ -7619,7 +7624,7 @@ static void bench_unkey(radio_sm_t *sm)
 
 // The DMR stack and P25 stopped, the board receiving in its digital mode on the channel's frequency. Refused while
 // transmitting or a hotspot (the bench asks again)
-static void bench_enter(radio_sm_t *sm, uint32_t now_ms)
+static bool bench_enter(radio_sm_t *sm, uint32_t hz, uint32_t now_ms)
 {
 	static const subtone_t none = { TONE_NONE, 0 };
 	bool keyed = false;
@@ -7627,7 +7632,7 @@ static void bench_enter(radio_sm_t *sm, uint32_t now_ms)
 	keyed = sm->dmr_keyed;
 #endif
 	if (sm->air_bench || sm->hotspot || sm->ptt || sm->view.state == RS_TX || keyed) {
-		return;
+		return false;
 	}
 #if CONFIG_SFR_CWID
 	cw_cancel(sm);
@@ -7645,13 +7650,12 @@ static void bench_enter(radio_sm_t *sm, uint32_t now_ms)
 		sm->board_mode = RADIO_MODE_DMR;
 		board.radio->set_mode(RADIO_MODE_DMR);
 	}
-	if (sm->view.ch.rx_hz != 0 && board_in_band(sm->view.ch.rx_hz, false)) {
-		board.radio->rx(sm->view.ch.rx_hz, RADIO_BW_12K5, &none);
-	}
+	bool tuned = hz != 0 && board_in_band(hz, false) && board.radio->rx(hz, RADIO_BW_12K5, &none);
 	sm->air_bench = true;
 	sm->view.state = RS_IDLE;
 	outputs(sm);
 	changed(sm);
+	return tuned;
 }
 
 static void bench_leave(radio_sm_t *sm, uint32_t now_ms)
@@ -7664,15 +7668,17 @@ static void bench_leave(radio_sm_t *sm, uint32_t now_ms)
 	tune(sm, now_ms);	// the channel again: DMR or P25 take the modem back
 }
 
-// The core's transmit checks, the transmitter on the channel's TX frequency at the lowest power, then the provider's
-// tx_begin (the bench queued its first chunk). Off again after max_ms at most, or at the channel's time-out
-static void bench_key(radio_sm_t *sm, uint16_t max_ms, uint32_t now_ms)
+// After the client queues its first chunk, validate and key the requested frequency and power.
+// Off again after max_ms at most, or at the channel's time-out.
+static void bench_key(radio_sm_t *sm, uint32_t hz, uint8_t power, bool check_bcl,
+		      uint16_t max_ms, uint32_t now_ms)
 {
 	static const subtone_t none = { TONE_NONE, 0 };
-	if (!sm->air_bench || sm->bench_keyed || board.air == NULL || max_ms == 0 || tx_check(sm) != TXDENY_NONE) {
+	if (!sm->air_bench || sm->bench_keyed || board.air == NULL || max_ms == 0 ||
+	    tx_check_on(sm, hz, check_bcl) != TXDENY_NONE) {
 		return;
 	}
-	if (!key_tx(sm, sm->view.ch.tx_hz, RADIO_BW_12K5, 0, &none)) {	// level 0: the board's lowest (bench signals)
+	if (!key_tx(sm, hz, RADIO_BW_12K5, power, &none)) {
 		return;
 	}
 	if (!board.air->tx_begin()) {
@@ -7705,7 +7711,7 @@ static void bench_tick(radio_sm_t *sm, uint32_t now_ms)
 	}
 }
 #if CONFIG_PAGER_TX
-// The same continuous profile as the bench encoder, at 1200 bits/s (four modem symbols per bit).
+// The same continuous profile as the bench encoder, at 1200 or 2400 bits/s.
 static const air_profile_t pager_tx_profile = {
 	.sym_rate = 4800, .levels = 2, .shape = AIR_SHAPE_NRZ,
 	.dev_outer_hz = 4500, .timing = AIR_TIMING_CONTINUOUS, .idle = 0xFF,
@@ -7737,18 +7743,23 @@ static void pager_tx_fill(radio_sm_t *sm)
 	const hal_air_t *air = board.air;
 	unsigned end = 32u * sm->pager_tx_page->count;
 	unsigned at = sm->pager_tx_bit;
+	unsigned repeat = pager_tx_profile.sym_rate / sm->pager_tx_settings.baud;
 	while (at < end && air->tx_space()) {
 		air_tx_chunk_t chunk = { 0 };
 		unsigned n = end - at;
-		if (n > air->tx_chunk_syms / 4u)
-			n = air->tx_chunk_syms / 4u;
-		chunk.nsyms = (uint16_t)(4u * n);
+		if (n > air->tx_chunk_syms / repeat)
+			n = air->tx_chunk_syms / repeat;
+		chunk.nsyms = (uint16_t)(repeat * n);
 		if (at + n == end)
 			chunk.flags = AIR_TX_LAST;
 		for (unsigned i = 0; i < n; i++) {
 			unsigned bit = at + i;
 			uint32_t word = sm->pager_tx_page->words[bit / 32u];
-			chunk.syms[i] = (word & (0x80000000u >> (bit % 32u))) ? 0xFF : 0x55;
+			bool one = (word & (0x80000000u >> (bit % 32u))) != 0;
+			if (repeat == 4)
+				chunk.syms[i] = one ? 0xFF : 0x55;
+			else
+				chunk.syms[i / 2u] |= (one ? 0xFu : 0x5u) << (i % 2u ? 0 : 4);
 		}
 		if (!air->tx_queue(&chunk))
 			break;
@@ -7759,24 +7770,53 @@ static void pager_tx_fill(radio_sm_t *sm)
 
 static void pager_tx_finish(radio_sm_t *sm, bool sent, uint32_t now_ms)
 {
-	if (!sent)
-		board.air->tx_abort();
-	bench_unkey(sm);
-	board.air->close();
+	if (sm->pager_tx_open) {
+		if (!sent)
+			board.air->tx_abort();
+		bench_unkey(sm);
+		board.air->close();
+		sm->pager_tx_open = false;
+	}
 	sm->pager_tx_page = NULL;
 	sm->view.pager_tx = sent ? PAGER_TX_SENT : PAGER_TX_FAILED;
 	bench_leave(sm, now_ms);
 	changed(sm);
 }
 
-void radio_sm_pager_tx(radio_sm_t *sm, uint32_t hz, const pocsag_tx_page_t *page, uint32_t now_ms)
+static void pager_tx_start(radio_sm_t *sm, uint32_t now_ms)
 {
-	const channel_t *ch = &sm->view.ch;
+	const pager_tx_settings_t *settings = &sm->pager_tx_settings;
+	if (sm->set.bcl != RADIO_BCL_OFF) {
+		// Paging has no sub-audio tone. Either lockout setting therefore treats a carrier as busy.
+		radio_status_t status = { 0 };
+		board.radio->status(&status);
+		if (status.carrier || carrier_heard(sm, status.noise)) {
+			pager_tx_finish(sm, false, now_ms);
+			return;
+		}
+	}
+	__atomic_store_n(&sm->pager_tx_events, 0, __ATOMIC_RELAXED);
+	sm->pager_tx_open = board.air->open(&pager_tx_profile, pager_tx_event, sm);
+	if (sm->pager_tx_open) {
+		pager_tx_fill(sm);
+		unsigned bits = 32u * sm->pager_tx_page->count;
+		unsigned duration = (bits * 1000u + settings->baud - 1u) / settings->baud;
+		if (sm->pager_tx_bit != 0)
+			bench_key(sm, settings->hz, settings->power, false, (uint16_t)(duration + 1000u), now_ms);
+	}
+	if (!sm->bench_keyed)
+		pager_tx_finish(sm, false, now_ms);
+}
+
+void radio_sm_pager_tx(radio_sm_t *sm, pager_tx_settings_t settings,
+		      const pocsag_tx_page_t *page, uint32_t now_ms)
+{
 	sm->view.pager_tx = PAGER_TX_FAILED;
 	changed(sm);
 	if (!radio_sm_pager_tx_available() || !page->count || sm->air_bench || sm->ptt ||
-	    sm->power_off_req || sm->view.state != RS_IDLE || ch->mode != RADIO_MODE_FM ||
-	    ch->rx_hz != hz || ch->tx_hz != hz || tx_check(sm) != TXDENY_NONE)
+	    sm->power_off_req || sm->view.state != RS_IDLE || sm->view.ch.mode != RADIO_MODE_FM ||
+	    (settings.baud != 1200 && settings.baud != 2400) || settings.power >= board.power_count ||
+	    tx_check_on(sm, settings.hz, false) != TXDENY_NONE)
 		return;
 #if CONFIG_SATELLITE_TLE
 	if (sm->satellite_view.tracking)
@@ -7790,32 +7830,27 @@ void radio_sm_pager_tx(radio_sm_t *sm, uint32_t hz, const pocsag_tx_page_t *page
 	if (sm->discovery_held)
 		return;
 #endif
-	bench_enter(sm, now_ms);
-	if (!sm->air_bench)
-		return;
-	__atomic_store_n(&sm->pager_tx_events, 0, __ATOMIC_RELAXED);
-	if (!board.air->open(&pager_tx_profile, pager_tx_event, sm)) {
+	if (!bench_enter(sm, settings.hz, now_ms)) {
 		bench_leave(sm, now_ms);
 		return;
 	}
 	sm->pager_tx_page = page;
+	sm->pager_tx_settings = settings;
 	sm->pager_tx_bit = 0;
-	pager_tx_fill(sm);
-	if (sm->pager_tx_bit != 0)
-		bench_key(sm, (uint16_t)((32u * page->count * 1000u + 1199u) / 1200u + 1000u), now_ms);
-	if (!sm->bench_keyed) {
-		pager_tx_finish(sm, false, now_ms);
-		return;
-	}
+	sm->pager_tx_ready_ms = now_ms + 50u;	// let the receiver settle on the page frequency before carrier sensing
 	sm->view.pager_tx = PAGER_TX_SENDING;
 	changed(sm);
 }
 
 static void pager_tx_tick(radio_sm_t *sm, uint32_t now_ms)
 {
+	if (!sm->pager_tx_open) {
+		if ((int32_t)(now_ms - sm->pager_tx_ready_ms) >= 0)
+			pager_tx_start(sm, now_ms);
+		return;
+	}
 	uint8_t events = __atomic_load_n(&sm->pager_tx_events, __ATOMIC_ACQUIRE);
-	if ((events & PAGE_UNDERRUN) || sm->set.tx_inhibit || sm->batt.level == BATT_CRITICAL ||
-	    !tx_limit_allows(sm->view.ch.tx_hz)) {
+	if ((events & PAGE_UNDERRUN) || tx_held(sm) || !tx_limit_allows(sm->pager_tx_settings.hz)) {
 		pager_tx_finish(sm, false, now_ms);
 	} else if (events & PAGE_DONE) {
 		bool sent = (events & PAGE_STARTED) && sm->pager_tx_bit == 32u * sm->pager_tx_page->count;
@@ -9554,12 +9589,13 @@ static void bench_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_m
 	bool on = (req->arg & 0xFF) != 0;
 	if (req->type == RREQ_AIR_BENCH) {
 		if (on) {
-			bench_enter(sm, now_ms);
+			bench_enter(sm, sm->view.ch.rx_hz, now_ms);
 		} else {
 			bench_leave(sm, now_ms);
 		}
 	} else if (on) {
-		bench_key(sm, (uint16_t)(req->arg2 > 0xFFFFu ? 0xFFFFu : req->arg2), now_ms);
+		bench_key(sm, sm->view.ch.tx_hz, 0, true,
+			  (uint16_t)(req->arg2 > 0xFFFFu ? 0xFFFFu : req->arg2), now_ms);
 	} else {
 		bench_unkey(sm);
 	}

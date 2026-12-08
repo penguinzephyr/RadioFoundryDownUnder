@@ -7049,36 +7049,70 @@ static const ui_scr_def_t pager_delete_screen = {
 // Edits are drafts. Only the explicit confirmation posts a single page to the radio task.
 static char pager_tx_ric[8];
 static char pager_tx_text[POCSAG_TX_TEXT_MAX + 1];
-static uint32_t pager_tx_hz;
+static pager_tx_settings_t pager_tx_settings;
 static uint32_t pager_tx_target;
+static bool pager_tx_freq_edit;
+static uint8_t pager_tx_freq_len;
+static char pager_tx_digits[UI_ENTRY_MAX + 1];
+enum { PT_RIC, PT_TEXT, PT_FREQ, PT_BAUD, PT_POWER, PT_SEND, PT_STATUS, PT_ROWS };
 
-static uint16_t pager_tx_count(void) { return 4; }
+void ui_pager_tx_reset(void)
+{
+	pager_tx_settings = (pager_tx_settings_t){ .hz = PAGER_TX_DEFAULT_HZ, .baud = 1200 };
+	pager_tx_ric[0] = 0;
+	pager_tx_text[0] = 0;
+	pager_tx_freq_edit = false;
+}
+
+static uint16_t pager_tx_count(void) { return PT_ROWS; }
 
 static void pager_tx_item(uint16_t row, ui_item_t *it)
 {
 	static const tr_id_t labels[] = { TRN(PAGER_TX_ROW_RIC, "Recipient RIC"),
-		TRN(PAGER_TX_ROW_TEXT, "Page text"), TRN(PAGER_TX_ROW_SEND, "Send page"),
-		TRN(PAGER_TX_ROW_STATUS, "Send status") };
+		TRN(PAGER_TX_ROW_TEXT, "Page text"), TRN(PAGER_FREQ, "Frequency"), TRN(PAGER_BAUD, "Baud rate"),
+		TRN(LABEL_POWER, "Power"), TRN(PAGER_TX_ROW_SEND, "Send page"), TRN(PAGER_TX_ROW_STATUS, "Send status") };
 	str_copy(it->label, sizeof it->label, tr(labels[row]));
-	const char *value = row == 0 ? pager_tx_ric : row == 1 ? pager_tx_text : "";
-	if (row == 3) {
+	sbuf_t b;
+	sb_init(&b, it->value, sizeof it->value);
+	switch (row) {
+	case PT_RIC: sb_str(&b, pager_tx_ric); break;
+	case PT_TEXT: sb_str(&b, pager_tx_text); break;
+	case PT_FREQ:
+		if (pager_tx_freq_edit)
+			sb_str(&b, pager_tx_digits);
+		else
+			sb_freq(&b, pager_tx_settings.hz);
+		break;
+	case PT_BAUD: sb_u32(&b, pager_tx_settings.baud, 1); break;
+	case PT_POWER: sb_str(&b, ui_power_name(pager_tx_settings.power, pager_tx_settings.hz)); break;
+	case PT_STATUS: {
 		static const tr_id_t statuses[] = { TRN(PAGER_TX_STATUS_IDLE, "Ready"),
 			TRN(PAGER_TX_STATUS_SENDING, "Sending"), TRN(PAGER_TX_STATUS_SENT, "Transmitted"),
 			TRN(PAGER_TX_STATUS_FAILED, "Not sent") };
-		value = tr(statuses[ui_view()->pager_tx]);
+		sb_str(&b, tr(statuses[ui_view()->pager_tx]));
+		break;
 	}
-	str_copy(it->value, sizeof it->value, value);
+	default: break;
+	}
 }
 
 static void pager_tx_select(uint16_t row, bool hold)
 {
 	(void)hold;
-	if (row == 0) {
+	if (row == PT_RIC) {
 		text_open(pager_tx_ric, sizeof pager_tx_ric - 1u, SCR_PAGER_TX_TEXT);
 		text_mode = TEXT_DIGITS;
-	} else if (row == 1) {
+	} else if (row == PT_TEXT) {
 		text_open(pager_tx_text, POCSAG_TX_TEXT_MAX, SCR_PAGER_TX_TEXT);
-	} else if (row == 2) {
+	} else if (row == PT_FREQ) {
+		pager_tx_freq_edit = true;
+		pager_tx_freq_len = 0;
+		pager_tx_digits[0] = 0;
+	} else if (row == PT_BAUD) {
+		pager_tx_settings.baud = pager_tx_settings.baud == 1200 ? 2400 : 1200;
+	} else if (row == PT_POWER && board.power_count > 1) {
+		pager_tx_settings.power = (uint8_t)((pager_tx_settings.power + 1u) % board.power_count);
+	} else if (row == PT_SEND) {
 		uint32_t ric = 0;
 		const char *digit = pager_tx_ric;
 		for (; *digit >= '0' && *digit <= '9'; digit++)
@@ -7087,16 +7121,46 @@ static void pager_tx_select(uint16_t row, bool hold)
 			ui_toast(TR(PAGER_TX_TOAST_INCOMPLETE, "Enter a valid RIC and page text"));
 			return;
 		}
-		const radio_view_t *v = ui_view();
-		if (v->ch.mode != RADIO_MODE_FM || v->ch.rx_hz != v->ch.tx_hz || v->ch.tx_hz == 0) {
-			ui_toast(TR(PAGER_TX_TOAST_CHANNEL, "Select a simplex FM channel"));
+		if (ui_view()->ch.mode != RADIO_MODE_FM) {
+			ui_toast(TR(PAGER_TX_TOAST_CHANNEL, "Select an FM channel"));
 			return;
 		}
-		pager_tx_hz = v->ch.tx_hz;
+		if (!board_in_band(pager_tx_settings.hz, true)) {
+			ui_toast(TR(PAGER_TX_TOAST_BAND, "Frequency outside the TX band"));
+			return;
+		}
 		pager_tx_target = ric;
 		ui_push(SCR_PAGER_TX_CONFIRM, 0);
 	}
 }
+
+static bool pager_tx_key(const input_event_t *ev)
+{
+	if (!pager_tx_freq_edit)
+		return false;
+	if (ev->gesture == GESTURE_PRESS) {
+		if (ev->action >= ACT_DIGIT_0 && ev->action <= ACT_DIGIT_9) {
+			ui_freq_entry_digit(pager_tx_digits, &pager_tx_freq_len, (char)('0' + ev->action - ACT_DIGIT_0));
+		} else if (ev->action == ACT_BACK) {
+			if (pager_tx_freq_len)
+				pager_tx_digits[--pager_tx_freq_len] = 0;
+			else
+				pager_tx_freq_edit = false;
+		} else if (ev->action == ACT_SELECT) {
+			uint32_t hz = ui_freq_entry_hz(pager_tx_digits, pager_tx_freq_len);
+			if (hz && board_in_band(hz, true)) {
+				pager_tx_settings.hz = hz;
+				pager_tx_freq_edit = false;
+			} else if (hz) {
+				ui_toast(TR(PAGER_TX_TOAST_BAND, "Frequency outside the TX band"));
+			}
+		}
+		ui_dirty();
+	}
+	return true;
+}
+
+static void pager_tx_leave(void) { pager_tx_freq_edit = false; }
 
 static uint16_t pager_tx_confirm_count(void) { return 2; }
 
@@ -7110,18 +7174,20 @@ static void pager_tx_confirm_select(uint16_t row, bool hold)
 {
 	(void)hold;
 	ui_pop();
-	if (row == 1 && !radio_req_pager_tx(pager_tx_hz, pager_tx_target, pager_tx_text))
+	if (row == 1 && !radio_req_pager_tx(pager_tx_settings, pager_tx_target, pager_tx_text))
 		ui_toast(TR(PAGER_TX_TOAST_BUSY, "Page invalid or transmitter busy"));
 }
 
 static const char *pager_tx_confirm_body(void)
 {
-	static char text[64];
+	static char text[96];
 	sbuf_t b;
 	sb_init(&b, text, sizeof text);
-	sb_str(&b, TR(PAGER_TX_ASK, "Send this page?"));
-	sb_chr(&b, ' ');
-	sb_freq(&b, pager_tx_hz);
+	sb_freq(&b, pager_tx_settings.hz);
+	sb_str(&b, " MHz\n");
+	sb_u32(&b, pager_tx_settings.baud, 1);
+	sb_str(&b, " / ");
+	sb_str(&b, ui_power_name(pager_tx_settings.power, pager_tx_settings.hz));
 	return text;
 }
 
@@ -7129,6 +7195,7 @@ static const ui_scr_def_t pager_tx_screen = {
 	.name = "pager-tx", .flags = SF_LIST | SF_FIELD,
 	.prefix = TRN(PAGER_TX_TITLE, "Pager TX"),
 	.count = pager_tx_count, .item = pager_tx_item, .select = pager_tx_select,
+	.key = pager_tx_key, .leave = pager_tx_leave,
 };
 static const ui_scr_def_t pager_tx_text_screen = {
 	.name = "pager-tx-text", .key = text_key_fn, .enter = text_enter, .draw = text_draw,

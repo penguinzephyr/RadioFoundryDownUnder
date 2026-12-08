@@ -78,12 +78,12 @@ static radio_nxdn_settings_t pending_nxdn;	// radio_req_nxdn_settings -> the rad
 // UI writes once, then the radio task owns the page until the air session closes.
 enum { PAGE_FREE, PAGE_WRITING, PAGE_READY, PAGE_OWNED };
 static uint8_t page_request;
-static uint32_t page_hz;
+static pager_tx_settings_t page_settings;
 static pocsag_tx_page_t page;
 
 bool radio_pager_tx_available(void) { return radio_sm_pager_tx_available(); }
 
-bool radio_req_pager_tx(uint32_t hz, uint32_t ric, const char *text)
+bool radio_req_pager_tx(pager_tx_settings_t settings, uint32_t ric, const char *text)
 {
 	taskENTER_CRITICAL();
 	bool free = __atomic_load_n(&page_request, __ATOMIC_RELAXED) == PAGE_FREE;
@@ -96,7 +96,7 @@ bool radio_req_pager_tx(uint32_t hz, uint32_t ric, const char *text)
 		__atomic_store_n(&page_request, PAGE_FREE, __ATOMIC_RELEASE);
 		return false;
 	}
-	page_hz = hz;
+	page_settings = settings;
 	__atomic_store_n(&page_request, PAGE_READY, __ATOMIC_RELEASE);
 	return true;
 }
@@ -409,7 +409,7 @@ static void radio_task(void *arg)
 #if CONFIG_PAGER_TX
 			if (__atomic_load_n(&page_request, __ATOMIC_ACQUIRE) == PAGE_READY) {
 				__atomic_store_n(&page_request, PAGE_OWNED, __ATOMIC_RELAXED);
-				radio_sm_pager_tx(&sm, page_hz, &page, hal_millis());
+				radio_sm_pager_tx(&sm, page_settings, &page, hal_millis());
 			}
 #endif
 			radio_sm_tick(&sm, hal_millis());

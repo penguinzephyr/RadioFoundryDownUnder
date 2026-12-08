@@ -62,8 +62,11 @@ static const flow_t flows[] = {
 #if CONFIG_PAGER_TX
 	{ "Pager TX opens from Custom Tools", "", "ok 8 3", "screen=pager-tx shows=Recipient_RIC", 3, false },
 	{ "Pager TX opens the RIC editor", "", "ok 8 3 ok", "screen=pager-tx-text", 4, false },
-	{ "Pager TX requires confirmation", "dlvfo:446100000 dlmode:fm ok 8 3 ok 1 2 3 ok down ok 2 ok down",
-	  "ok", "screen=pager-tx-confirm shows=446.100", 1, false },
+	{ "Pager TX requires confirmation", "dlvfo:446100000 dlmode:fm ok 8 3 ok 1 2 3 ok down ok 2 ok down down down down",
+	  "ok", "screen=pager-tx-confirm shows=439.9875 shows=1200", 1, false },
+	{ "Pager TX confirmation reflects frequency, baud, and power", "dlvfo:446100000 dlmode:fm ok 8 3 ok 1 2 3 ok down ok 2 ok down",
+	  "ok 4 4 0 1 2 5 ok down ok down ok down ok",
+	  "screen=pager-tx-confirm shows=440.125 shows=2400 shows=250mW", 15, false },
 #endif
 #if CONFIG_P25_DISCOVERY
 	{ "Standard Tools hide P25 Site Finder", "p25", "ok 6", "screen=tools hides=P25_Site_Finder", 2, false },

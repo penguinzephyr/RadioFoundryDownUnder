@@ -464,7 +464,13 @@ typedef struct {
 #include "pocsag/pocsag.h"
 typedef enum { PAGER_TX_IDLE, PAGER_TX_SENDING, PAGER_TX_SENT, PAGER_TX_FAILED } pager_tx_status_t;
 bool radio_pager_tx_available(void);
-bool radio_req_pager_tx(uint32_t hz, uint32_t ric, const char *text);
+#define PAGER_TX_DEFAULT_HZ 439987500u
+typedef struct {
+	uint32_t hz;
+	uint16_t baud;
+	uint8_t power;
+} pager_tx_settings_t;
+bool radio_req_pager_tx(pager_tx_settings_t settings, uint32_t ric, const char *text);
 #endif
 
 #define RADIO_LED_GREEN		0x01u	// radio_view_t.leds

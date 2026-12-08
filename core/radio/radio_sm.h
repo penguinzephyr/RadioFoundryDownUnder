@@ -399,7 +399,10 @@ typedef struct {
 	uint32_t bench_key_ms;		// when it keyed
 #if CONFIG_PAGER_TX
 	const pocsag_tx_page_t *pager_tx_page;	// radio task holds the request until the session closes
+	pager_tx_settings_t pager_tx_settings;
+	uint32_t pager_tx_ready_ms;
 	uint16_t pager_tx_bit;
+	bool pager_tx_open;
 	uint8_t pager_tx_events;
 #endif
 	uint8_t bench_seq;		// the latest bench request handled (radio_task.c waits for it)
@@ -672,7 +675,7 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms);
 // Every RADIO_TICK_MS: the DMR call stack (poll, PTT keying, TX done, the DMR view). Nothing without CONFIG_DMR
 #if CONFIG_PAGER_TX
 bool radio_sm_pager_tx_available(void);
-void radio_sm_pager_tx(radio_sm_t *sm, uint32_t hz, const pocsag_tx_page_t *page, uint32_t now_ms);
+void radio_sm_pager_tx(radio_sm_t *sm, pager_tx_settings_t settings, const pocsag_tx_page_t *page, uint32_t now_ms);
 #endif
 void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms);
 

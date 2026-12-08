@@ -19,10 +19,13 @@ reception have not been validated on a physical radio.
 ## On-radio Pager TX
 
 `CONFIG_PAGER_TX=y` requires `CONFIG_AIR_RAW=y` and a provider that fits the continuous two-level profile.
-Custom Tools > Pager TX composes one page for a decimal RIC, function 3, and up to 40 printable ASCII characters
-at 1200 bit/s. The confirmation shows the simplex FM frequency. The radio task checks that the selected channel is
-still on that frequency and permits transmission. It streams one bounded page through the raw-air provider at the
-board's lowest power and returns the modem to the channel on completion, underrun, timeout, PTT, or power-off.
+Custom Tools > Pager TX composes one page for a decimal RIC, function 3, and up to 40 printable ASCII characters.
+Its session settings default to 439.9875 MHz, 1200 bit/s, and the board's lowest power. Baud cycles between 1200 and
+2400 bit/s. Power cycles through the board's levels. The confirmation shows the frequency, baud, and power.
+The selected FM channel must allow transmission. The radio task tunes temporarily to the page frequency and applies
+the normal transmit band, inhibit, battery, and hardware checks. With busy-channel lockout enabled, a carrier on the
+page frequency prevents transmission. One bounded page is streamed through the raw-air provider. The modem returns
+to the selected channel on completion, underrun, timeout, PTT, or power-off. Settings last until restart.
 A completed transmission is reported as transmitted. Reception must be checked separately.
 
 ## Host bench tool

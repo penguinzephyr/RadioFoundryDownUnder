@@ -1890,9 +1890,9 @@ bool ui_svc_name_set(uint8_t which, const char *text)
 }
 #if CONFIG_PAGER_TX
 bool radio_pager_tx_available(void) { return true; }
-bool radio_req_pager_tx(uint32_t hz, uint32_t ric, const char *text)
+bool radio_req_pager_tx(pager_tx_settings_t settings, uint32_t ric, const char *text)
 {
-	return hz != 0 && ric <= 0x1FFFFFu && *text != 0;
+	return settings.hz != 0 && ric <= 0x1FFFFFu && *text != 0;
 }
 #endif
 

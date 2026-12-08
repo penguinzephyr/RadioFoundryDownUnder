@@ -265,6 +265,10 @@ bool ui_volume_key(const input_event_t *ev);
 void ui_crash_reset(void);
 void ui_crash_tick(uint32_t now_ms);
 
+#if CONFIG_PAGER_TX
+void ui_pager_tx_reset(void);
+#endif
+
 // Text helpers
 void ui_sb_target(char *buf, size_t len, const ui_target_t *t);	// "TG 91 World", "Joe 9991234"
 void ui_sb_age(char *buf, size_t len, uint32_t ms);

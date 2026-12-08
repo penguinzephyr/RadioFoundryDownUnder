@@ -196,10 +196,14 @@ requests** turns the answers off.
 
 ## Send a page
 
-On a build with Pager TX, select a simplex FM channel and open **8 Custom Tools → 3 Pager TX**. Enter the recipient
-RIC and up to 40 printable ASCII characters. Choose **Send page**, check the frequency, then choose **Transmit**.
-The radio sends one page at 1200 bit/s. **Transmitted** means the modem finished the burst. There is no delivery
-acknowledgment.
+On a build with Pager TX, select an FM channel that allows transmission and open **8 Custom Tools → 3 Pager TX**.
+Enter the recipient RIC and up to 40 printable ASCII characters. Set **Frequency** with the same digits as the VFO
+(for example, `4399875` for 439.9875 MHz). Press **OK** on **Baud rate** to alternate between 1200 and 2400 bit/s,
+or on **Power** to cycle through the radio's power levels. The defaults after power-on are 439.9875 MHz, 1200 bit/s,
+and the lowest power.
+
+Choose **Send page**, check the settings, then choose **Transmit**. The radio returns to its selected channel after the
+page. **Transmitted** means the modem finished the burst. There is no delivery acknowledgment.
 
 ## P25 Site Finder
 
