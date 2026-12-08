@@ -612,3 +612,9 @@ source = ["core/debuglink/debuglink_dmrip.c", "core/debuglink/dl_dmrip.c", "core
 [feature.audio_probe]
 switch = "AUDIO_PROBE"
 spec = "docs/spec/usb-audio.md"
+
+[feature.pocsag]
+switch = "POCSAG"
+spec = "docs/spec/pocsag.md"
+source = ["core/pocsag", "core/radio", "core/ui", "hal/hal_baseband.h"]
+manual = "Receive a known test page at each supported baud; check RIC, text and local alert, verify no RF on PTT or acknowledgment, then stop and verify normal radio operation."

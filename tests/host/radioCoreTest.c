@@ -484,6 +484,16 @@ static void air_step(void);	// with the far radio's engine, below
 static bool far_on_air(void) { return false; }
 #endif
 
+#if CONFIG_POCSAG
+static bool fake_tap_active;
+static bool fake_tap_start(void) { fake_tap_active = true; return true; }
+static void fake_tap_stop(void) { fake_tap_active = false; }
+static uint16_t fake_tap_read(int16_t *buf, uint16_t max) { (void)buf; (void)max; return 0; }
+static const hal_baseband_t fake_tap = {
+	.rx_rate_hz = 8000, .rx_channels = 1, .rx_start = fake_tap_start,
+	.rx_stop = fake_tap_stop, .rx_read = fake_tap_read,
+};
+#endif
 const board_t board = {
 	.name = "fake",
 	.hwopts = fake_hwopts,
@@ -511,6 +521,9 @@ const board_t board = {
 	.vocoder = &fake_vocoder,
 #if CONFIG_AIR
 	.air = &fake_air0,
+#if CONFIG_POCSAG
+	.baseband = &fake_tap,
+#endif
 #endif
 	.flash = &sim_flash,		// no map until test_factory_reset: RAM only, as on a radio without one
 };
@@ -12152,8 +12165,33 @@ static void test_detour(void)
 }
 #endif
 
+#if CONFIG_POCSAG
+static void test_pager(void)
+{
+	setup_codeplug();
+	start();
+	uint32_t original = sm.view.ch.rx_hz;
+	int txs = hw.tx_calls;
+	radio_req_t r = { .type = RREQ_PAGER, .arg = PAGER_DEFAULT_HZ, .arg2 = 1200 };
+	radio_sm_request(&sm, &r, now);
+	CHECK(sm.pager_held && fake_tap_active && hw.rx_hz == PAGER_DEFAULT_HZ);
+	req(RREQ_PTT, 1);
+	radio_sm_tick(&sm, now + 10);
+	radio_sm_poll(&sm, now + 20);
+	CHECK(hw.tx_calls == txs && !hw.keyed);
+	req(RREQ_VFO_SET, 145500000);
+	CHECK(hw.rx_hz == PAGER_DEFAULT_HZ);
+	req(RREQ_PTT, 0);
+	req(RREQ_PAGER, 0);
+	CHECK(!sm.pager_held && !fake_tap_active && hw.rx_hz == original);
+	CHECK(hw.tx_calls == txs);
+}
+#endif
 int main(void)
 {
+#if CONFIG_POCSAG
+	test_pager();
+#endif
 	test_tx_limit_op();
 	test_startup();
 #if CONFIG_SATELLITE_TLE

@@ -150,7 +150,7 @@ static void update_focus_target(void)
 		ui_svc_focus_target(0, false);
 }
 
-#if CONFIG_BACKLIGHT_TEST || CONFIG_SATELLITE_TLE
+#if CONFIG_BACKLIGHT_TEST || CONFIG_SATELLITE_TLE || CONFIG_POCSAG
 // Screens from the top down to stack level `from` leave the stack: each runs its leave hook (the backlight tests give
 // the light back)
 static void left(uint8_t from)
@@ -1152,6 +1152,36 @@ bool ui_talk_step(int dir)
 
 bool ui_home_key(const input_event_t *ev)
 {
+#if CONFIG_POCSAG
+	if (ui_st.pager_active) {
+		if (is_nav(ev)) {
+			int focus = ui_st.pager_focus - focus_dir(ev);
+			int last = ui_st.pager_count + 2;
+			ui_st.pager_focus = (uint8_t)(focus < 0 ? 0 : focus > last ? last : focus);
+			return true;
+		}
+		if (ev->gesture == GESTURE_PRESS) {
+			if (ev->action == ACT_SELECT) {
+				unsigned row = ui_st.pager_focus;
+				if (!row) ui_push(SCR_HUB, 0);
+				else if (row == ui_st.pager_count + 1u) radio_req_pager_ack(0);
+				else if (row > ui_st.pager_count) {
+					if (ui_st.pager_count) ui_push(SCR_PAGER_DELETE, 0);
+				}
+				else {
+					pager_message_t m;
+					if (radio_pager_message(row - 1, false, &m))
+						ui_push(SCR_PAGER_MESSAGE, m.id);
+				}
+			} else if (ev->action == ACT_BACK) {
+				ui_st.pager_focus = 0;
+			} else if (ev->action == ACT_QUICK) {
+				ui_push(SCR_QUICK, 0);
+			}
+		}
+		return true;
+	}
+#endif
 #if CONFIG_DUAL_WATCH
 	if (ui_dual_home_key(ev))
 		return true;
@@ -2691,6 +2721,35 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
 	aprs_view_t aprs_view;
 	if (ui_svc_aprs_view(&aprs_view))
 		unread += aprs_view.unread;
+#if CONFIG_POCSAG
+	pager_status_t pager;
+	radio_pager_status(&pager);
+	if (ui_st.pager_active != pager.active || ui_st.pager_hz != pager.hz || ui_st.pager_baud != pager.baud) {
+		ui_st.pager_active = pager.active;
+		ui_st.pager_hz = pager.hz;
+		ui_st.pager_baud = pager.baud;
+		dirty = true;
+	}
+	// New pages update the inbox and wake the screen; do not interrupt an open message or menu.
+	if (pager.last_id != ui_st.pager_seen_id) {
+		wake_req = true;
+		ui_st.pager_seen_id = pager.last_id;
+		if (sp == 0 && !ui_st.pager_count && pager.count)
+			ui_st.pager_focus = 1;
+		dirty = true;
+	}
+	if (ui_st.pager_count != pager.count || ui_st.pager_unread != pager.unread) {
+		// Keep the action selection attached to its action as the list grows.
+		if (ui_st.pager_focus > ui_st.pager_count && ui_st.pager_count && pager.count)
+			ui_st.pager_focus = (uint8_t)(ui_st.pager_focus - ui_st.pager_count + pager.count);
+		ui_st.pager_count = pager.count;
+		ui_st.pager_unread = pager.unread;
+		dirty = true;
+	}
+	if (!pager.active) ui_st.pager_focus = 0;
+	if (ui_st.pager_focus > pager.count + 2) ui_st.pager_focus = pager.count + 2;
+	unread += pager.unread;
+#endif
 	if (unread != ui_st.unread) {
 		ui_st.unread = unread;
 		dirty = true;

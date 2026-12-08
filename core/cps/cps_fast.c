@@ -39,7 +39,8 @@ static struct {
 	uint8_t state;		// CPSF_ST_*
 	uint8_t mode;		// CPSF_MODE_*
 	uint32_t last_ms;	// the session's last request
-	bool written;		// direct: a block went in this session (the codeplug is re-read at its end)
+	bool written;		// direct: a codeplug block went in this session
+	bool alias_written;	// alias-only writes do not reload the normal codeplug
 	uint16_t blocks;	// blocks ended this session
 	// The block in progress
 	uint32_t addr;
@@ -147,6 +148,15 @@ static bool protected_area(const hal_flash_map_t *m, uint32_t a, uint32_t n)
 	       overlaps(a, n, m->calibration_addr, m->calibration_size);
 }
 
+// Explicit fast-link extension, outside the ordinary codeplug image.
+static bool alias_block(const hal_flash_map_t *m, uint32_t off)
+{
+	if (!m || m->pager_alias_size != 0x24000u || m->pager_alias_addr < m->openfw_eeprom)
+		return false;
+	uint32_t start = m->pager_alias_addr - m->openfw_eeprom;
+	return off >= start && off - start <= m->pager_alias_size - CPSF_BLOCK;
+}
+
 // An image block the protocol may read and write: inside the EEPROM image or the flash image, on the flash, clear of
 // the radio's own areas
 static bool block_ok(uint32_t off)
@@ -156,6 +166,7 @@ static bool block_ok(uint32_t off)
 		return false;
 	}
 	uint32_t fl = m->openfw_flash - m->openfw_eeprom, end = m->openfw_end - m->openfw_eeprom;
+	if (alias_block(m, off)) return phys(off) <= board.flash->size - CPSF_BLOCK && !protected_area(m, phys(off), CPSF_BLOCK);
 	if (!(off < CPSF_EE_SIZE || (off >= fl && off < end && end - off >= CPSF_BLOCK))) {
 		return false;
 	}
@@ -283,6 +294,8 @@ static void drop_block(void)
 static void end_session(uint8_t state)
 {
 	drop_block();
+	if (s.alias_written) storage_pager_alias_changed();
+	s.alias_written = false;
 	if (s.written) {
 		codeplug_written();	// the radio core follows codeplug_serial()
 		stats.commits++;
@@ -315,6 +328,11 @@ static size_t op_info(uint8_t *out)
 	put32(&out[17], m->openfw_end - m->openfw_eeprom);
 	put32(&out[21], m->openfw_eeprom);
 	put16(&out[25], cap);
+	if (m->pager_alias_size == 0x24000u) {
+		put32(&out[27], m->pager_alias_addr - m->openfw_eeprom);
+		put32(&out[31], m->pager_alias_size / 2u);
+		return 35;
+	}
 	return 27;
 }
 
@@ -429,6 +447,7 @@ static size_t op_begin(const uint8_t *a, uint16_t len, uint8_t *out, uint32_t no
 	s.state = CPSF_ST_OPEN;
 	s.mode = a[0];
 	s.written = false;
+	s.alias_written = false;
 	s.blocks = 0;
 	s.slots = 0;
 	s.copied = 0;
@@ -454,6 +473,12 @@ static size_t op_block(const uint8_t *a, uint16_t len, uint8_t *out)
 	}
 	if (!block_ok(addr)) {
 		return refuse(out, CPSF_R_RANGE);
+	}
+	if (alias_block(map(), addr)) {
+		// The native area was reserved in older firmware; refuse if its header has been used.
+		uint8_t h[4];
+		if (s.mode != CPSF_MODE_DIRECT || !fread_(map()->native_addr, h, sizeof h) || get32(h) != 0xFFFFFFFFu)
+			return refuse(out, CPSF_R_RANGE);
 	}
 	if (s.mode == CPSF_MODE_STAGED && s.slots >= stage_cap()) {
 		bool again = false;
@@ -544,9 +569,14 @@ static size_t op_end(uint16_t len, uint8_t *out, uint32_t now_ms)
 	if (s.mode == CPSF_MODE_STAGED) {
 		ok = stage_block(s.addr / CPSF_BLOCK);
 	} else {
-		cps_openfw_vfo_written(phys(s.addr), s.buf, now_ms);
-		ok = codeplug_kv_commit(phys(s.addr), s.buf);
-		s.written = s.written || ok;
+		if (alias_block(map(), s.addr)) {
+			ok = storage_sector_write(phys(s.addr), s.buf);
+			s.alias_written = s.alias_written || ok;
+		} else {
+			cps_openfw_vfo_written(phys(s.addr), s.buf, now_ms);
+			ok = codeplug_kv_commit(phys(s.addr), s.buf);
+			s.written = s.written || ok;
+		}
 	}
 	drop_block();
 	if (!ok) {
