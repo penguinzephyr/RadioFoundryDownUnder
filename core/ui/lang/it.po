@@ -3613,6 +3613,31 @@ msgid "Serial"
 msgstr "Seriale"
 
 #: core/ui/ui_menus.c
+msgctxt "CUSTOM_PAGER_RX_LABEL"
+msgid "Pager RX"
+msgstr "Pager RX"
+
+#: core/ui/ui_menus.c
+msgctxt "CUSTOM_P25_LABEL"
+msgid "P25 Site Finder"
+msgstr "Ricerca siti P25"
+
+#: core/ui/ui_menus.c
+msgctxt "WATERFALL_TITLE"
+msgid "Waterfall"
+msgstr "Cascata"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_TX_TITLE"
+msgid "Pager TX"
+msgstr "Cercapersone TX"
+
+#: core/ui/ui_menus.c
+msgctxt "TOOLS_TOAST_RECEIVER_BUSY"
+msgid "Receiver in use: "
+msgstr "Ricevitore in uso: "
+
+#: core/ui/ui_menus.c
 msgctxt "DISC_RUN_LABEL"
 msgid "RX-only scan"
 msgstr "Scansione solo RX"
@@ -3943,11 +3968,6 @@ msgid "Page invalid or transmitter busy"
 msgstr "Messaggio non valido o trasmettitore occupato"
 
 #: core/ui/ui_menus.c
-msgctxt "PAGER_TX_TITLE"
-msgid "Pager TX"
-msgstr "Cercapersone TX"
-
-#: core/ui/ui_menus.c
 msgctxt "WATERFALL_ROW_CENTER"
 msgid "Center frequency"
 msgstr "Frequenza centrale"
@@ -3961,11 +3981,6 @@ msgstr "Ampiezza"
 msgctxt "WATERFALL_ROW_START"
 msgid "Start sweep"
 msgstr "Avvia scansione"
-
-#: core/ui/ui_menus.c
-msgctxt "WATERFALL_TITLE"
-msgid "Waterfall"
-msgstr "Cascata"
 
 #: core/ui/ui_menus.c
 msgctxt "WATERFALL_HINT_BACK"
@@ -4016,16 +4031,6 @@ msgstr "Europa"
 msgctxt "ACARS_FREQ_EU_ALT"
 msgid "Europe alt."
 msgstr "Europa alt."
-
-#: core/ui/ui_menus.c
-msgctxt "CUSTOM_PAGER_RX_LABEL"
-msgid "Pager RX"
-msgstr "Pager RX"
-
-#: core/ui/ui_menus.c
-msgctxt "CUSTOM_P25_LABEL"
-msgid "P25 Site Finder"
-msgstr "Ricerca siti P25"
 
 #: core/ui/ui_menus.c
 msgctxt "CUSTOM_TOOLS_HINT"

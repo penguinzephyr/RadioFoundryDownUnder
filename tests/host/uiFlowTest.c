@@ -59,6 +59,14 @@ typedef struct {
 #define TALK_BACK	"ok 7 3 down down down down down down down down down down ok long:back quick 7 ctx 3 5 ok "	// on, and A 3 / B 5
 
 static const flow_t flows[] = {
+#if CONFIG_POCSAG && CONFIG_P25_DISCOVERY
+	{ "P25 Site Finder names Pager RX as receiver owner", "p25 ok 8 1 ok back 2", "ok",
+	  "screen=p25-discovery toast=Receiver_in_use:_Pager_RX", 1, false },
+#endif
+#if CONFIG_ACARS && CONFIG_WATERFALL
+	{ "Waterfall names ACARS RX as receiver owner", "waterfall ok 8 5 ok back 4 down down", "ok",
+	  "screen=waterfall toast=Receiver_in_use:_ACARS_RX", 1, false },
+#endif
 #if CONFIG_ACARS
 	{ "Custom Tools shows ACARS off", "ok 8 5", "back",
 	  "screen=custom-tools focus=ACARS_RX shows=Off", 1, false },

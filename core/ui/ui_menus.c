@@ -6784,6 +6784,53 @@ static const ui_scr_def_t tools_screen = {
 	.count = tools_count, .item = tools_item, .select = tools_select,
 };
 
+#if CONFIG_POCSAG || CONFIG_P25_DISCOVERY || CONFIG_ACARS || CONFIG_WATERFALL || CONFIG_PAGER_TX
+// The radio task still arbitrates ownership. Report the current owner before submitting a new start.
+static const char *receiver_owner_name(void)
+{
+#if CONFIG_POCSAG
+	pager_status_t pager;
+	radio_pager_status(&pager);
+	if (pager.active)
+		return TR(CUSTOM_PAGER_RX_LABEL, "Pager RX");
+#endif
+#if CONFIG_ACARS
+	if (ui_view()->acars_state == ACARS_LISTENING)
+		return "ACARS RX";
+#endif
+#if CONFIG_P25_DISCOVERY
+	p25_discovery_status_t discovery;
+	radio_discovery_status(&discovery);
+	if (discovery.held)
+		return TR(CUSTOM_P25_LABEL, "P25 Site Finder");
+#endif
+#if CONFIG_WATERFALL
+	waterfall_state_t state = ui_view()->waterfall.state;
+	if (state == WATERFALL_SWEEPING || state == WATERFALL_PAUSED)
+		return TR(WATERFALL_TITLE, "Waterfall");
+#endif
+#if CONFIG_PAGER_TX
+	if (ui_view()->pager_tx == PAGER_TX_SENDING)
+		return TR(PAGER_TX_TITLE, "Pager TX");
+#endif
+	return NULL;
+}
+
+static bool receiver_in_use(void)
+{
+	const char *owner = receiver_owner_name();
+	if (!owner)
+		return false;
+	static char text[96];
+	sbuf_t b;
+	sb_init(&b, text, sizeof text);
+	sb_str(&b, TR(TOOLS_TOAST_RECEIVER_BUSY, "Receiver in use: "));
+	sb_str(&b, owner);
+	ui_toast(text);
+	return true;
+}
+#endif
+
 #if CONFIG_P25_DISCOVERY
 static uint32_t disc_start = P25_DISCOVERY_START, disc_end = P25_DISCOVERY_END;
 static uint8_t disc_edit, disc_digits_len;
@@ -6921,8 +6968,10 @@ static void disc_select(uint16_t i, bool hold)
 	if (disc_site >= 0) return;
 	p25_discovery_status_t st;
 	radio_discovery_status(&st);
-	if (i == DISC_RUN) radio_req_discovery(st.held ? 0 : disc_start, disc_end);
-	else if (!st.held && (i == DISC_START || i == DISC_END)) {
+	if (i == DISC_RUN) {
+		if (st.held || !receiver_in_use())
+			radio_req_discovery(st.held ? 0 : disc_start, disc_end);
+	} else if (!st.held && (i == DISC_START || i == DISC_END)) {
 		disc_edit = (uint8_t)(i + 1u); disc_digits_len = 0; disc_digits[0] = 0;
 	} else if (i >= DISC_ROWS) { disc_site = i - DISC_ROWS; ui_frame()->focus = ui_frame()->top = 0; }
 	ui_dirty();
@@ -7007,7 +7056,8 @@ static void pager_select(uint16_t i, bool hold)
 	pager_status_t st;
 	radio_pager_status(&st);
 	if (i == PG_RUN) {
-		radio_req_pager(st.active ? 0 : pager_hz, pager_baud);
+		if (st.active || !receiver_in_use())
+			radio_req_pager(st.active ? 0 : pager_hz, pager_baud);
 	} else if (i == PG_FREQ) {
 		pager_edit = true;
 		pager_digits_len = 0;
@@ -7258,7 +7308,7 @@ static void pager_tx_confirm_select(uint16_t row, bool hold)
 {
 	(void)hold;
 	ui_pop();
-	if (row == 1 && !radio_req_pager_tx(pager_tx_settings, pager_tx_target, pager_tx_text))
+	if (row == 1 && !receiver_in_use() && !radio_req_pager_tx(pager_tx_settings, pager_tx_target, pager_tx_text))
 		ui_toast(TR(PAGER_TX_TOAST_BUSY, "Page invalid or transmitter busy"));
 }
 
@@ -7340,7 +7390,7 @@ static void waterfall_menu_select(uint16_t row, bool hold)
 		waterfall_digits[0] = 0;
 	} else if (row == WF_SPAN) {
 		waterfall_span = (uint8_t)((waterfall_span + 1u) % (sizeof waterfall_steps / sizeof waterfall_steps[0]));
-	} else {
+	} else if (!receiver_in_use()) {
 		ui_push(SCR_WATERFALL_PLOT, 0);
 	}
 }
@@ -7523,7 +7573,8 @@ static void acars_menu_select(uint16_t row, bool hold)
 	(void)hold;
 	bool listening = ui_view()->acars_state == ACARS_LISTENING;
 	if (row == ACARS_ROW_RUN) {
-		radio_req_acars(listening ? 0 : acars_channels[acars_channel].hz);
+		if (listening || !receiver_in_use())
+			radio_req_acars(listening ? 0 : acars_channels[acars_channel].hz);
 	} else if (row == ACARS_ROW_FREQ) {
 		acars_channel = (uint8_t)((acars_channel + 1u) % (sizeof acars_channels / sizeof acars_channels[0]));
 		if (listening)
