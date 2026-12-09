@@ -60,6 +60,7 @@ typedef enum {
 	SCR_PAGER_TX_TEXT,
 	SCR_PAGER_TX_CONFIRM,
 	SCR_WATERFALL, SCR_WATERFALL_PLOT,
+	SCR_ACARS, SCR_ACARS_MESSAGE,
 	SCR_COUNT
 } ui_scr_t;
 
@@ -266,6 +267,9 @@ bool ui_volume_key(const input_event_t *ev);
 void ui_crash_reset(void);
 void ui_crash_tick(uint32_t now_ms);
 
+#if CONFIG_ACARS
+void ui_acars_reset(void);
+#endif
 #if CONFIG_PAGER_TX
 void ui_pager_tx_reset(void);
 #endif

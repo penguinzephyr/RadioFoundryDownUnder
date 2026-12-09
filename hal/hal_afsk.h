@@ -11,7 +11,8 @@
 //
 // Receive (optional, rx_start NULL when the board has no way to sample received audio): the FM audio after the
 // discriminator (de-emphasized as the speaker gets it is fine), as signed 16-bit PCM at rx_rate_hz; the core reads it
-// from the radio task with rx_read every poll, so the board buffers at least 100 ms.
+// from the radio task with rx_read every poll, so the board buffers at least 100 ms. On a board with CAP_AM_AUDIO,
+// the same PCM route can listen to the AM demodulator after rx_am().
 #ifndef HAL_AFSK_H
 #define HAL_AFSK_H
 

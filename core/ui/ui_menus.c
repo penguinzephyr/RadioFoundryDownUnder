@@ -89,7 +89,7 @@ static bool hub_has_last(void)
 }
 
 // Keep numbers fixed even when a feature or the whole submenu is unavailable.
-enum { CUSTOM_PAGER_RX = 1, CUSTOM_P25 = 2, CUSTOM_PAGER_TX = 3, CUSTOM_WATERFALL = 4 };
+enum { CUSTOM_PAGER_RX = 1, CUSTOM_P25 = 2, CUSTOM_PAGER_TX = 3, CUSTOM_WATERFALL = 4, CUSTOM_ACARS = 5 };
 
 static bool custom_tool_shown(uint16_t slot)
 {
@@ -110,6 +110,9 @@ static bool custom_tool_shown(uint16_t slot)
 #if CONFIG_WATERFALL
 	case CUSTOM_WATERFALL: return board.radio != NULL && board.radio->status != NULL;
 #endif
+#if CONFIG_ACARS
+	case CUSTOM_ACARS: return radio_acars_available();
+#endif
 	default: return false;
 	}
 }
@@ -117,14 +120,14 @@ static bool custom_tool_shown(uint16_t slot)
 static uint16_t custom_count(void)
 {
 	uint16_t n = 0;
-	for (uint16_t slot = 1; slot <= CUSTOM_WATERFALL; ++slot)
+	for (uint16_t slot = 1; slot <= CUSTOM_ACARS; ++slot)
 		if (custom_tool_shown(slot)) ++n;
 	return n;
 }
 
 static uint16_t custom_row(uint16_t row)
 {
-	for (uint16_t slot = 1; slot <= CUSTOM_WATERFALL; ++slot)
+	for (uint16_t slot = 1; slot <= CUSTOM_ACARS; ++slot)
 		if (custom_tool_shown(slot) && row-- == 0) return slot;
 	return 0;
 }
@@ -7383,6 +7386,104 @@ static const ui_scr_def_t waterfall_plot_screen = {
 };
 #endif
 
+#if CONFIG_ACARS
+enum { ACARS_ROW_RUN, ACARS_ROW_FREQ, ACARS_ROWS };
+static uint8_t acars_channel;
+static uint16_t acars_first, acars_max;
+static const struct {
+	uint32_t hz;
+	tr_id_t label;
+} acars_channels[] = {
+	{ ACARS_DEFAULT_HZ, TRN(ACARS_FREQ_AU, "Australia") },
+	{ 131450000u, TRN(ACARS_FREQ_AU_JP, "Australia / Japan") },
+	{ 131550000u, TRN(ACARS_FREQ_NA, "North America") },
+	{ 130025000u, TRN(ACARS_FREQ_NA_ALT, "North America alt.") },
+	{ 131725000u, TRN(ACARS_FREQ_EU, "Europe") },
+	{ 131525000u, TRN(ACARS_FREQ_EU_ALT, "Europe alt.") },
+	{ 131825000u, TRN(ACARS_FREQ_EU_ALT, "Europe alt.") },
+};
+
+void ui_acars_reset(void) { acars_channel = 0; }
+
+static uint16_t acars_menu_count(void) { return ACARS_ROWS + ui_view()->acars_count; }
+
+static void acars_menu_item(uint16_t row, ui_item_t *it)
+{
+	if (row == ACARS_ROW_RUN) {
+		str_copy(it->label, sizeof it->label, TR(PAGER_RUN, "Receive only"));
+		acars_state_t state = ui_view()->acars_state;
+		str_copy(it->value, sizeof it->value, state == ACARS_LISTENING ? TR(VALUE_ON, "On") :
+			state == ACARS_FAILED ? TR(PAGER_FAILED, "Failed") : TR(VALUE_OFF, "Off"));
+	} else if (row == ACARS_ROW_FREQ) {
+		str_copy(it->label, sizeof it->label, tr(acars_channels[acars_channel].label));
+		sbuf_t b;
+		sb_init(&b, it->value, sizeof it->value);
+		sb_freq(&b, acars_channels[acars_channel].hz);
+	} else {
+		acars_message_t m;
+		if (!radio_acars_message(row - ACARS_ROWS, false, &m))
+			return;
+		sbuf_t b;
+		sb_init(&b, it->label, sizeof it->label);
+		sb_str(&b, m.address);
+		sb_str(&b, ": ");
+		sb_str(&b, m.text);
+		str_copy(it->value, sizeof it->value, m.label);
+		it->flags |= UI_ITEM_PREVIEW;
+	}
+}
+
+static void acars_menu_select(uint16_t row, bool hold)
+{
+	(void)hold;
+	bool listening = ui_view()->acars_state == ACARS_LISTENING;
+	if (row == ACARS_ROW_RUN) {
+		radio_req_acars(listening ? 0 : acars_channels[acars_channel].hz);
+	} else if (row == ACARS_ROW_FREQ) {
+		acars_channel = (uint8_t)((acars_channel + 1u) % (sizeof acars_channels / sizeof acars_channels[0]));
+		if (listening)
+			radio_req_acars(acars_channels[acars_channel].hz);
+	} else {
+		acars_message_t m;
+		if (radio_acars_message(row - ACARS_ROWS, false, &m))
+			ui_push(SCR_ACARS_MESSAGE, m.id);
+	}
+}
+
+static void acars_message_enter(void) { acars_first = 0; }
+
+static void acars_message_draw(void)
+{
+	static char body[ACARS_TEXT_MAX + 20];
+	acars_message_t m;
+	sbuf_t b;
+	sb_init(&b, body, sizeof body);
+	if (radio_acars_message(ui_frame()->arg, true, &m)) {
+		sb_str(&b, m.address);
+		sb_chr(&b, ' ');
+		sb_str(&b, m.label);
+		sb_chr(&b, '\n');
+		sb_str(&b, m.text);
+	} else {
+		sb_str(&b, TR(MSG_TOAST_DELETED, "Message deleted"));
+	}
+	acars_max = (uint16_t)ui_draw_text_page(ui_view(), &ui_st, "ACARS RX", body, &acars_first, false);
+}
+
+static bool acars_message_key(const input_event_t *ev) { return text_page_key(ev, &acars_first, acars_max); }
+
+static const ui_scr_def_t acars_screen = {
+	.name = "acars", .flags = SF_LIST | SF_FIELD | SF_NO_STRIP,
+	.prefix = TRX(ACARS_TITLE, "ACARS RX"),
+	.count = acars_menu_count, .item = acars_menu_item, .select = acars_menu_select,
+};
+
+static const ui_scr_def_t acars_message_screen = {
+	.name = "acars-message", .flags = SF_NO_STRIP, .enter = acars_message_enter,
+	.draw = acars_message_draw, .key = acars_message_key,
+};
+#endif
+
 // ======================= Down Under custom tools =======================
 
 static void custom_item(uint16_t row, ui_item_t *it)
@@ -7419,6 +7520,11 @@ static void custom_item(uint16_t row, ui_item_t *it)
 		str_copy(it->label, sizeof it->label, TR(WATERFALL_TITLE, "Waterfall"));
 		break;
 #endif
+#if CONFIG_ACARS
+	case CUSTOM_ACARS:
+		str_copy(it->label, sizeof it->label, tr(acars_screen.prefix));
+		break;
+#endif
 	default: break;
 	}
 }
@@ -7438,6 +7544,9 @@ static void custom_select(uint16_t row, bool hold)
 #endif
 #if CONFIG_WATERFALL
 	case CUSTOM_WATERFALL: ui_push(SCR_WATERFALL, 0); break;
+#endif
+#if CONFIG_ACARS
+	case CUSTOM_ACARS: ui_push(SCR_ACARS, 0); break;
 #endif
 	default: break;
 	}
@@ -9143,6 +9252,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 	[SCR_MESSAGE_READ] = &message_read_screen,
 	[SCR_RECENT] = &recent_screen, [SCR_ZONES] = &channels_screen, [SCR_ZONE] = &zone_screen,
 	[SCR_CUSTOM_TOOLS] = &custom_tools_screen,
+#if CONFIG_ACARS
+	[SCR_ACARS] = &acars_screen, [SCR_ACARS_MESSAGE] = &acars_message_screen,
+#endif
 #if CONFIG_WATERFALL
 	[SCR_WATERFALL] = &waterfall_screen, [SCR_WATERFALL_PLOT] = &waterfall_plot_screen,
 #endif

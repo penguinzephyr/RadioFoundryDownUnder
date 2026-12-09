@@ -3985,6 +3985,36 @@ msgid "Sweep unavailable"
 msgstr "无法扫描"
 
 #: core/ui/ui_menus.c
+msgctxt "ACARS_FREQ_AU"
+msgid "Australia"
+msgstr "澳大利亚"
+
+#: core/ui/ui_menus.c
+msgctxt "ACARS_FREQ_AU_JP"
+msgid "Australia / Japan"
+msgstr "澳大利亚 / 日本"
+
+#: core/ui/ui_menus.c
+msgctxt "ACARS_FREQ_NA"
+msgid "North America"
+msgstr "北美"
+
+#: core/ui/ui_menus.c
+msgctxt "ACARS_FREQ_NA_ALT"
+msgid "North America alt."
+msgstr "北美备用"
+
+#: core/ui/ui_menus.c
+msgctxt "ACARS_FREQ_EU"
+msgid "Europe"
+msgstr "欧洲"
+
+#: core/ui/ui_menus.c
+msgctxt "ACARS_FREQ_EU_ALT"
+msgid "Europe alt."
+msgstr "欧洲备用"
+
+#: core/ui/ui_menus.c
 msgctxt "CUSTOM_PAGER_RX_LABEL"
 msgid "Pager RX"
 msgstr "Pager RX"

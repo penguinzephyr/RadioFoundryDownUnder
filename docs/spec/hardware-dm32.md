@@ -1113,6 +1113,9 @@ off back. The RDA5807M runs through the shared HR_C7000 glue (`platform/hrc7000/
 on PTA25 / PTA26 with no enable pin; its audio path turns the amplifier on and leaves the speaker source alone (B4).
 The air band is an RX-only band of 108-136 MHz and the broadcast range 65-108 MHz in `boards/dm32/board.c`.
 
+The same receiver audio route used by APRS can feed AM audio to the HR_C7000 PCM copy when the RF chip is in AM.
+`CAP_AM_AUDIO` exposes that route to [ACARS RX](acars.md). This use of the route is untested on hardware.
+
 **Where the gain loop settles.** Measured on a DM-32UV (rf A): a steady AM carrier from the SDR bench at four levels
 10 dB apart (30 dB in all) (on a 2 m frequency, which a bench build received as AM: same set-up and VHF path), 0x67 read over the
 debug link once the loop had settled:

@@ -636,3 +636,9 @@ switch = "WATERFALL"
 spec = "docs/spec/waterfall.md"
 source = ["core/radio", "core/ui"]
 manual = "Sweep across a known carrier and compare the plotted peak with its frequency and received level."
+
+[feature.acars]
+switch = "ACARS"
+spec = "docs/spec/acars.md"
+source = ["core/acars", "core/radio", "core/ui"]
+manual = "With an owner-authorized bench source, check that a synthetic AM ACARS block appears in the inbox."

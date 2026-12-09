@@ -90,6 +90,11 @@ static void core_section(const radio_view_t *v, dl_text_t *t)
 	dl_text(t, "view=%u\n", DL_VIEW_VERSION);
 	dl_text(t, "state=%s\n", state_key((uint8_t)v->state));
 	dl_text(t, "tx_deny=%s\n", deny_key(v->tx_deny));
+#if CONFIG_ACARS
+	static const char *const acars_states[] = { "idle", "listening", "failed" };
+	dl_text(t, "acars.available=%u\nacars.state=%s\nacars.hz=%u\nacars.count=%u\n",
+		radio_acars_available(), acars_states[v->acars_state], (unsigned)v->acars_hz, v->acars_count);
+#endif
 #if CONFIG_WATERFALL
 	static const char *const waterfall_states[] = { "idle", "sweeping", "paused", "failed" };
 	dl_text(t, "waterfall.state=%s\nwaterfall.row=%u\nwaterfall.first_hz=%u\nwaterfall.step_hz=%u\n",

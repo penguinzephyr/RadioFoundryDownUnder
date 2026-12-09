@@ -176,6 +176,9 @@ static const char features[] =
 #if CONFIG_AM_RX
 	"AM_RX,"
 #endif
+#if CONFIG_ACARS
+	"ACARS,"
+#endif
 #if CONFIG_WATERFALL
 	"WATERFALL,"
 #endif

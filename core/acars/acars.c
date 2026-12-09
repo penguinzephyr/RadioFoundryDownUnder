@@ -1,0 +1,152 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 The RadioFoundry Authors
+// VHF ACARS (ARINC 618): 2400 bit/s, 1200 Hz for zero and 2400 Hz for one,
+// 7-bit characters with odd parity, LSB first. The BCS includes parity bits.
+#include "acars.h"
+#include <string.h>
+
+#define ACARS_SYNC 0x011616u	// SYN, SYN, SOH in a right-shifting LSB-first register
+#define ACARS_ETX 0x03u
+#define ACARS_ETB 0x17u
+#define ACARS_STX 0x02u
+#define ACARS_DEL 0x7Fu
+#define ACARS_DUP_SAMPLES (ACARS_AUDIO_HZ / 20u)
+
+static uint16_t bcs_byte(uint16_t crc, uint8_t byte)
+{
+	crc ^= byte;
+	for (unsigned i = 0; i < 8; i++)
+		crc = (uint16_t)((crc >> 1) ^ ((crc & 1u) ? 0x8408u : 0u));
+	return crc;
+}
+
+static void deliver(acars_rx_t *rx, const acars_lane_t *lane)
+{
+	uint16_t crc = 0;
+	for (unsigned i = 0; i < lane->length; i++)
+		crc = bcs_byte(crc, lane->data[i]);
+	// Multiple timing phases often decode the same burst.
+	if (rx->count && rx->last_crc == crc && rx->samples - rx->last_at < ACARS_DUP_SAMPLES)
+		return;
+	rx->last_crc = crc;
+	rx->last_at = rx->samples;
+	acars_message_t *m = &rx->inbox[rx->next];
+	if (++rx->next_id == 0)
+		rx->next_id++;
+	m->id = rx->next_id;
+	for (unsigned i = 0; i < 7; i++)
+		m->address[i] = (char)(lane->data[i + 1u] & 0x7Fu);
+	m->address[7] = 0;
+	for (unsigned i = 0; i < 2; i++)
+		m->label[i] = (char)(lane->data[i + 9u] & 0x7Fu);
+	m->label[2] = 0;
+	unsigned n = lane->length - ACARS_HEADER_SIZE - 1u;
+	for (unsigned i = 0; i < n; i++) {
+		uint8_t ch = lane->data[ACARS_HEADER_SIZE + i] & 0x7Fu;
+		m->text[i] = ch == '\r' || ch == '\n' ? '\n' : ch >= 32u && ch < 127u ? (char)ch : ' ';
+	}
+	m->text[n] = 0;
+	rx->next = (uint8_t)((rx->next + 1u) % ACARS_INBOX_SIZE);
+	if (rx->count < ACARS_INBOX_SIZE)
+		rx->count++;
+}
+
+static void character(acars_rx_t *rx, acars_lane_t *lane, uint8_t byte)
+{
+	if (lane->suffix) {
+		if (lane->bcs_bytes++ < 2u) {
+			lane->crc = bcs_byte(lane->crc, byte);
+		} else {
+			if (lane->crc == 0 && byte == ACARS_DEL &&
+			    lane->length > ACARS_HEADER_SIZE &&
+			    (lane->data[ACARS_HEADER_SIZE - 1u] & 0x7Fu) == ACARS_STX)
+				deliver(rx, lane);
+			lane->frame = false;
+		}
+		return;
+	}
+	if (!__builtin_parity((unsigned)byte) || lane->length == sizeof lane->data) {
+		lane->frame = false;
+		return;
+	}
+	lane->data[lane->length++] = byte;
+	lane->crc = bcs_byte(lane->crc, byte);
+	uint8_t ch = byte & 0x7Fu;
+	lane->suffix = lane->length > ACARS_HEADER_SIZE && (ch == ACARS_ETX || ch == ACARS_ETB);
+}
+
+static void bit(acars_rx_t *rx, acars_lane_t *lane, bool one)
+{
+	lane->sync = (lane->sync >> 1) | ((uint32_t)one << 23);
+	if (!lane->frame) {
+		if (lane->sync == ACARS_SYNC) {
+			lane->frame = true;
+			lane->suffix = false;
+			lane->bits = lane->byte = lane->bcs_bytes = 0;
+			lane->crc = lane->length = 0;
+		}
+		return;
+	}
+	lane->byte = (uint8_t)((lane->byte >> 1) | ((uint8_t)one << 7));
+	if (++lane->bits == 8u) {
+		lane->bits = 0;
+		character(rx, lane, lane->byte);
+	}
+}
+
+// Resampled to four samples per bit. For a sinusoid, a + c = 2*cos(w)*b.
+// Compare the two tone hypotheses over both three-sample windows without estimating carrier phase.
+static void symbol_sample(acars_rx_t *rx, int16_t audio)
+{
+	rx->audio[rx->sample_pos] = audio;
+	rx->sample_pos = (uint8_t)((rx->sample_pos + 1u) & 3u);
+	if (rx->sample_count < 4u && ++rx->sample_count < 4u)
+		return;
+	unsigned p = rx->sample_pos;
+	int a = rx->audio[p] / 16;
+	int b = rx->audio[(p + 1u) & 3u] / 16;
+	int c = rx->audio[(p + 2u) & 3u] / 16;
+	int d = rx->audio[(p + 3u) & 3u] / 16;
+	int x = a + c, y = b + d;	// 2400 Hz: 2*cos(pi/2) = 0
+	int u = x - 181 * b / 128, v = y - 181 * c / 128;	// 1200 Hz: 2*cos(pi/4)
+	bit(rx, &rx->lane[p], x * x + y * y < u * u + v * v);
+}
+
+void acars_rx_reset(acars_rx_t *rx)
+{
+	memset(rx->lane, 0, sizeof rx->lane);
+	rx->phase = rx->sample_pos = rx->sample_count = 0;
+	rx->have_previous = false;
+	rx->last_at = rx->samples - ACARS_DUP_SAMPLES;
+}
+
+void acars_rx_samples(acars_rx_t *rx, const int16_t *samples, size_t count)
+{
+	while (count--) {
+		int16_t next = *samples++;
+		rx->samples++;
+		if (rx->have_previous) {
+			// 8 to 9.6 kHz: output positions advance by five sixths of an input sample.
+			while (rx->phase < 6u) {
+				int audio = rx->previous + ((int)next - rx->previous) * rx->phase / 6;
+				symbol_sample(rx, (int16_t)audio);
+				rx->phase += 5u;
+			}
+			rx->phase -= 6u;
+		}
+		rx->previous = next;
+		rx->have_previous = true;
+	}
+}
+
+bool acars_message(const acars_rx_t *rx, uint16_t index, bool by_id, acars_message_t *out)
+{
+	for (unsigned i = 0; i < rx->count; i++) {
+		const acars_message_t *m = &rx->inbox[(rx->next + ACARS_INBOX_SIZE - 1u - i) % ACARS_INBOX_SIZE];
+		if (index == (by_id ? m->id : i)) {
+			*out = *m;
+			return true;
+		}
+	}
+	return false;
+}

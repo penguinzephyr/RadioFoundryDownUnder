@@ -225,3 +225,15 @@ signals. Short transmissions can fall between sweeps.
 
 Press **OK** to pause or resume and **Back** to return to the previous channel. Stop Pager RX or leave Site Finder
 before starting a sweep. The waterfall uses the receiver while it is open, including while paused.
+
+
+## ACARS RX
+
+Open **8 Custom Tools → 5 ACARS RX** on a build with `CONFIG_ACARS=y`. The initial preset is **Australia,
+131.550 MHz**. Select the frequency row and press **OK** to cycle the presets. Turn **Receive only** on to listen.
+Received messages appear below the settings. Select one to read its text.
+
+To use another receive tool or return to the original channel, turn **Receive only** off. The experimental inbox
+holds the six latest messages in RAM and clears on restart.
+
+<img src="../ux/screens/240x320i10x5/acars.png" width="200" alt="ACARS presets and received messages">

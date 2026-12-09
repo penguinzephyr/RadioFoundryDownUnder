@@ -1929,6 +1929,26 @@ bool ui_svc_name_set(uint8_t which, const char *text)
 	sim_rec.codeplug_writes++;
 	return true;
 }
+#if CONFIG_ACARS
+bool radio_acars_available(void) { return true; }
+
+void radio_req_acars(uint32_t hz)
+{
+	view.acars_state = hz ? ACARS_LISTENING : ACARS_IDLE;
+	view.acars_hz = hz;
+	view.am = hz != 0;
+	changed();
+}
+
+bool radio_acars_message(uint16_t index, bool by_id, acars_message_t *out)
+{
+	if (!view.acars_count || index != (by_id ? 1 : 0))
+		return false;
+	*out = (acars_message_t){ .id = 1, .address = ".VHTEST", .label = "Q0", .text = "SYNTHETIC ACARS MESSAGE" };
+	return true;
+}
+#endif
+
 #if CONFIG_PAGER_TX
 bool radio_pager_tx_available(void) { return true; }
 bool radio_req_pager_tx(pager_tx_settings_t settings, uint32_t ric, const char *text)
@@ -4056,6 +4076,13 @@ static bool run_token(char *t, char *err, size_t len)
 		return true;
 	}
 #endif
+	if (strcmp(t, "acarspage") == 0) {
+#if CONFIG_ACARS
+		view.acars_count = 1;
+		changed();
+#endif
+		return true;
+	}
 	if (strcmp(t, "p25") == 0) {		// this radio runs P25
 		p25_radio = true;
 		return true;

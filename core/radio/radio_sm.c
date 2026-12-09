@@ -1614,6 +1614,9 @@ static bool sfr_repeats_now(void)
 static bool tx_held(const radio_sm_t *sm)
 {
 	return sm->set.tx_inhibit ||
+#if CONFIG_ACARS
+	       sm->acars_held ||
+#endif
 #if CONFIG_WATERFALL
 	       sm->waterfall_held ||
 #endif
@@ -7851,6 +7854,10 @@ void radio_sm_pager_tx(radio_sm_t *sm, pager_tx_settings_t settings,
 	if (sm->waterfall_held)
 		return;
 #endif
+#if CONFIG_ACARS
+	if (sm->acars_held)
+		return;
+#endif
 	if (!bench_enter(sm, settings.hz, now_ms)) {
 		bench_leave(sm, now_ms);
 		return;
@@ -9626,6 +9633,32 @@ static void bench_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_m
 }
 #endif
 
+#if CONFIG_P25_DISCOVERY || CONFIG_WATERFALL || CONFIG_ACARS
+// Hand the receiver to a passive session without changing the selected channel.
+static void passive_receive(radio_sm_t *sm, radio_mode_t mode, uint32_t now_ms)
+{
+	aprs_rf_abort(sm, now_ms);
+	roam_cancel(sm, now_ms);
+	end_reception(sm, now_ms);
+#if CONFIG_APRS_RX
+	aprs_rx_release();
+#endif
+#if CONFIG_SFR_CWID
+	cw_cancel(sm);
+#endif
+#if CONFIG_BCAST_FM
+	bcast_power(sm, false);
+	sm->view.bcast = sm->view.bcast_fault = false;
+#endif
+	dmr_end(sm);
+	sm->board_mode = mode;
+	board.radio->set_mode(mode);
+	sm->view.state = RS_IDLE;
+	sm->view.monitor = false;
+	outputs(sm);
+}
+#endif
+
 #if CONFIG_P25_DISCOVERY
 static bool discovery_tune(radio_sm_t *sm, uint32_t now)
 {
@@ -9666,25 +9699,7 @@ static void discovery_enter(radio_sm_t *sm, uint32_t start, uint32_t end, uint32
 		return;
 	}
 	sm->discovery_held = true;
-	aprs_rf_abort(sm, now);
-	roam_cancel(sm, now);
-	end_reception(sm, now);
-#if CONFIG_APRS_RX
-	aprs_rx_release();
-#endif
-#if CONFIG_SFR_CWID
-	cw_cancel(sm);
-#endif
-#if CONFIG_BCAST_FM
-	bcast_power(sm, false);
-	sm->view.bcast = sm->view.bcast_fault = false;
-#endif
-	dmr_end(sm);
-	sm->board_mode = RADIO_MODE_DMR;
-	board.radio->set_mode(RADIO_MODE_DMR);
-	sm->view.state = RS_IDLE;
-	sm->view.monitor = false;
-	outputs(sm);
+	passive_receive(sm, RADIO_MODE_DMR, now);
 	if (!discovery_tune(sm, now)) p25_discovery_fail();
 	changed(sm);
 }
@@ -9839,24 +9854,7 @@ static void waterfall_enter(radio_sm_t *sm, uint32_t center, uint32_t step, uint
 	}
 
 	sm->waterfall_held = true;
-	aprs_rf_abort(sm, now_ms);
-	roam_cancel(sm, now_ms);
-	end_reception(sm, now_ms);
-#if CONFIG_APRS_RX
-	aprs_rx_release();
-#endif
-#if CONFIG_SFR_CWID
-	cw_cancel(sm);
-#endif
-#if CONFIG_BCAST_FM
-	bcast_power(sm, false);
-	sm->view.bcast = sm->view.bcast_fault = false;
-#endif
-	dmr_end(sm);
-	sm->board_mode = RADIO_MODE_FM;
-	board.radio->set_mode(RADIO_MODE_FM);
-	sm->view.state = RS_IDLE;
-	sm->view.monitor = false;
+	passive_receive(sm, RADIO_MODE_FM, now_ms);
 #if CONFIG_BATTERY_SAVE
 	sm->save_on = sm->save_asleep = false;
 	sm->view.rx_sleeping = false;
@@ -9913,8 +9911,116 @@ static void waterfall_request(radio_sm_t *sm, const radio_req_t *req, uint32_t n
 }
 #endif
 
+#if CONFIG_ACARS
+bool radio_acars_available(void)
+{
+	return radio_am_capable() && (board.caps & CAP_AM_AUDIO) != 0 && board.radio->status && board.afsk &&
+	       board.afsk->rx_rate_hz == ACARS_AUDIO_HZ && board.afsk->rx_start &&
+	       board.afsk->rx_read && board.afsk->rx_stop;
+}
+
+static void acars_leave(radio_sm_t *sm, acars_state_t state, uint32_t now_ms)
+{
+	if (sm->acars_open) {
+		board.afsk->rx_stop();
+		sm->acars_open = false;
+	}
+	sm->view.acars_state = state;
+	sm->acars_exit = sm->acars_held && sm->ptt;
+	if (sm->acars_held && !sm->acars_exit) {
+		sm->acars_held = false;
+		tune(sm, now_ms);
+	}
+	changed(sm);
+}
+
+static void acars_enter(radio_sm_t *sm, uint32_t hz, uint32_t now_ms)
+{
+	if (!radio_acars_available() || !radio_am_band(hz) || !board_in_band(hz, false) ||
+	    sm->hotspot || BENCH_HELD(sm) || sm->ptt || sm->view.state == RS_TX ||
+	    sm->air_keyed || codeplug_kind_trunked(sm->view.ch.kind) || sm->view.scan ||
+#if CONFIG_DMR
+	    sm->dmr_keyed ||
+#endif
+#if CONFIG_POCSAG
+	    sm->pager_held ||
+#endif
+#if CONFIG_P25_DISCOVERY
+	    sm->discovery_held ||
+#endif
+#if CONFIG_WATERFALL
+	    sm->waterfall_held ||
+#endif
+#if CONFIG_SATELLITE_TLE
+	    sm->satellite_session || sm->satellite_pending ||
+#endif
+	    sm->power_off_req) {
+		if (!sm->acars_held)
+			acars_leave(sm, ACARS_FAILED, now_ms);
+		return;
+	}
+	if (sm->acars_open && sm->view.acars_hz == hz)
+		return;
+	if (sm->acars_open) {
+		board.afsk->rx_stop();
+		sm->acars_open = false;
+	}
+	sm->acars_held = true;
+	passive_receive(sm, RADIO_MODE_FM, now_ms);
+	acars_rx_reset(&sm->acars);
+	sm->view.acars_hz = hz;
+	if (!board.radio->rx_am(hz, RADIO_BW_25K) || !board.afsk->rx_start()) {
+		acars_leave(sm, ACARS_FAILED, now_ms);
+		return;
+	}
+	sm->acars_open = true;
+	sm->view.am = true;
+	sm->view.acars_state = ACARS_LISTENING;
+	changed(sm);
+}
+
+static void acars_tick(radio_sm_t *sm)
+{
+	if (!sm->acars_open)
+		return;
+	uint16_t previous = sm->acars.next_id;
+	// Drain at most 20 ms of audio in a 10 ms tick, including any short scheduling delay.
+	int16_t samples[80];
+	for (unsigned i = 0; i < 2; i++) {
+		uint16_t n = board.afsk->rx_read(samples, sizeof samples / sizeof samples[0]);
+		if (!n)
+			break;
+		acars_rx_samples(&sm->acars, samples, n);
+	}
+	if (previous != sm->acars.next_id) {
+		sm->view.acars_count = sm->acars.count;
+		changed(sm);
+	}
+}
+#endif
+
 void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 {
+#if CONFIG_ACARS
+	if (req->type == RREQ_ACARS) {
+		if (req->arg > 0)
+			acars_enter(sm, (uint32_t)req->arg, now_ms);
+		else
+			acars_leave(sm, ACARS_IDLE, now_ms);
+		return;
+	}
+	if (sm->acars_held) {
+		if (req->type == RREQ_PTT) {
+			sm->ptt = req->arg != 0;
+			if (!sm->ptt && sm->acars_exit)
+				acars_leave(sm, sm->view.acars_state, now_ms);
+			return;
+		}
+		if (req->type != RREQ_POWER_OFF)
+			return;
+		acars_leave(sm, ACARS_IDLE, now_ms);
+	}
+#endif
 #if CONFIG_WATERFALL
 	if (req->type == RREQ_WATERFALL) {
 		waterfall_request(sm, req, now_ms);
@@ -10561,6 +10667,15 @@ static int16_t rssi_held(radio_sm_t *sm, int16_t rssi_dbm)
 
 void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 {
+#if CONFIG_ACARS
+	if (sm->acars_held) {
+		// AM AGC lives in the board's status poll, even though ACARS ignores the speech squelch.
+		radio_status_t status = { 0 };
+		board.radio->status(&status);
+		battery_poll(sm, now_ms);
+		return;
+	}
+#endif
 #if CONFIG_WATERFALL
 	if (sm->waterfall_held) {
 		follow_volume(sm);
@@ -10919,6 +11034,12 @@ static void t3_kv_retry(radio_sm_t *sm)
 
 void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms)
 {
+#if CONFIG_ACARS
+	if (sm->acars_held) {
+		acars_tick(sm);
+		return;
+	}
+#endif
 #if CONFIG_WATERFALL
 	if (sm->waterfall_held) {
 		waterfall_tick(sm, now_ms);

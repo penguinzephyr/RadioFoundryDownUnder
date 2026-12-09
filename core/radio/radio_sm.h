@@ -207,6 +207,7 @@ typedef enum {
 	RREQ_PAGER,	// arg: receive Hz (0 = stop), arg2: baud
 	RREQ_PAGER_DELETE_ALL,	// clear the inbox, leave the receiver running
 	RREQ_PAGER_ACK,	// arg: local page identifier, 0 = all
+	RREQ_ACARS,		// receive on arg Hz, zero stops
 	RREQ_WATERFALL,		// center/step, center 0 stops, -1 toggles pause
 	// New request types go above
 
@@ -414,6 +415,10 @@ typedef struct {
 	uint8_t waterfall_bin;
 	uint32_t waterfall_tuned_ms;
 	uint8_t waterfall_row[WATERFALL_BINS];
+#endif
+#if CONFIG_ACARS
+	acars_rx_t acars;
+	bool acars_held, acars_exit, acars_open;
 #endif
 	radio_settings_t set;		// the settings in effect
 	uint32_t activity_ms;		// last request, reception or transmission (battery save)

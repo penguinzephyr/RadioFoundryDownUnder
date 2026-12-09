@@ -492,6 +492,14 @@ void radio_req_waterfall(uint32_t center_hz, uint32_t step_hz);
 void radio_req_waterfall_pause(void);
 #endif
 
+#if CONFIG_ACARS
+#include "acars/acars.h"
+typedef enum { ACARS_IDLE, ACARS_LISTENING, ACARS_FAILED } acars_state_t;
+bool radio_acars_available(void);
+void radio_req_acars(uint32_t hz);
+bool radio_acars_message(uint16_t index, bool by_id, acars_message_t *out);
+#endif
+
 #define RADIO_LED_GREEN		0x01u	// radio_view_t.leds
 #define RADIO_LED_RED		0x02u
 
@@ -608,6 +616,11 @@ typedef struct {
 #endif
 #if CONFIG_WATERFALL
 	waterfall_view_t waterfall;
+#endif
+#if CONFIG_ACARS
+	acars_state_t acars_state;
+	uint32_t acars_hz;
+	uint8_t acars_count;
 #endif
 } radio_view_t;
 

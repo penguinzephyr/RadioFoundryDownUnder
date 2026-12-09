@@ -59,6 +59,14 @@ typedef struct {
 #define TALK_BACK	"ok 7 3 down down down down down down down down down down ok long:back quick 7 ctx 3 5 ok "	// on, and A 3 / B 5
 
 static const flow_t flows[] = {
+#if CONFIG_ACARS
+	{ "ACARS opens on the Australian preset", "", "ok 8 5",
+	  "screen=acars shows=Australia shows=131.550", 3, false },
+	{ "ACARS cycles to the Australian alternate", "ok 8 5", "down ok",
+	  "screen=acars shows=Japan shows=131.450", 2, false },
+	{ "ACARS reads a message", "ok 8 5 acarspage", "down down ok",
+	  "screen=acars-message shows=VHTEST shows=SYNTHETIC", 3, false },
+#endif
 #if CONFIG_WATERFALL
 	{ "Waterfall opens from Custom Tools", "waterfall", "ok 8 4",
 	  "screen=waterfall shows=600_kHz", 3, false },

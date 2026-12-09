@@ -162,6 +162,29 @@ static bool r_ref_trim(int16_t ppb) { ref_trim_ppb = ppb; return true; }
 static bool (*direct_q)(void);	// hal_radio_t.dmr_direct_query: what the board asks as it keys a burst
 static void r_dmr_direct_query(bool (*q)(void)) { direct_q = q; }
 static int direct_now(void) { return direct_q != NULL ? direct_q() : -1; }	// the board's answer at a burst now
+#if CONFIG_ACARS
+static bool fake_acars_listening;
+static unsigned fake_acars_reads;
+static bool fake_rx_am(uint32_t hz, radio_bw_t bw)
+{
+	const subtone_t none = { TONE_NONE, 0 };
+	return r_rx(hz, bw, &none);
+}
+static bool fake_acars_start(void) { fake_acars_listening = true; return true; }
+static void fake_acars_stop(void) { fake_acars_listening = false; }
+static uint16_t fake_acars_read(int16_t *samples, uint16_t count)
+{
+	if (!fake_acars_listening)
+		return 0;
+	fake_acars_reads++;
+	memset(samples, 0, count * sizeof samples[0]);
+	return count;
+}
+static const hal_afsk_t fake_acars_audio = {
+	.rx_rate_hz = ACARS_AUDIO_HZ, .rx_start = fake_acars_start,
+	.rx_stop = fake_acars_stop, .rx_read = fake_acars_read,
+};
+#endif
 static hal_radio_t fake_radio = { .init = r_init, .set_mode = r_set_mode, .rx = r_rx, .tx = r_tx, .tx_off = r_tx_off,
 					.status = r_status, .audio = r_audio, .tx_tone = r_tx_tone,
 					.tx_tone_key = r_tx_tone_key, .tx_dtmf = r_tx_dtmf, .ref_trim = r_ref_trim,
@@ -499,7 +522,12 @@ const board_t board = {
 	.name = "fake",
 	.hwopts = fake_hwopts,
 	.hwopt_count = 1,
+#if CONFIG_ACARS
+	.caps = CAP_GPS | CAP_AM_RX | CAP_AM_AUDIO,
+	.afsk = &fake_acars_audio,
+#else
 	.caps = CAP_GPS,
+#endif
 	.gps = &fake_gps,
 	.bands = bands,
 	.band_count = 4,
@@ -12397,8 +12425,41 @@ static void test_waterfall(void)
 }
 #endif
 
+#if CONFIG_ACARS
+static void test_acars_receiver(void)
+{
+	setup_codeplug();
+	fake_radio.rx_am = fake_rx_am;
+	start();
+	uint32_t original = sm.view.ch.rx_hz;
+	int tx_calls = hw.tx_calls;
+	fake_acars_reads = 0;
+	req(RREQ_ACARS, ACARS_DEFAULT_HZ);
+	CHECK(sm.acars_held && fake_acars_listening && hw.rx_hz == ACARS_DEFAULT_HZ && hw_mode == RADIO_MODE_FM);
+	run(400);
+	CHECK(fake_acars_reads > 0 && sm.view.acars_count == 0);
+	req(RREQ_ACARS, 131450000);
+	CHECK(sm.acars_held && fake_acars_listening && hw.rx_hz == 131450000u);
+	req(RREQ_PTT, 1);
+	req(RREQ_VFO_SET, 146525000);
+	req(RREQ_AIR_BENCH, 1);
+	run(100);
+	CHECK(hw.tx_calls == tx_calls && sm.view.ch.rx_hz == original && hw.rx_hz == 131450000u);
+	req(RREQ_ACARS, 0);
+	CHECK(sm.acars_held && !fake_acars_listening && hw.tx_calls == tx_calls);
+	req(RREQ_PTT, 0);
+	CHECK(!sm.acars_held && hw.rx_hz == original && hw.tx_calls == tx_calls);
+	req(RREQ_ACARS, 155000000);
+	CHECK(sm.view.acars_state == ACARS_FAILED && !sm.acars_held && hw.rx_hz == original);
+	fake_radio.rx_am = NULL;
+}
+#endif
+
 int main(void)
 {
+#if CONFIG_ACARS
+	test_acars_receiver();
+#endif
 #if CONFIG_WATERFALL
 	test_waterfall();
 #endif

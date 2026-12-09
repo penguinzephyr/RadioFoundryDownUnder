@@ -120,6 +120,9 @@ endif
 ifeq ($(CONFIG_STUB_ENTRY),y)
 CORE_DIRS += core/stubentry
 endif
+ifeq ($(CONFIG_ACARS),y)
+CORE_DIRS += core/acars
+endif
 ifeq ($(CONFIG_APRS),y)
 CORE_DIRS += core/aprs
 endif

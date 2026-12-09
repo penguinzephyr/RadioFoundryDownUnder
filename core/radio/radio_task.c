@@ -59,6 +59,9 @@ static radio_settings_t shared_settings;	// the published copy, under view_lock
 // (taken) and publish() the one shared_settings now holds (published). While published lags sent, the last sent
 // settings are the ones in force soon, so radio_get_settings answers with them
 static uint32_t settings_sent, settings_taken, settings_published;
+#if CONFIG_ACARS
+static SemaphoreHandle_t acars_lock;
+#endif
 static radio_view_t shared_view;	// the published copy, under view_lock
 #if CONFIG_SATELLITE_TLE
 static radio_satellite_view_t shared_satellite_view;
@@ -321,7 +324,7 @@ static void radio_task(void *arg)
 	TickType_t tick_period = pdMS_TO_TICKS(RADIO_TICK_MS);
 	TickType_t next_poll = xTaskGetTickCount() + period;
 	TickType_t next_tick = xTaskGetTickCount() + tick_period;
-#if CONFIG_P25_DISCOVERY || CONFIG_WATERFALL
+#if CONFIG_P25_DISCOVERY || CONFIG_WATERFALL || CONFIG_ACARS
 	bool deferred_settings = false;
 #endif
 
@@ -333,6 +336,16 @@ static void radio_task(void *arg)
 		if (xQueueReceive(requests, &req, left > 0 ? (TickType_t)left : 0) == pdTRUE) {
 			do {
 				req_handled++;
+#if CONFIG_ACARS
+				if (sm.acars_held) {
+					if (req.type == RREQ_SETTINGS) deferred_settings = true;
+#if CONFIG_DMR
+					if (req.type == RREQ_WAKE) wake_posted = false;
+#endif
+					radio_sm_request(&sm, &req, hal_millis());
+					continue;
+				}
+#endif
 #if CONFIG_WATERFALL
 				if (sm.waterfall_held) {
 					if (req.type == RREQ_SETTINGS) deferred_settings = true;
@@ -422,7 +435,14 @@ static void radio_task(void *arg)
 				radio_sm_pager_tx(&sm, page_settings, &page, hal_millis());
 			}
 #endif
+#if CONFIG_ACARS
+			bool acars_locked = sm.acars_held;
+			if (acars_locked) xSemaphoreTake(acars_lock, portMAX_DELAY);
+#endif
 			radio_sm_tick(&sm, hal_millis());
+#if CONFIG_ACARS
+			if (acars_locked) xSemaphoreGive(acars_lock);
+#endif
 #if CONFIG_PAGER_TX
 			if (sm.pager_tx_page == NULL &&
 			    __atomic_load_n(&page_request, __ATOMIC_RELAXED) == PAGE_OWNED)
@@ -449,6 +469,9 @@ static void radio_task(void *arg)
 #if CONFIG_WATERFALL
 		if (!sm.waterfall_held)
 #endif
+#if CONFIG_ACARS
+		if (!sm.acars_held)
+#endif
 		satellite_run(hal_millis());
 		#endif
 		if ((int32_t)(now - next_poll) >= 0) {
@@ -461,12 +484,15 @@ static void radio_task(void *arg)
 				next_poll = now + period;
 			}
 		}
-#if CONFIG_P25_DISCOVERY || CONFIG_WATERFALL
+#if CONFIG_P25_DISCOVERY || CONFIG_WATERFALL || CONFIG_ACARS
 #if CONFIG_P25_DISCOVERY
 		if (!sm.discovery_held)
 #endif
 #if CONFIG_WATERFALL
 		if (!sm.waterfall_held)
+#endif
+#if CONFIG_ACARS
+		if (!sm.acars_held)
 #endif
 		if (deferred_settings) {
 			apply_pending_settings();
@@ -515,6 +541,10 @@ void radio_core_start(void)
 	dmr_emergency_set_lock(data_lock, data_unlock);	// the same short copies
 #endif
 	view_lock = xSemaphoreCreateMutex();
+#if CONFIG_ACARS
+	acars_lock = xSemaphoreCreateMutex();
+	configASSERT(acars_lock != NULL);
+#endif
 #if CONFIG_P25_DISCOVERY
 	discovery_lock = xSemaphoreCreateMutex();
 	configASSERT(discovery_lock != NULL);
@@ -571,6 +601,18 @@ void radio_get_view(radio_view_t *v)
 	*v = shared_view;
 	xSemaphoreGive(view_lock);
 }
+
+#if CONFIG_ACARS
+bool radio_acars_message(uint16_t index, bool by_id, acars_message_t *out)
+{
+	if (!acars_lock)
+		return false;
+	xSemaphoreTake(acars_lock, portMAX_DELAY);
+	bool ok = acars_message(&sm.acars, index, by_id, out);
+	xSemaphoreGive(acars_lock);
+	return ok;
+}
+#endif
 
 #if CONFIG_P25_DISCOVERY
 void radio_discovery_status(p25_discovery_status_t *out)
@@ -914,6 +956,9 @@ static void post_pair(uint8_t type, int32_t arg, uint32_t arg2, TickType_t wait)
 	send(&req, wait);
 }
 
+#if CONFIG_ACARS
+void radio_req_acars(uint32_t hz) { post(RREQ_ACARS, (int32_t)hz, pdMS_TO_TICKS(50)); }
+#endif
 #if CONFIG_WATERFALL
 void radio_req_waterfall(uint32_t center_hz, uint32_t step_hz)
 {

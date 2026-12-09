@@ -174,6 +174,7 @@ is `tools/bringup.py list --radio <id>`.
 | `p25_discovery` | off | off | off | off | off | off | off | off |
 | `pager_tx` | off | off | off | off | off | off | off | off |
 | `waterfall` | off | off | off | off | off | off | off | off |
+| `acars` | off | off | off | off | off | off | off | off |
 <!-- end generated -->
 
 What the records don't hold yet: limits and known problems from the bring-up pages.
@@ -318,6 +319,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `PAGER_TX` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `P25_DISCOVERY` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `WATERFALL` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
+| `ACARS` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `MBE2400` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | Voltage reading (board, no switch) | Battery | Battery | Battery | None | Battery | Battery | Supply | Battery |
 | Clock kept through power-off (board, no switch) | Yes | ? | Yes | ? | ? | ? | ? | No (only while on) |

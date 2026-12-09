@@ -897,3 +897,20 @@ def test_waterfall_menu(home):
     r.press("4")
     wait_screen(r, "waterfall")
     assert r.core().get("waterfall.state") == "idle"
+
+
+@pytest.mark.feature("acars")
+def test_acars_menu(home):
+    """Check the Australian preset and leave receive stopped."""
+    r = home
+    if "ACARS" not in r.features():
+        skip("not_built", "built without CONFIG_ACARS")
+    if r.core().get("acars.available") != "1":
+        skip("no_hw", "no AM audio route")
+    r.press("ok")
+    wait_screen(r, "hub")
+    r.press("8")
+    wait_screen(r, "custom-tools")
+    r.press("5")
+    wait_screen(r, "acars")
+    assert r.core().get("acars.state") == "idle"
