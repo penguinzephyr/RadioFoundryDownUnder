@@ -1,6 +1,52 @@
-# RadioFoundry
+# RadioFoundry Down Under
 
 **English** · [简体中文](README.zh.md)
+
+**RadioFoundry Down Under** is a fork of [RadioFoundry](https://github.com/RadioFoundry/RadioFoundry).
+It adds an on-radio **Custom Tools** menu for POCSAG paging, P25 control channel discovery, signal monitoring,
+and ACARS reception. The base firmware is the work of the [RadioFoundry authors](AUTHORS) and remains [MIT licensed](LICENSE).
+
+## Custom Tools
+
+From **Home**, press **OK** to open the main menu, then choose **8 Custom Tools**. The radio shows the tools
+enabled in your build and supported by its hardware.
+
+| Menu item | What it does | Build flags |
+|---|---|---|
+| **1 Pager RX** | Receives POCSAG pages at 512, 1200, or 2400 baud. Read received pages on Home while listening or open the inbox from Messages. | `CONFIG_POCSAG=y` |
+| **2 P25 Site Finder** | Sweeps a frequency range for P25 control channels. Open a result to see identifiers such as the NAC, WACN, system, and site, plus any decoded neighbor information. | `CONFIG_P25_DISCOVERY=y` |
+| **3 Pager TX** | Composes and sends a POCSAG text page directly from the radio. Set the recipient RIC, frequency, baud rate, and transmit power. Defaults to 439.9875 MHz, 1200 baud, and the lowest power. | `CONFIG_AIR_RAW=y CONFIG_PAGER_TX=y` |
+| **4 Waterfall** (experimental) | Plots received signal strength over time across a selectable center frequency and span. Brighter marks indicate stronger signals. Press **OK** to pause or resume. | `CONFIG_WATERFALL=y` |
+| **5 ACARS RX** (experimental) | Decodes VHF aircraft ACARS messages using regional frequency presets. Defaults to Australia at 131.550 MHz. Read messages on Home while listening or in Messages. | `CONFIG_ACARS=y` |
+
+If a tool already owns the receiver, the radio shows a message such as **Receiver in use: Pager RX**.
+Stop the active tool or exit its scan screen before starting another. See the [operating guide](docs/user/10-messages-and-signaling.md)
+for the controls and inbox behavior.
+
+<p>
+<img src="docs/ux/screens/240x320i10x5/custom_tools.png" width="180" alt="Custom Tools menu">
+<img src="docs/ux/screens/240x320i10x5/pager_home.png" width="180" alt="Pager RX inbox on Home">
+<img src="docs/ux/screens/240x320i10x5/p25_discovery_site.png" width="180" alt="Decoded P25 site details">
+</p>
+<p>
+<img src="docs/ux/screens/240x320i10x5/pager_tx.png" width="180" alt="Pager TX setup">
+<img src="docs/ux/screens/240x320i10x5/waterfall.png" width="180" alt="Waterfall showing signal strength across the selected frequencies">
+<img src="docs/ux/screens/240x320i10x5/acars_home.png" width="180" alt="ACARS inbox on Home with the green ACARS indicator">
+</p>
+
+<sub>Custom Tools on the DM-32UV display, rendered by the UI simulator with sample data.</sub>
+
+### Build with Custom Tools
+
+With the DM-32UV toolchain installed, build this checkout with all five tools enabled. See the
+[build guide](docs/dev/building.md) for toolchain and Docker setup.
+
+```sh
+make BOARD=dm32 CONFIG_POCSAG=y CONFIG_P25_DISCOVERY=y \
+    CONFIG_AIR_RAW=y CONFIG_PAGER_TX=y CONFIG_WATERFALL=y CONFIG_ACARS=y
+```
+
+## About the base firmware
 
 **Free, MIT-licensed multi-mode firmware for affordable digital radios: DMR, P25, NXDN and FM.** One shared core runs the digital voice stacks, the UI, the codeplug and
 the host tools; each radio adds a thin board layer. It brings the features low-cost stock firmware leaves
@@ -8,7 +54,7 @@ out, with a UI designed from first principles. Anyone can use it for anything, c
 
 ### 🌐 [radiofoundry.org](https://radiofoundry.org)
 
-**The website is the recommended way to install RadioFoundry and to edit your radio's codeplug.** In a Chromium browser
+**The upstream website hosts RadioFoundry releases and the Codeplug Editor.** Build this checkout for the fork's Custom Tools. In a Chromium browser
 (Chrome, Edge), plug in the radio and use the [web installer](https://radiofoundry.org/flash/index.html) to back up,
 install, update and restore, and the [Codeplug Editor](https://radiofoundry.org/codeplug/index.html) for channels, zones,
 contacts and the DMR ID database. Nothing to install, and your files never leave your computer. The command line tools
