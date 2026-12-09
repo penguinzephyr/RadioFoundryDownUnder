@@ -15,6 +15,7 @@
 
 typedef struct {
 	uint16_t id;
+	bool unread;
 	char address[8];
 	char label[3];
 	char text[ACARS_TEXT_MAX + 1];
@@ -34,7 +35,7 @@ typedef struct {
 	acars_message_t inbox[ACARS_INBOX_SIZE];
 	uint32_t samples, last_at;
 	uint16_t next_id, last_crc;
-	uint8_t count, next, phase, sample_pos, sample_count;
+	uint8_t count, unread, next, phase, sample_pos, sample_count;
 	int16_t previous, audio[4];
 	bool have_previous;
 } acars_rx_t;
@@ -45,4 +46,6 @@ void acars_rx_reset(acars_rx_t *rx);
 void acars_rx_samples(acars_rx_t *rx, const int16_t *samples, size_t count);
 bool acars_message(const acars_rx_t *rx, uint16_t index, bool by_id, acars_message_t *out);
 
+void acars_ack(acars_rx_t *rx, uint16_t id);
+void acars_clear(acars_rx_t *rx);
 #endif

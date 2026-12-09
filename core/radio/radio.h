@@ -497,6 +497,8 @@ void radio_req_waterfall_pause(void);
 typedef enum { ACARS_IDLE, ACARS_LISTENING, ACARS_FAILED } acars_state_t;
 bool radio_acars_available(void);
 void radio_req_acars(uint32_t hz);
+void radio_req_acars_ack(uint16_t id);
+void radio_req_acars_clear(void);
 bool radio_acars_message(uint16_t index, bool by_id, acars_message_t *out);
 #endif
 
@@ -620,7 +622,8 @@ typedef struct {
 #if CONFIG_ACARS
 	acars_state_t acars_state;
 	uint32_t acars_hz;
-	uint8_t acars_count;
+	uint16_t acars_last_id;
+	uint8_t acars_count, acars_unread;
 #endif
 } radio_view_t;
 

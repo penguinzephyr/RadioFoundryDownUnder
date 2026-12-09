@@ -3858,6 +3858,11 @@ msgid "OK acknowledge"
 msgstr "OK conferma"
 
 #: core/ui/ui_menus.c
+msgctxt "ACARS_DELETE_ASK"
+msgid "Delete all ACARS messages?"
+msgstr "Eliminare tutti i messaggi ACARS?"
+
+#: core/ui/ui_menus.c
 msgctxt "PAGER_DELETE_ASK"
 msgid "Delete all pager messages?"
 msgstr "Eliminare tutti i messaggi del cercapersone?"

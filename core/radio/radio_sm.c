@@ -9979,6 +9979,14 @@ static void acars_enter(radio_sm_t *sm, uint32_t hz, uint32_t now_ms)
 	changed(sm);
 }
 
+static void acars_publish(radio_sm_t *sm)
+{
+	sm->view.acars_count = sm->acars.count;
+	sm->view.acars_unread = sm->acars.unread;
+	sm->view.acars_last_id = sm->acars.next_id;
+	changed(sm);
+}
+
 static void acars_tick(radio_sm_t *sm)
 {
 	if (!sm->acars_open)
@@ -9992,16 +10000,22 @@ static void acars_tick(radio_sm_t *sm)
 			break;
 		acars_rx_samples(&sm->acars, samples, n);
 	}
-	if (previous != sm->acars.next_id) {
-		sm->view.acars_count = sm->acars.count;
-		changed(sm);
-	}
+	if (previous != sm->acars.next_id)
+		acars_publish(sm);
 }
 #endif
 
 void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 {
 #if CONFIG_ACARS
+	if (req->type == RREQ_ACARS_ACK || req->type == RREQ_ACARS_CLEAR) {
+		if (req->type == RREQ_ACARS_ACK)
+			acars_ack(&sm->acars, (uint16_t)req->arg);
+		else
+			acars_clear(&sm->acars);
+		acars_publish(sm);
+		return;
+	}
 	if (req->type == RREQ_ACARS) {
 		if (req->arg > 0)
 			acars_enter(sm, (uint32_t)req->arg, now_ms);

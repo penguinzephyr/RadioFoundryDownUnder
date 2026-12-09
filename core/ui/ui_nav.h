@@ -50,7 +50,10 @@ typedef enum {
 	SCR_BL_TEST,			// Settings > Advanced > Backlight tests
 #endif
 #if CONFIG_POCSAG
-	SCR_PAGER, SCR_PAGER_MESSAGE, SCR_PAGER_DELETE,
+	SCR_PAGER, SCR_PAGER_MESSAGE,
+#endif
+#if CONFIG_POCSAG || CONFIG_ACARS
+	SCR_PAGER_DELETE,
 #endif
 #if CONFIG_P25_DISCOVERY
 	SCR_P25_DISCOVERY,
@@ -272,6 +275,11 @@ void ui_acars_reset(void);
 #endif
 #if CONFIG_PAGER_TX
 void ui_pager_tx_reset(void);
+#endif
+
+#if CONFIG_POCSAG || CONFIG_ACARS
+void ui_inbox_open(uint16_t index, bool acars);
+void ui_inbox_ack(uint16_t id, bool acars);
 #endif
 
 // Text helpers

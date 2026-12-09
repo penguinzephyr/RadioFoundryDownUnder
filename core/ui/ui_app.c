@@ -1152,29 +1152,27 @@ bool ui_talk_step(int dir)
 
 bool ui_home_key(const input_event_t *ev)
 {
-#if CONFIG_POCSAG
-	if (ui_st.pager_active) {
+#if CONFIG_POCSAG || CONFIG_ACARS
+	if (ui_st.inbox_active) {
 		if (is_nav(ev)) {
-			int focus = ui_st.pager_focus - focus_dir(ev);
-			int last = ui_st.pager_count + 2;
-			ui_st.pager_focus = (uint8_t)(focus < 0 ? 0 : focus > last ? last : focus);
+			int focus = ui_st.inbox_focus - focus_dir(ev);
+			int last = ui_st.inbox_count + 2;
+			ui_st.inbox_focus = (uint8_t)(focus < 0 ? 0 : focus > last ? last : focus);
 			return true;
 		}
 		if (ev->gesture == GESTURE_PRESS) {
 			if (ev->action == ACT_SELECT) {
-				unsigned row = ui_st.pager_focus;
+				unsigned row = ui_st.inbox_focus;
 				if (!row) ui_push(SCR_HUB, 0);
-				else if (row == ui_st.pager_count + 1u) radio_req_pager_ack(0);
-				else if (row > ui_st.pager_count) {
-					if (ui_st.pager_count) ui_push(SCR_PAGER_DELETE, 0);
+				else if (row == ui_st.inbox_count + 1u) ui_inbox_ack(0, ui_st.inbox_acars);
+				else if (row > ui_st.inbox_count) {
+					if (ui_st.inbox_count) ui_push(SCR_PAGER_DELETE, ui_st.inbox_acars);
 				}
 				else {
-					pager_message_t m;
-					if (radio_pager_message(row - 1, false, &m))
-						ui_push(SCR_PAGER_MESSAGE, m.id);
+					ui_inbox_open(row - 1, ui_st.inbox_acars);
 				}
 			} else if (ev->action == ACT_BACK) {
-				ui_st.pager_focus = 0;
+				ui_st.inbox_focus = 0;
 			} else if (ev->action == ACT_QUICK) {
 				ui_push(SCR_QUICK, 0);
 			}
@@ -2727,34 +2725,60 @@ bool ui_app_tick(const radio_view_t *v, uint32_t now_ms)
 	aprs_view_t aprs_view;
 	if (ui_svc_aprs_view(&aprs_view))
 		unread += aprs_view.unread;
+#if CONFIG_POCSAG || CONFIG_ACARS
+	bool active = false, acars = false;
+	uint32_t hz = 0, baud = 0;
+	uint16_t last_id = 0;
+	uint8_t count = 0, new_count = 0;
 #if CONFIG_POCSAG
 	pager_status_t pager;
 	radio_pager_status(&pager);
-	if (ui_st.pager_active != pager.active || ui_st.pager_hz != pager.hz || ui_st.pager_baud != pager.baud) {
-		ui_st.pager_active = pager.active;
-		ui_st.pager_hz = pager.hz;
-		ui_st.pager_baud = pager.baud;
-		dirty = true;
-	}
-	// New pages update the inbox and wake the screen; do not interrupt an open message or menu.
-	if (pager.last_id != ui_st.pager_seen_id) {
-		wake_req = true;
-		ui_st.pager_seen_id = pager.last_id;
-		if (sp == 0 && !ui_st.pager_count && pager.count)
-			ui_st.pager_focus = 1;
-		dirty = true;
-	}
-	if (ui_st.pager_count != pager.count || ui_st.pager_unread != pager.unread) {
-		// Keep the action selection attached to its action as the list grows.
-		if (ui_st.pager_focus > ui_st.pager_count && ui_st.pager_count && pager.count)
-			ui_st.pager_focus = (uint8_t)(ui_st.pager_focus - ui_st.pager_count + pager.count);
-		ui_st.pager_count = pager.count;
-		ui_st.pager_unread = pager.unread;
-		dirty = true;
-	}
-	if (!pager.active) ui_st.pager_focus = 0;
-	if (ui_st.pager_focus > pager.count + 2) ui_st.pager_focus = pager.count + 2;
+	active = pager.active;
+	hz = pager.hz;
+	baud = pager.baud;
+	last_id = pager.last_id;
+	count = pager.count;
+	new_count = pager.unread;
 	unread += pager.unread;
+#endif
+#if CONFIG_ACARS
+	unread += view->acars_unread;
+	if (view->acars_state == ACARS_LISTENING) {
+		active = acars = true;
+		hz = view->acars_hz;
+		baud = 2400;
+		last_id = view->acars_last_id;
+		count = view->acars_count;
+		new_count = view->acars_unread;
+	}
+#endif
+	if (ui_st.inbox_active != active || ui_st.inbox_acars != acars ||
+	    ui_st.inbox_hz != hz || ui_st.inbox_baud != baud) {
+		if (ui_st.inbox_acars != acars || !ui_st.inbox_active)
+			ui_st.inbox_focus = 0;
+		ui_st.inbox_active = active;
+		ui_st.inbox_acars = acars;
+		ui_st.inbox_hz = hz;
+		ui_st.inbox_baud = baud;
+		dirty = true;
+	}
+	// New messages wake the display without replacing an open message or menu.
+	if (last_id != ui_st.inbox_seen_id) {
+		wake_req = true;
+		ui_st.inbox_seen_id = last_id;
+		if (sp == 0 && !ui_st.inbox_count && count)
+			ui_st.inbox_focus = 1;
+		dirty = true;
+	}
+	if (ui_st.inbox_count != count || ui_st.inbox_unread != new_count) {
+		if (ui_st.inbox_focus > ui_st.inbox_count && ui_st.inbox_count && count)
+			ui_st.inbox_focus = (uint8_t)(ui_st.inbox_focus - ui_st.inbox_count + count);
+		ui_st.inbox_count = count;
+		ui_st.inbox_unread = new_count;
+		dirty = true;
+	}
+	if (!active) ui_st.inbox_focus = 0;
+	if (ui_st.inbox_focus > count + 2) ui_st.inbox_focus = count + 2;
 #endif
 	if (unread != ui_st.unread) {
 		ui_st.unread = unread;

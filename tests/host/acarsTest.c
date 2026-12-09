@@ -102,5 +102,13 @@ int main(void)
 	acars_rx_reset(&rx);
 	burst(&rx, maximum, 0.8, false, false, 0x03);
 	assert(acars_message(&rx, 13, true, &m) && !strcmp(m.text, maximum));
+	assert(rx.unread == ACARS_INBOX_SIZE && m.unread);
+	acars_ack(&rx, m.id);
+	assert(acars_message(&rx, m.id, true, &m) && !m.unread);
+	assert(rx.unread == ACARS_INBOX_SIZE - 1);
+	acars_ack(&rx, 0);
+	assert(rx.unread == 0 && rx.count == ACARS_INBOX_SIZE);
+	acars_clear(&rx);
+	assert(rx.count == 0 && rx.unread == 0 && !acars_message(&rx, 0, false, &m));
 	puts("acarsTest: passed");
 }

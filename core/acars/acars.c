@@ -33,7 +33,11 @@ static void deliver(acars_rx_t *rx, const acars_lane_t *lane)
 	acars_message_t *m = &rx->inbox[rx->next];
 	if (++rx->next_id == 0)
 		rx->next_id++;
+	if (m->unread)
+		rx->unread--;
 	m->id = rx->next_id;
+	m->unread = true;
+	rx->unread++;
 	for (unsigned i = 0; i < 7; i++)
 		m->address[i] = (char)(lane->data[i + 1u] & 0x7Fu);
 	m->address[7] = 0;
@@ -149,4 +153,21 @@ bool acars_message(const acars_rx_t *rx, uint16_t index, bool by_id, acars_messa
 		}
 	}
 	return false;
+}
+
+void acars_ack(acars_rx_t *rx, uint16_t id)
+{
+	for (unsigned i = 0; i < ACARS_INBOX_SIZE; i++) {
+		acars_message_t *m = &rx->inbox[i];
+		if (m->unread && (!id || m->id == id)) {
+			m->unread = false;
+			rx->unread--;
+		}
+	}
+}
+
+void acars_clear(acars_rx_t *rx)
+{
+	memset(rx->inbox, 0, sizeof rx->inbox);
+	rx->count = rx->unread = rx->next = 0;
 }

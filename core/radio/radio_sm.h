@@ -207,6 +207,8 @@ typedef enum {
 	RREQ_PAGER,	// arg: receive Hz (0 = stop), arg2: baud
 	RREQ_PAGER_DELETE_ALL,	// clear the inbox, leave the receiver running
 	RREQ_PAGER_ACK,	// arg: local page identifier, 0 = all
+	RREQ_ACARS_ACK,		// message ID, or zero for all
+	RREQ_ACARS_CLEAR,
 	RREQ_ACARS,		// receive on arg Hz, zero stops
 	RREQ_WATERFALL,		// center/step, center 0 stops, -1 toggles pause
 	// New request types go above

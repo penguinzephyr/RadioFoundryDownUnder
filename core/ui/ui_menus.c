@@ -852,11 +852,51 @@ static void pager_open(uint16_t index)
 }
 #endif
 
+#if CONFIG_ACARS
+static void acars_row(uint16_t index, ui_item_t *it);
+#endif
+#if CONFIG_POCSAG || CONFIG_ACARS
+void ui_inbox_open(uint16_t index, bool acars)
+{
+#if CONFIG_ACARS
+	if (acars) {
+		acars_message_t m;
+		if (radio_acars_message(index, false, &m))
+			ui_push(SCR_ACARS_MESSAGE, m.id);
+		return;
+	}
+#else
+	(void)acars;
+#endif
+#if CONFIG_POCSAG
+	pager_open(index);
+#endif
+}
+
+void ui_inbox_ack(uint16_t id, bool acars)
+{
+#if CONFIG_ACARS
+	if (acars) {
+		radio_req_acars_ack(id);
+		return;
+	}
+#else
+	(void)acars;
+#endif
+#if CONFIG_POCSAG
+	radio_req_pager_ack(id);
+#endif
+}
+#endif
+
 static uint16_t msgs_count(void)
 {
 	return
 #if CONFIG_POCSAG
 		pager_count() +
+#endif
+#if CONFIG_ACARS
+		ui_view()->acars_count +
 #endif
 		ui_svc_msg_count() + ui_svc_aprs_msg_count() + (aprs_new_available() ? 1u : 0u);
 }
@@ -899,6 +939,14 @@ static void msgs_item(uint16_t i, ui_item_t *it)
 		return;
 	}
 	i -= pages;
+#endif
+#if CONFIG_ACARS
+	uint16_t acars = ui_view()->acars_count;
+	if (i < acars) {
+		acars_row(i, it);
+		return;
+	}
+	i -= acars;
 #endif
 	uint16_t dmr_count = ui_svc_msg_count();
 	uint16_t aprs_count = ui_svc_aprs_msg_count();
@@ -954,6 +1002,14 @@ static void msgs_select(uint16_t i, bool hold)
 	}
 	i -= pages;
 #endif
+#if CONFIG_ACARS
+	uint16_t acars = ui_view()->acars_count;
+	if (i < acars) {
+		ui_inbox_open(i, true);
+		return;
+	}
+	i -= acars;
+#endif
 	(void)hold;
 	if (aprs_new_available() && i == ui_svc_msg_count() + ui_svc_aprs_msg_count())
 		ui_aprs_compose("");
@@ -985,6 +1041,14 @@ static void msgs_context(uint16_t i)
 		return;
 	}
 	i -= pages;
+#endif
+#if CONFIG_ACARS
+	uint16_t acars = ui_view()->acars_count;
+	if (i < acars) {
+		ui_inbox_open(i, true);
+		return;
+	}
+	i -= acars;
 #endif
 	bool aprs;
 	uint16_t index;
@@ -7024,6 +7088,9 @@ static const ui_scr_def_t pager_message_screen = {
 	.draw = pager_message_draw, .key = pager_message_key,
 };
 
+#endif
+
+#if CONFIG_POCSAG || CONFIG_ACARS
 static uint16_t pager_delete_count(void) { return 2; }
 static void pager_delete_item(uint16_t i, ui_item_t *it)
 {
@@ -7034,13 +7101,24 @@ static void pager_delete_select(uint16_t i, bool hold)
 {
 	(void)hold;
 	if (i == 1) {
-		radio_req_pager_delete_all();
-		ui_st.pager_focus = 0;
+#if CONFIG_ACARS
+		if (ui_frame()->arg)
+			radio_req_acars_clear();
+#endif
+#if CONFIG_POCSAG
+		if (!ui_frame()->arg)
+			radio_req_pager_delete_all();
+#endif
+		ui_st.inbox_focus = 0;
 	}
 	ui_pop();
 }
 static const char *pager_delete_body(void)
 {
+	#if CONFIG_ACARS
+	if (ui_frame()->arg)
+		return TR(ACARS_DELETE_ASK, "Delete all ACARS messages?");
+#endif
 	return TR(PAGER_DELETE_ASK, "Delete all pager messages?");
 }
 static const ui_scr_def_t pager_delete_screen = {
@@ -7407,6 +7485,22 @@ void ui_acars_reset(void) { acars_channel = 0; }
 
 static uint16_t acars_menu_count(void) { return ACARS_ROWS + ui_view()->acars_count; }
 
+static void acars_row(uint16_t index, ui_item_t *it)
+{
+	acars_message_t m;
+	if (!radio_acars_message(index, false, &m))
+		return;
+	sbuf_t b;
+	sb_init(&b, it->label, sizeof it->label);
+	sb_str(&b, m.address);
+	sb_str(&b, ": ");
+	sb_str(&b, m.text);
+	str_copy(it->value, sizeof it->value, m.label);
+	it->flags |= UI_ITEM_PREVIEW;
+	if (m.unread)
+		it->flags |= UI_ITEM_WARN;
+}
+
 static void acars_menu_item(uint16_t row, ui_item_t *it)
 {
 	if (row == ACARS_ROW_RUN) {
@@ -7420,16 +7514,7 @@ static void acars_menu_item(uint16_t row, ui_item_t *it)
 		sb_init(&b, it->value, sizeof it->value);
 		sb_freq(&b, acars_channels[acars_channel].hz);
 	} else {
-		acars_message_t m;
-		if (!radio_acars_message(row - ACARS_ROWS, false, &m))
-			return;
-		sbuf_t b;
-		sb_init(&b, it->label, sizeof it->label);
-		sb_str(&b, m.address);
-		sb_str(&b, ": ");
-		sb_str(&b, m.text);
-		str_copy(it->value, sizeof it->value, m.label);
-		it->flags |= UI_ITEM_PREVIEW;
+		acars_row(row - ACARS_ROWS, it);
 	}
 }
 
@@ -7454,23 +7539,24 @@ static void acars_message_enter(void) { acars_first = 0; }
 
 static void acars_message_draw(void)
 {
-	static char body[ACARS_TEXT_MAX + 20];
 	acars_message_t m;
-	sbuf_t b;
-	sb_init(&b, body, sizeof body);
 	if (radio_acars_message(ui_frame()->arg, true, &m)) {
-		sb_str(&b, m.address);
-		sb_chr(&b, ' ');
-		sb_str(&b, m.label);
-		sb_chr(&b, '\n');
-		sb_str(&b, m.text);
+		acars_max = (uint16_t)ui_draw_acars_detail(ui_view(), &ui_st, &m, &acars_first);
 	} else {
-		sb_str(&b, TR(MSG_TOAST_DELETED, "Message deleted"));
+		acars_max = (uint16_t)ui_draw_text_page(ui_view(), &ui_st, "ACARS", TR(MSG_TOAST_DELETED, "Message deleted"),
+						       &acars_first, false);
 	}
-	acars_max = (uint16_t)ui_draw_text_page(ui_view(), &ui_st, "ACARS RX", body, &acars_first, false);
 }
 
-static bool acars_message_key(const input_event_t *ev) { return text_page_key(ev, &acars_first, acars_max); }
+static bool acars_message_key(const input_event_t *ev)
+{
+	if (ev->action == ACT_SELECT && ev->gesture == GESTURE_PRESS) {
+		radio_req_acars_ack(ui_frame()->arg);
+		ui_pop();
+		return true;
+	}
+	return text_page_key(ev, &acars_first, acars_max);
+}
 
 static const ui_scr_def_t acars_screen = {
 	.name = "acars", .flags = SF_LIST | SF_FIELD | SF_NO_STRIP,
@@ -9244,7 +9330,10 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 	[SCR_P25_DISCOVERY] = &disc_screen,
 #endif
 #if CONFIG_POCSAG
-	[SCR_PAGER] = &pager_screen, [SCR_PAGER_MESSAGE] = &pager_message_screen, [SCR_PAGER_DELETE] = &pager_delete_screen,
+	[SCR_PAGER] = &pager_screen, [SCR_PAGER_MESSAGE] = &pager_message_screen,
+#endif
+#if CONFIG_POCSAG || CONFIG_ACARS
+	[SCR_PAGER_DELETE] = &pager_delete_screen,
 #endif
 	[SCR_HOME] = &home_screen, [SCR_QUICK] = &quick_screen, [SCR_HUB] = &hub_screen,
 	[SCR_FIND] = &ui_find_screen, [SCR_ACTIONS] = &actions_screen, [SCR_CONTACTS] = &contacts_screen,

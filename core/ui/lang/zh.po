@@ -3860,6 +3860,11 @@ msgid "OK acknowledge"
 msgstr "OK 确认"
 
 #: core/ui/ui_menus.c
+msgctxt "ACARS_DELETE_ASK"
+msgid "Delete all ACARS messages?"
+msgstr "删除所有 ACARS 消息？"
+
+#: core/ui/ui_menus.c
 msgctxt "PAGER_DELETE_ASK"
 msgid "Delete all pager messages?"
 msgstr "删除所有呼叫消息？"

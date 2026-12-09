@@ -66,6 +66,12 @@ static const flow_t flows[] = {
 	  "screen=acars shows=Japan shows=131.450", 2, false },
 	{ "ACARS reads a message", "ok 8 5 acarspage", "down down ok",
 	  "screen=acars-message shows=VHTEST shows=SYNTHETIC", 3, false },
+	{ "ACARS shows received messages on Home", "ok 8 5 ok back back back acarspage wait:100", "",
+	  "screen=home shows=ACARS shows=VHTEST", 0, false },
+	{ "ACARS acknowledges a Home message", "ok 8 5 ok back back back acarspage wait:100", "ok expect:screen=acars-message ok",
+	  "screen=home shows=ACARS", 2, false },
+	{ "ACARS opens from Messages with reception off", "acarspage", "ok 2 ok",
+	  "screen=acars-message shows=ACARS shows=SYNTHETIC", 3, false },
 #endif
 #if CONFIG_WATERFALL
 	{ "Waterfall opens from Custom Tools", "waterfall", "ok 8 4",

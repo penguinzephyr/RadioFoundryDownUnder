@@ -231,7 +231,9 @@ before starting a sweep. The waterfall uses the receiver while it is open, inclu
 
 Open **8 Custom Tools → 5 ACARS RX** on a build with `CONFIG_ACARS=y`. The initial preset is **Australia,
 131.550 MHz**. Select the frequency row and press **OK** to cycle the presets. Turn **Receive only** on to listen.
-Received messages appear below the settings. Select one to read its text.
+Messages appear below the settings, on **Home** while listening, and in **Messages**. The green **ACARS** indicator
+identifies the receive view and message detail. Select a message to read it and press **OK** to acknowledge it.
+Leave the squelch at its usual setting. The speaker stays muted while ACARS uses the audio tap.
 
 To use another receive tool or return to the original channel, turn **Receive only** off. The experimental inbox
 holds the six latest messages in RAM and clears on restart.

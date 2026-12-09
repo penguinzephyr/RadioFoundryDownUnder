@@ -6,7 +6,10 @@
 `CONFIG_ACARS=y` requires AM and the analog PCM receive path also used by APRS RX. A board supplies
 `CAP_AM_AUDIO`, `rx_am()` and an 8 kHz mono audio tap. Firmware uses the ARINC 618 VHF AM link at 2400 bit/s.
 It checks odd parity and the block check sequence before adding a text block to the six-message RAM inbox.
-The inbox shows the aircraft address, message label, and text. It does not reassemble multi-block messages.
+The inbox shows the aircraft address, message label, and text. When listening, Home uses the same receive inbox
+layout as Pager RX. Messages also lists ACARS blocks after listening is stopped. The receive strip and message
+detail identify ACARS. Opening a message leaves it unread until acknowledged with OK. The inbox does not
+reassemble multi-block messages.
 
 | Preset | MHz |
 |---|---:|
@@ -30,6 +33,8 @@ restoring the channel if PTT is held. ACARS uses no transmit operations, cloud r
 The audio decoder resamples 8 kHz PCM to 9.6 kHz and checks four symbol timing phases. It chooses between the
 1200 and 2400 Hz tone hypotheses per bit and deduplicates copies accepted by different timing phases. Host tests
 use synthesized audio to check accepted messages, malformed parity and block checks, and maximum message length.
-The board audio route is experimental and needs a hardware check for amplitude, bandwidth and decode performance.
+The decoder consumes the AM audio tap with the speaker switched off. The board holds the tap's receive gate open
+independently of the speaker squelch setting. AM gain control still runs during reception. Hardware validation is
+needed for audio amplitude, bandwidth and decode performance.
 
-The debug link core view reports `acars.available`, `acars.state`, `acars.hz`, and `acars.count`.
+The debug link core view reports `acars.available`, `acars.state`, `acars.hz`, `acars.count`, and `acars.unread`.

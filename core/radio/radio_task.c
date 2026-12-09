@@ -337,6 +337,12 @@ static void radio_task(void *arg)
 			do {
 				req_handled++;
 #if CONFIG_ACARS
+				if (req.type == RREQ_ACARS_ACK || req.type == RREQ_ACARS_CLEAR) {
+					xSemaphoreTake(acars_lock, portMAX_DELAY);
+					radio_sm_request(&sm, &req, hal_millis());
+					xSemaphoreGive(acars_lock);
+					continue;
+				}
 				if (sm.acars_held) {
 					if (req.type == RREQ_SETTINGS) deferred_settings = true;
 #if CONFIG_DMR
@@ -958,6 +964,8 @@ static void post_pair(uint8_t type, int32_t arg, uint32_t arg2, TickType_t wait)
 
 #if CONFIG_ACARS
 void radio_req_acars(uint32_t hz) { post(RREQ_ACARS, (int32_t)hz, pdMS_TO_TICKS(50)); }
+void radio_req_acars_ack(uint16_t id) { post(RREQ_ACARS_ACK, id, pdMS_TO_TICKS(50)); }
+void radio_req_acars_clear(void) { post(RREQ_ACARS_CLEAR, 0, pdMS_TO_TICKS(50)); }
 #endif
 #if CONFIG_WATERFALL
 void radio_req_waterfall(uint32_t center_hz, uint32_t step_hz)

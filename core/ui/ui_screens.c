@@ -403,7 +403,7 @@ static bool strip_fits(const font_t *f, int lx, int rx, const char *word)
 
 // The pill shows st instead of v->state: the hotspot screen shows what the hotspot does without a copy of the whole
 // view on the UI task's stack (the UI task's deepest path, stack check)
-static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t *s, const char *prefix, const char *name)
+static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t *s, const char *prefix, const char *name, const char *receive_tag)
 {
 	ui_strip_draws++;
 	const ui_layout_t *L = &ui_layout;
@@ -428,14 +428,20 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 	case RS_TX_DENIED: word = TR(TOP_STATE_NO_TX, "NO TX"); pbg = ui_col.warn; pfg = ui_col.pill_dark_fg; break;
 	default: break;
 	}
-#if CONFIG_POCSAG
-	if (s->pager_active) {
+#if CONFIG_POCSAG || CONFIG_ACARS
+	if (receive_tag == NULL && s->inbox_active) {
+		receive_tag = s->inbox_acars ? "ACARS" :
+			gfx_width() >= 220 && gfx_height() >= 200 ? "POCSAG" : TR(PAGER_TITLE, "Pager");
+	}
+#endif
+	if (st == RS_TX || st == RS_TX_DENIED)
+		receive_tag = NULL;
+	if (receive_tag) {
 		st = RS_RX;
-		word = gfx_width() >= 220 && gfx_height() >= 200 ? "POCSAG" : TR(PAGER_TITLE, "Pager");
+		word = receive_tag;
 		pbg = ui_col.rx;
 		pfg = ui_col.pill_dark_fg;
 	}
-#endif
 	if (gfx_bpp() == 1)
 		pfg = ui_col.pill_fg;
 	else if (pfg == pbg)	// high contrast: the idle pill is white, so its word is black
@@ -499,14 +505,14 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 			rx -= bw + 2;
 			gfx_icon_battery(rx, ty + f->ascent - bh, bw, bh, s->battery_pct, sfg, bc);
 		}
-#if CONFIG_POCSAG
+#if CONFIG_POCSAG || CONFIG_ACARS
 		// The parked channel's RSSI is not a measurement of the paging receiver.
-		if (!s->pager_active) {
+		if (!receive_tag) {
 #endif
 		int sw = bh + 4;
 		rx -= sw + f->w / 2;
 		gfx_icon_bars(rx, ty + f->ascent - bh - 1, sw, bh + 1, 4, rssi_bars(v->rssi_dbm), sfg, filled ? ui_col.idle : ui_col.line);
-#if CONFIG_POCSAG
+#if CONFIG_POCSAG || CONFIG_ACARS
 		}
 #endif
 #if CONFIG_GPS
@@ -522,8 +528,8 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 	if (s->unread) {
 		char m[4];
 		sb_init(&b, m, sizeof m);
-#if CONFIG_POCSAG
-		unsigned max_unread = s->pager_active ? 99 : 9;
+#if CONFIG_POCSAG || CONFIG_ACARS
+		unsigned max_unread = s->inbox_active ? 99 : 9;
 		sb_u32(&b, s->unread > max_unread ? max_unread : s->unread, 1);
 #else
 		sb_u32(&b, s->unread > 9 ? 9 : s->unread, 1);
@@ -555,8 +561,8 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 	}
 	// Left side: the mode, and one mode word when there is room for it with a space either side. In dual watch the
 	// mode is the selected channel's (the tuned one alternates) and the word is DUAL
-#if CONFIG_POCSAG
-	if (!s->pager_active) {
+#if CONFIG_POCSAG || CONFIG_ACARS
+	if (!receive_tag) {
 #endif
 	const char *mw = mode_word(v);
 #if CONFIG_DUAL_WATCH
@@ -608,7 +614,7 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 		}
 	}
 #endif
-#if CONFIG_POCSAG
+#if CONFIG_POCSAG || CONFIG_ACARS
 	}
 #endif
 	if (!titled)
@@ -623,7 +629,7 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 
 int ui_draw_top(const radio_view_t *v, const ui_state_t *s, const char *prefix, const char *name)
 {
-	return draw_top_as(v, v->state, s, prefix, name);
+	return draw_top_as(v, v->state, s, prefix, name, NULL);
 }
 
 // The prefix (dim when a name follows) and the name, centered on the screen and moved as little as needed to stay
@@ -2500,15 +2506,65 @@ static void draw_home_large(const radio_view_t *v, const ui_state_t *s)
 	gfx_text(f, 0, y, fit, v->state == RS_TX ? ui_col.tx : v->state == RS_RX ? ui_col.rx : ui_col.fg);
 }
 
-#if CONFIG_POCSAG
+#if CONFIG_POCSAG || CONFIG_ACARS
 static void fit_end(const font_t *f, const char *s, int max_w, char *out, size_t len);
+
+typedef struct {
+	union {
+#if CONFIG_ACARS
+		acars_message_t acars;
+#endif
+#if CONFIG_POCSAG
+		pager_message_t pager;
+#endif
+	} message;
+	const char *text, *name, *tag;
+#if CONFIG_POCSAG
+	char ric[8], alias[PAGER_ALIAS_LABEL];
+#endif
+	bool unread, ric_only;
+} inbox_preview_t;
+
+static bool inbox_preview(unsigned index, bool acars, inbox_preview_t *m)
+{
+#if CONFIG_ACARS
+	if (acars) {
+		if (!radio_acars_message(index, false, &m->message.acars))
+			return false;
+		m->text = m->message.acars.text;
+		m->name = m->message.acars.address;
+		m->tag = m->message.acars.label;
+		m->unread = m->message.acars.unread;
+		m->ric_only = false;
+		return true;
+	}
+#else
+	(void)acars;
+#endif
+#if CONFIG_POCSAG
+	if (radio_pager_message(index, false, &m->message.pager)) {
+		const pager_message_t *p = &m->message.pager;
+		sbuf_t b;
+		sb_init(&b, m->ric, sizeof m->ric);
+		sb_u32(&b, p->page.ric, 7);
+		m->ric_only = !ui_svc_pager_alias(p->page.ric, m->alias);
+		m->text = p->page.text;
+		m->name = m->ric_only ? "RIC" : m->alias;
+		m->tag = m->ric;
+		m->unread = p->unread;
+		return true;
+	}
+#endif
+	return false;
+}
+
 // Large portrait displays have a fixed action bar and two-line message previews.
-static void pager_home_large(const radio_view_t *v, const ui_state_t *s)
+static void inbox_home_large(const radio_view_t *v, const ui_state_t *s)
 {
 	const ui_layout_t *L = &ui_layout;
 	const font_t *f = L->small, *tiny = L->tiny;
 	int w = gfx_width(), h = gfx_height();
-	char buf[64], fit[64], ric[8];
+	char buf[64], fit[64];
 	sbuf_t b;
 	color_t panel = ui_col.hint_bg, card = ui_col.bg;
 	if (ui_theme == UI_THEME_DARK && gfx_bpp() != 1) {
@@ -2520,20 +2576,20 @@ static void pager_home_large(const radio_view_t *v, const ui_state_t *s)
 	int header = L->medium->h + tiny->h + 9;
 	gfx_fill(0, y, w, header, panel);
 	sb_init(&b, buf, sizeof buf);
-	sb_freq(&b, s->pager_hz);
+	sb_freq(&b, s->inbox_hz);
 	int x = gfx_text(L->medium, 5, y + 2, buf, ui_col.fg);
 	gfx_text(tiny, x + 3, y + L->medium->h - tiny->h + 2, "MHz", ui_col.dim);
 	gfx_pill(tiny, w - 4 - 4 * tiny->w, y + 4, tiny->h, "RX", ui_col.pill_dark_fg, ui_col.rx);
 	sb_init(&b, buf, sizeof buf);
-	sb_u32(&b, s->pager_baud, 1);
+	sb_u32(&b, s->inbox_baud, 1);
 	sb_str(&b, " baud");
 	gfx_text(tiny, 5, y + L->medium->h + 5, buf, ui_col.dim);
 	int left = gfx_text_width(tiny, buf) + 9;
 	sb_init(&b, buf, sizeof buf);
-	sb_u32(&b, s->pager_unread, 1);
+	sb_u32(&b, s->inbox_unread, 1);
 	sb_str(&b, TR(HUB_VALUE_NEW, " new"));
 	sb_chr(&b, '/');
-	sb_u32(&b, s->pager_count, 1);
+	sb_u32(&b, s->inbox_count, 1);
 	sb_str(&b, TR(PAGER_STORED, " stored"));
 	gfx_text_fit(tiny, buf, w - left - 4, fit, sizeof fit);
 	gfx_text(tiny, w - gfx_text_width(tiny, fit) - 4, y + L->medium->h + 5, fit, ui_col.fg);
@@ -2543,29 +2599,26 @@ static void pager_home_large(const radio_view_t *v, const ui_state_t *s)
 	int rh = f->h + 2 * tiny->h + 9;
 	unsigned visible = (unsigned)((footer - y) / rh);
 	if (!visible) visible = 1;
-	unsigned focus = s->pager_focus;
-	unsigned selected = focus > 0 && focus <= s->pager_count ? focus - 1 : 0;
+	unsigned focus = s->inbox_focus;
+	unsigned selected = focus > 0 && focus <= s->inbox_count ? focus - 1 : 0;
 	unsigned top = selected >= visible ? selected - visible + 1 : 0;
-	for (unsigned i = top; i < s->pager_count && y + rh <= footer; ++i, y += rh) {
-		pager_message_t m;
-		if (!radio_pager_message(i, false, &m)) break;
+	for (unsigned i = top; i < s->inbox_count && y + rh <= footer; ++i, y += rh) {
+		inbox_preview_t m;
+		if (!inbox_preview(i, s->inbox_acars, &m)) break;
 		bool active = focus == i + 1;
 		color_t fg = active ? ui_col.focus_fg : ui_col.fg;
 		color_t sub = active ? fg : ui_col.dim;
 		gfx_fill(0, y, w, rh - 1, active ? ui_col.focus : card);
 		// A filled square and asterisk both identify unread pages, even on monochrome themes.
 		if (m.unread) gfx_fill(0, y + 2, 3, rh - 5, active ? fg : ui_col.priv);
-		sb_init(&b, ric, sizeof ric);
-		sb_u32(&b, m.page.ric, 7);
-		int rw = gfx_text_width(tiny, ric);
-		gfx_text(tiny, w - rw - 4, y + 4, ric, sub);
-		char alias[PAGER_ALIAS_LABEL];
+		int rw = gfx_text_width(tiny, m.tag);
+		gfx_text(tiny, w - rw - 4, y + 4, m.tag, sub);
 		sb_init(&b, buf, sizeof buf);
 		sb_str(&b, m.unread ? "* " : "  ");
-		sb_str(&b, ui_svc_pager_alias(m.page.ric, alias) ? alias : "RIC");
+		sb_str(&b, m.name);
 		fit_end(f, buf, w - rw - 14, fit, sizeof fit);
 		gfx_text(f, 5, y + 2, fit, fg);
-		const char *text = m.page.text;
+		const char *text = m.text;
 		for (int line = 0; line < 2 && *text; ++line) {
 			const char *next = wrap_line(tiny, text, w - 10, fit, sizeof fit);
 			if (line == 1 && *next) fit_end(tiny, text, w - 10, fit, sizeof fit);
@@ -2575,9 +2628,9 @@ static void pager_home_large(const radio_view_t *v, const ui_state_t *s)
 		gfx_hline(0, y + rh - 1, w, ui_col.line);
 	}
 	if (top) gfx_fill(w - 3, header + L->strip_h, 3, 3, ui_col.dim);
-	if (top + visible < s->pager_count) gfx_fill(w - 3, footer - 4, 3, 3, ui_col.dim);
+	if (top + visible < s->inbox_count) gfx_fill(w - 3, footer - 4, 3, 3, ui_col.dim);
 	const char *actions[] = { TR(PAGER_HOME_MENU, "Menu"), TR(PAGER_READ_ALL, "Read all"), TR(PAGER_DELETE_ALL, "Delete all") };
-	unsigned rows[] = { 0, s->pager_count + 1u, s->pager_count + 2u };
+	unsigned rows[] = { 0, s->inbox_count + 1u, s->inbox_count + 2u };
 	gfx_fill(0, footer, w, tiny->h + 8, panel);
 	for (unsigned i = 0; i < 3; ++i) {
 		const int edges[] = { 0, w / 4, 3 * w / 5, w };
@@ -2595,10 +2648,10 @@ static void pager_home_large(const radio_view_t *v, const ui_state_t *s)
 
 void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
 {
-#if CONFIG_POCSAG
-	if (s->pager_active) {
+#if CONFIG_POCSAG || CONFIG_ACARS
+	if (s->inbox_active) {
 		if (gfx_width() >= 220 && gfx_height() >= 200) {
-			pager_home_large(v, s);
+			inbox_home_large(v, s);
 			return;
 		}
 		const ui_layout_t *L = &ui_layout;
@@ -2609,10 +2662,10 @@ void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
 		gfx_clear(ui_col.bg);
 		int y = ui_draw_top(v, s, NULL, NULL);
 		sb_init(&b, buf, sizeof buf);
-		sb_freq(&b, s->pager_hz);
+		sb_freq(&b, s->inbox_hz);
 		sb_init(&b, baud, sizeof baud);
-		sb_str(&b, "POCSAG ");
-		sb_u32(&b, s->pager_baud, 1);
+		sb_str(&b, s->inbox_acars ? "ACARS " : "POCSAG ");
+		sb_u32(&b, s->inbox_baud, 1);
 		int bw = gfx_text_width(f, baud);
 		gfx_text_fit(f, buf, w - bw - 2, fit, sizeof fit);
 		gfx_text(f, 0, y, fit, ui_col.fg);
@@ -2623,18 +2676,18 @@ void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
 		int action_h = f->h + 4;
 		int message_h = tall ? 2 * f->h + 5 : action_h;
 		int end = s->hints || s->toast ? L->hint_y : gfx_height();
-		unsigned count = s->pager_count + 3;
-		unsigned focus = s->pager_focus < count ? s->pager_focus : count - 1;
+		unsigned count = s->inbox_count + 3;
+		unsigned focus = s->inbox_focus < count ? s->inbox_focus : count - 1;
 		unsigned top = focus;
-		int used = focus == 0 || focus > s->pager_count ? action_h : message_h;
+		int used = focus == 0 || focus > s->inbox_count ? action_h : message_h;
 		while (top > 0) {
-			int prev_h = top == 1 || top - 1 > s->pager_count ? action_h : message_h;
+			int prev_h = top == 1 || top - 1 > s->inbox_count ? action_h : message_h;
 			if (used + prev_h > end - y) break;
 			used += prev_h;
 			--top;
 		}
 		for (unsigned row = top; row < count; ++row) {
-			int rh = row == 0 || row > s->pager_count ? action_h : message_h;
+			int rh = row == 0 || row > s->inbox_count ? action_h : message_h;
 			if (y + rh > end) break;
 			bool selected = row == focus;
 			color_t fg = selected ? ui_col.focus_fg : ui_col.fg;
@@ -2644,23 +2697,25 @@ void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
 			if (row == 0) {
 				sb_str(&b, TR(PAGER_HOME_MENU, "Menu"));
 				sb_str(&b, "   ");
-				sb_u32(&b, s->pager_unread, 1);
+				sb_u32(&b, s->inbox_unread, 1);
 				sb_str(&b, TR(HUB_VALUE_NEW, " new"));
 			} else if (row == count - 1) {
 				sb_str(&b, TR(PAGER_DELETE_ALL, "Delete all"));
-				if (!selected && !s->pager_count) fg = ui_col.dim;
+				if (!selected && !s->inbox_count) fg = ui_col.dim;
 			} else if (row == count - 2) {
 				sb_str(&b, TR(PAGER_ACK_ALL, "Acknowledge all"));
 			} else {
-				pager_message_t m;
-				if (!radio_pager_message(row - 1, false, &m)) continue;
+				inbox_preview_t m;
+				if (!inbox_preview(row - 1, s->inbox_acars, &m)) continue;
 				sb_str(&b, m.unread ? "* " : "  ");
-				char alias[PAGER_ALIAS_LABEL];
-				if (ui_svc_pager_alias(m.page.ric, alias)) sb_str(&b, alias);
-				else { sb_str(&b, "RIC "); sb_u32(&b, m.page.ric, 7); }
-				if (!tall) { sb_str(&b, ": "); sb_str(&b, m.page.text); }
+				sb_str(&b, m.name);
+				if (m.ric_only) {
+					sb_chr(&b, ' ');
+					sb_str(&b, m.tag);
+				}
+				if (!tall) { sb_str(&b, ": "); sb_str(&b, m.text); }
 				if (tall) {
-					gfx_text_fit(f, m.page.text, w - 4, fit, sizeof fit);
+					gfx_text_fit(f, m.text, w - 4, fit, sizeof fit);
 					gfx_text(f, 2, y + f->h + 1, fit, sub);
 				}
 			}
@@ -3458,56 +3513,83 @@ static size_t label_len(const char *t)
 	return 0;
 }
 
-#if CONFIG_POCSAG
-int ui_draw_pager_detail(const radio_view_t *v, const ui_state_t *s, const pager_message_t *m, uint16_t *first)
+#if CONFIG_POCSAG || CONFIG_ACARS
+static int draw_inbox_detail(const radio_view_t *v, const ui_state_t *s, const char *receive_tag,
+			     const char *name, const char *meta, const char *text, bool truncated, uint16_t *first)
 {
 	const ui_layout_t *L = &ui_layout;
-	const font_t *f = L->small, *tiny = L->tiny;
 	int w = gfx_width(), h = gfx_height();
-	char alias[PAGER_ALIAS_LABEL], line[64], ric[16];
-	sbuf_t b;
+	bool compact = h < 128;
+	const font_t *tiny = L->tiny, *f = compact ? tiny : L->small;
+	char line[64];
 	color_t panel = ui_theme == UI_THEME_DARK ? RGB565(24, 43, 64) : ui_col.hint_bg;
 	gfx_clear(ui_col.bg);
-	int y = ui_draw_top(v, s, NULL, NULL);
-	if (!ui_svc_pager_alias(m->page.ric, alias)) str_copy(alias, sizeof alias, "POCSAG");
-	const char *rest = wrap_line(f, alias, w - 10, line, sizeof line);
-	int name_h = *rest ? 2 * f->h : f->h;
-	int header = name_h + tiny->h + 12;
-	gfx_fill(0, y, w, header, panel);
-	gfx_text(f, 5, y + 4, line, ui_col.fg);
-	if (*rest) {
-		fit_end(f, rest, w - 10, line, sizeof line);
-		gfx_text(f, 5, y + f->h + 4, line, ui_col.fg);
+	int y = draw_top_as(v, v->state, s, NULL, NULL, receive_tag);
+	if (compact) {
+		int mw = gfx_text_width(tiny, meta);
+		gfx_fill(0, y, w, f->h + 4, panel);
+		fit_end(f, name, w - mw - 10, line, sizeof line);
+		gfx_text(f, 3, y + 2, line, ui_col.fg);
+		gfx_text(tiny, w - mw - 3, y + 2, meta, ui_col.dim);
+		y += f->h + 6;
+	} else {
+		const char *rest = wrap_line(f, name, w - 10, line, sizeof line);
+		int name_h = *rest ? 2 * f->h : f->h;
+		int header = name_h + tiny->h + 12;
+		gfx_fill(0, y, w, header, panel);
+		gfx_text(f, 5, y + 4, line, ui_col.fg);
+		if (*rest) {
+			fit_end(f, rest, w - 10, line, sizeof line);
+			gfx_text(f, 5, y + f->h + 4, line, ui_col.fg);
+		}
+		gfx_text(tiny, 5, y + name_h + 7, meta, ui_col.dim);
+		y += header + 6;
 	}
-	sb_init(&b, ric, sizeof ric);
-	sb_str(&b, "RIC ");
-	sb_u32(&b, m->page.ric, 7);
-	gfx_text(tiny, 5, y + name_h + 7, ric, ui_col.dim);
-	y += header + 6;
-	int footer = h - tiny->h - 8;
-	if (s->toast) footer = L->hint_y - tiny->h - 8;
+	int footer_pad = compact ? 2 : 4;
+	int footer_h = tiny->h + 2 * footer_pad;
+	int footer = (s->toast ? L->hint_y : h) - footer_h;
 	int rows = (footer - y) / f->h;
 	if (rows < 1) rows = 1;
 	int total = 0;
-	for (const char *t = m->page.text; *t; ++total)
+	for (const char *t = text; *t; ++total)
 		t = wrap_line(f, t, w - 10, line, sizeof line);
 	int max_first = total > rows ? total - rows : 0;
 	if (*first > max_first) *first = (uint16_t)max_first;
-	const char *t = m->page.text;
+	const char *t = text;
 	for (int i = 0; *t && i < (int)*first + rows; ++i) {
 		t = wrap_line(f, t, w - 10, line, sizeof line);
 		if (i >= *first) gfx_text(f, 5, y + (i - *first) * f->h, line, ui_col.fg);
 	}
 	if (*first) gfx_fill(w - 3, y, 3, 3, ui_col.dim);
 	if (*first < max_first) gfx_fill(w - 3, footer - 4, 3, 3, ui_col.dim);
-	if (m->page.truncated && *first == max_first) gfx_text(tiny, w - 4 * tiny->w, footer - tiny->h, "...", ui_col.dim);
-	gfx_fill(0, footer, w, tiny->h + 8, panel);
+	if (truncated && *first == max_first) gfx_text(tiny, w - 4 * tiny->w, footer - tiny->h, "...", ui_col.dim);
+	gfx_fill(0, footer, w, footer_h, panel);
 	fit_end(tiny, TR(PAGER_ACK, "OK acknowledge"), w - 8 - 5 * tiny->w, line, sizeof line);
-	gfx_text(tiny, 5, footer + 4, line, ui_col.fg);
+	gfx_text(tiny, 5, footer + footer_pad, line, ui_col.fg);
 	const char *back = TR(HINT_BACK, "Back");
-	gfx_text(tiny, w - gfx_text_width(tiny, back) - 5, footer + 4, back, ui_col.dim);
+	gfx_text(tiny, w - gfx_text_width(tiny, back) - 5, footer + footer_pad, back, ui_col.dim);
 	if (s->toast) ui_draw_bottom(s, NULL);
 	return max_first;
+}
+#endif
+
+#if CONFIG_POCSAG
+int ui_draw_pager_detail(const radio_view_t *v, const ui_state_t *s, const pager_message_t *m, uint16_t *first)
+{
+	char alias[PAGER_ALIAS_LABEL], ric[16];
+	sbuf_t b;
+	sb_init(&b, ric, sizeof ric);
+	sb_str(&b, "RIC ");
+	sb_u32(&b, m->page.ric, 7);
+	const char *name = ui_svc_pager_alias(m->page.ric, alias) ? alias : "POCSAG";
+	return draw_inbox_detail(v, s, NULL, name, ric, m->page.text, m->page.truncated, first);
+}
+#endif
+
+#if CONFIG_ACARS
+int ui_draw_acars_detail(const radio_view_t *v, const ui_state_t *s, const acars_message_t *m, uint16_t *first)
+{
+	return draw_inbox_detail(v, s, "ACARS", m->address, m->label, m->text, false, first);
 }
 #endif
 
@@ -3863,7 +3945,7 @@ void ui_draw_hotspot(const radio_view_t *v, const hotspot_view_t *h, const ui_st
 	gfx_clear(ui_col.bg);
 	// the strip's pill shows what the hotspot does
 	int y = draw_top_as(v, h->transmitting ? RS_TX : h->receiving ? RS_RX : RS_IDLE, s,
-		TR(TITLE_HOTSPOT, "Hotspot"), NULL) + 1;
+		TR(TITLE_HOTSPOT, "Hotspot"), NULL, NULL) + 1;
 	const char *word = !h->running ? TR(HOTSPOT_STATE_STARTING, "STARTING") : h->transmitting ?
 		TR(HOTSPOT_STATE_TX_NET, "TX NET") : h->receiving ? TR(HOTSPOT_STATE_RX_RF, "RX RF") :
 		TR(HOTSPOT_STATE_READY, "READY");

@@ -1940,11 +1940,24 @@ void radio_req_acars(uint32_t hz)
 	changed();
 }
 
+void radio_req_acars_ack(uint16_t id)
+{
+	if (!id || id == view.acars_last_id)
+		view.acars_unread = 0;
+	changed();
+}
+
+void radio_req_acars_clear(void)
+{
+	view.acars_count = view.acars_unread = 0;
+	changed();
+}
+
 bool radio_acars_message(uint16_t index, bool by_id, acars_message_t *out)
 {
 	if (!view.acars_count || index != (by_id ? 1 : 0))
 		return false;
-	*out = (acars_message_t){ .id = 1, .address = ".VHTEST", .label = "Q0", .text = "SYNTHETIC ACARS MESSAGE" };
+	*out = (acars_message_t){ .id = 1, .unread = view.acars_unread != 0, .address = ".VHTEST", .label = "Q0", .text = "SYNTHETIC ACARS MESSAGE" };
 	return true;
 }
 #endif
@@ -4078,7 +4091,8 @@ static bool run_token(char *t, char *err, size_t len)
 #endif
 	if (strcmp(t, "acarspage") == 0) {
 #if CONFIG_ACARS
-		view.acars_count = 1;
+		view.acars_count = view.acars_unread = 1;
+		view.acars_last_id = 1;
 		changed();
 #endif
 		return true;

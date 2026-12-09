@@ -132,11 +132,11 @@ typedef struct {
 	bool knob_lock;		// the volume knob does nothing while the keys are locked (Knob when locked Off)
 	uint16_t auto_off_min;	// switch off after this long without use, 0 = never (Settings > Power saving)
 	uint16_t unread;	// unread messages
-#if CONFIG_POCSAG
-	bool pager_active;
-	uint16_t pager_seen_id;
-	uint8_t pager_count, pager_unread, pager_focus;
-	uint32_t pager_hz, pager_baud;
+#if CONFIG_POCSAG || CONFIG_ACARS
+	bool inbox_active, inbox_acars;
+	uint16_t inbox_seen_id;
+	uint8_t inbox_count, inbox_unread, inbox_focus;
+	uint32_t inbox_hz, inbox_baud;
 #endif
 	const char *home_hint;	// the hint for Home's idle state, built from the board's keys ("OK Menu *Quick #Joe")
 	ui_banner_t banner;
@@ -254,6 +254,9 @@ void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l
 // A page of text (About, a message) in the smallest font, word-wrapped, never shortened: lines from *first on (clamped
 // so the last page is full). labels: a line's "Label:" is dim (not in a message, whose sender wrote the colons). The
 // status strip only while the radio isn't idle. Returns the largest *first (0: all fits)
+#if CONFIG_ACARS
+int ui_draw_acars_detail(const radio_view_t *v, const ui_state_t *s, const acars_message_t *m, uint16_t *first);
+#endif
 #if CONFIG_POCSAG
 int ui_draw_pager_detail(const radio_view_t *v, const ui_state_t *s, const pager_message_t *m, uint16_t *first);
 #endif
