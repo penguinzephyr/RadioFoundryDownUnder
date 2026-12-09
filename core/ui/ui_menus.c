@@ -7609,6 +7609,8 @@ static void custom_item(uint16_t row, ui_item_t *it)
 #if CONFIG_ACARS
 	case CUSTOM_ACARS:
 		str_copy(it->label, sizeof it->label, tr(acars_screen.prefix));
+		str_copy(it->value, sizeof it->value, ui_view()->acars_state == ACARS_LISTENING ?
+			TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off"));
 		break;
 #endif
 	default: break;

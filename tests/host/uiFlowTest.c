@@ -60,6 +60,10 @@ typedef struct {
 
 static const flow_t flows[] = {
 #if CONFIG_ACARS
+	{ "Custom Tools shows ACARS off", "ok 8 5", "back",
+	  "screen=custom-tools focus=ACARS_RX shows=Off", 1, false },
+	{ "Custom Tools shows ACARS on while listening", "ok 8 5", "ok back",
+	  "screen=custom-tools focus=ACARS_RX shows=On", 2, false },
 	{ "ACARS opens on the Australian preset", "", "ok 8 5",
 	  "screen=acars shows=Australia shows=131.550", 3, false },
 	{ "ACARS cycles to the Australian alternate", "ok 8 5", "down ok",
