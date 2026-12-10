@@ -49,6 +49,40 @@ def home(radio):
     radio.press("back", LONG)
 
 
+@pytest.mark.feature("acars")
+def test_acars_pcm_tap(home):
+    r = home
+    status = r.view(["acars"])
+    if status.get("acars.built") == "0":
+        skip("not_built", "ACARS support is disabled")
+    if status.get("acars.available") != "1":
+        skip("no_hw", "ACARS AM audio tap unavailable")
+    if status.get("acars.state") == "listening":
+        skip("state", "ACARS was already listening")
+    r.press("ok")
+    r.press("8")
+    r.press("5")
+    wait_screen(r, "acars")
+    r.press("ok")
+    try:
+        r.wait_for(lambda v: v.get("acars.state") == "listening", sections=("acars",),
+                   what="ACARS listening")
+        r.press("down")
+        r.press("down")
+        r.press("ok")
+        wait_screen(r, "acars-diagnostics")
+        first = int(r.view(["acars"])["acars.pcm_samples"])
+        r.wait_for(lambda v: int(v["acars.pcm_samples"]) >= first + 800, sections=("acars",),
+                   what="ACARS PCM samples advancing while diagnostics is open")
+    finally:
+        if r.screen() == "acars-diagnostics":
+            r.press("back")
+        if r.view(["acars"]).get("acars.state") == "listening":
+            for _ in range(int(ui(r)["ui.focus"])):
+                r.press("up")
+            r.press("ok")
+
+
 @pytest.mark.feature("ui_navigation")
 def test_keys_move_the_channel(home):
     r = home

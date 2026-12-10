@@ -11,7 +11,7 @@
 #define ACARS_AUDIO_HZ 8000u
 #define ACARS_TEXT_MAX 220
 #define ACARS_INBOX_SIZE 6
-#define ACARS_HEADER_SIZE 13
+#define ACARS_HEADER_SIZE 12
 
 typedef struct {
 	uint16_t id;
@@ -25,15 +25,21 @@ typedef struct {
 	uint32_t sync;
 	uint16_t length, crc;
 	uint8_t byte, bits;
-	bool frame, suffix;
+	bool frame, suffix, decoded_bit, inverted;
 	uint8_t bcs_bytes;
-	uint8_t data[ACARS_HEADER_SIZE + ACARS_TEXT_MAX + 1];
+	uint8_t data[ACARS_HEADER_SIZE + 1 + ACARS_TEXT_MAX + 1];
 } acars_lane_t;
+
+typedef struct {
+	uint32_t samples, syncs, parity_errors, crc_errors, format_errors, decoded;
+	uint16_t pcm_peak;
+} acars_stats_t;
 
 typedef struct {
 	acars_lane_t lane[4];
 	acars_message_t inbox[ACARS_INBOX_SIZE];
-	uint32_t samples, last_at;
+	acars_stats_t stats;
+	uint32_t last_at;
 	uint16_t next_id, last_crc;
 	uint8_t count, unread, next, phase, sample_pos, sample_count;
 	int16_t previous, audio[4];

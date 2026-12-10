@@ -2046,7 +2046,8 @@ ui-gallery-custom-tools: uiSimCustomTools
 	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'dlvfo:446100000 dlmode:fm ok 8 3 ok 1 2 3 ok down ok 2 ok down down down down ok expect:screen=pager-tx-confirm' --out $(ROOT)/docs/ux/screens/240x320i10x5/pager_tx_confirm.png
 	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'waterfall dlvfo:446100000 ok 8 4 down down ok wait:18000 expect:screen=waterfall-plot' --out $(ROOT)/docs/ux/screens/240x320i10x5/waterfall.png
 	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'ok 8 5 ok acarspage wait:100 expect:screen=acars' --out $(ROOT)/docs/ux/screens/240x320i10x5/acars.png
-	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'ok 8 5 acarspage down down ok expect:screen=acars-message' --out $(ROOT)/docs/ux/screens/240x320i10x5/acars_message.png
+	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'ok 8 5 ok acarspage down down ok expect:screen=acars-diagnostics' --out $(ROOT)/docs/ux/screens/240x320i10x5/acars_diagnostics.png
+	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'ok 8 5 acarspage down down down ok expect:screen=acars-message' --out $(ROOT)/docs/ux/screens/240x320i10x5/acars_message.png
 	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'ok 8 5 ok back back back acarspage wait:100 expect:screen=home' --out $(ROOT)/docs/ux/screens/240x320i10x5/acars_home.png
 
 TESTS += uiSimCustomTools uiFlowTestCustomTools

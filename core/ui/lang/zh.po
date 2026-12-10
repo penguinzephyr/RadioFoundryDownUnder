@@ -4035,6 +4035,31 @@ msgid "Europe alt."
 msgstr "欧洲备用"
 
 #: core/ui/ui_menus.c
+msgctxt "ACARS_DIAG_PCM_PEAK"
+msgid "PCM peak"
+msgstr "PCM峰值"
+
+#: core/ui/ui_menus.c
+msgctxt "ACARS_DIAG_SYNCS"
+msgid "Frame syncs"
+msgstr "同步次数"
+
+#: core/ui/ui_menus.c
+msgctxt "ACARS_DIAG_PARITY"
+msgid "Parity errors"
+msgstr "Parity 失败"
+
+#: core/ui/ui_menus.c
+msgctxt "ACARS_DIAG_FORMAT"
+msgid "Format errors"
+msgstr "格式失败"
+
+#: core/ui/ui_menus.c
+msgctxt "ACARS_DIAG_DECODED"
+msgid "Decoded blocks"
+msgstr "已解码数据"
+
+#: core/ui/ui_menus.c
 msgctxt "CUSTOM_TOOLS_HINT"
 msgid "OK open  Back"
 msgstr "OK 打开  返回"

@@ -4033,6 +4033,31 @@ msgid "Europe alt."
 msgstr "Europa alt."
 
 #: core/ui/ui_menus.c
+msgctxt "ACARS_DIAG_PCM_PEAK"
+msgid "PCM peak"
+msgstr "Picco PCM"
+
+#: core/ui/ui_menus.c
+msgctxt "ACARS_DIAG_SYNCS"
+msgid "Frame syncs"
+msgstr "Sinc. di trama"
+
+#: core/ui/ui_menus.c
+msgctxt "ACARS_DIAG_PARITY"
+msgid "Parity errors"
+msgstr "Errori di parità"
+
+#: core/ui/ui_menus.c
+msgctxt "ACARS_DIAG_FORMAT"
+msgid "Format errors"
+msgstr "Errori di formato"
+
+#: core/ui/ui_menus.c
+msgctxt "ACARS_DIAG_DECODED"
+msgid "Decoded blocks"
+msgstr "Blocchi decodificati"
+
+#: core/ui/ui_menus.c
 msgctxt "CUSTOM_TOOLS_HINT"
 msgid "OK open  Back"
 msgstr "OK apri  Indietro"

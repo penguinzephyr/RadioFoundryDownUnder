@@ -621,6 +621,7 @@ typedef struct {
 #endif
 #if CONFIG_ACARS
 	acars_state_t acars_state;
+	acars_stats_t acars_stats;
 	uint32_t acars_hz;
 	uint16_t acars_last_id;
 	uint8_t acars_count, acars_unread;

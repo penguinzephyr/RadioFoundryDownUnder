@@ -5,7 +5,9 @@
 
 `CONFIG_ACARS=y` requires AM and the analog PCM receive path also used by APRS RX. A board supplies
 `CAP_AM_AUDIO`, `rx_am()` and an 8 kHz mono audio tap. Firmware uses the ARINC 618 VHF AM link at 2400 bit/s.
-It checks odd parity and the block check sequence before adding a text block to the six-message RAM inbox.
+It checks odd parity and the block check sequence before adding a block to the six-message RAM inbox.
+The decoder accepts blocks without a text field. Once both check bytes pass, it accepts the block
+even if the trailing DEL character is lost.
 The inbox shows the aircraft address, message label, and text. When listening, Home uses the same receive inbox
 layout as Pager RX. Messages also lists ACARS blocks after listening is stopped. The receive strip and message
 detail identify ACARS. Opening a message leaves it unread until acknowledged with OK. The inbox does not
@@ -31,10 +33,31 @@ Turn Receive only off to give the original channel back. The core blocks transmi
 restoring the channel if PTT is held. ACARS uses no transmit operations, cloud relay, or inbox storage in flash.
 
 The audio decoder resamples 8 kHz PCM to 9.6 kHz and checks four symbol timing phases. It chooses between the
-1200 and 2400 Hz tone hypotheses per bit and deduplicates copies accepted by different timing phases. Host tests
-use synthesized audio to check accepted messages, malformed parity and block checks, and maximum message length.
+1200 and 2400 Hz tone hypotheses per bit. A 1200 Hz symbol flips the previous bit and a 2400 Hz symbol repeats
+it. Character sync resolves the initial bit polarity. The decoder deduplicates copies accepted by different
+timing phases. Host tests use synthesized differential MSK audio to check text and no-text blocks, a lost
+postamble, malformed parity and block checks, and maximum message length.
 The decoder consumes the AM audio tap with the speaker switched off. The board holds the tap's receive gate open
 independently of the speaker squelch setting. AM gain control still runs during reception. Hardware validation is
 needed for audio amplitude, bandwidth and decode performance.
 
 The debug link core view reports `acars.available`, `acars.state`, `acars.hz`, `acars.count`, and `acars.unread`.
+The dedicated `acars` section and the on-radio **Diagnostics** screen report the following counters.
+They reset when reception starts or the preset changes and stay readable after stopping. Opening or closing
+Diagnostics leaves the receive session running.
+The on-radio view refreshes after each second of audio received and immediately after a block is decoded.
+
+| Key | Meaning |
+|---|---|
+| `acars.pcm_samples` | PCM samples delivered to the decoder. A working 8 kHz tap adds about 8,000 per second. |
+| `acars.pcm_peak` | Largest absolute PCM sample since tuning, in ADC counts as delivered by the tap. |
+| `acars.syncs` | Character sync matches across all four timing phases. Noise can cause matches. |
+| `acars.parity_errors`, `acars.crc_errors` | Candidate blocks rejected for odd parity or a bad block check sequence. |
+| `acars.format_errors` | Candidate blocks rejected for a missing expected marker or excess length. |
+| `acars.decoded` | Text blocks accepted into the inbox, after deduplication. |
+
+Read the counters twice a few seconds apart while listening:
+
+```sh
+python3 tools/rfoundry_debug.py view --section acars
+```

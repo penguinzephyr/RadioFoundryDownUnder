@@ -12440,6 +12440,11 @@ static void test_acars_receiver(void)
 	hw.st.noise = 120;	// speaker squelch closed
 	run(400);
 	CHECK(fake_acars_reads > 0 && sm.view.acars_count == 0 && !hw.audio);
+	uint32_t serial = sm.serial;
+	run(1100);
+	CHECK(sm.view.acars_stats.samples >= ACARS_AUDIO_HZ && sm.view.acars_count == 0);
+	// The UI only fetches a new view when its serial changes.
+	CHECK(sm.serial != serial);
 	req(RREQ_ACARS, 131450000);
 	CHECK(sm.acars_held && fake_acars_listening && hw.rx_hz == 131450000u);
 	req(RREQ_PTT, 1);

@@ -28,7 +28,7 @@ static uint16_t checksum(const uint8_t *p, unsigned n)
 
 static void burst(acars_rx_t *rx, const char *text, double phase, bool corrupt, bool bad_parity, uint8_t suffix)
 {
-	static const uint8_t header[] = { '2', '.', 'V', 'H', 'T', 'E', 'S', 'T', 0x06, 'Q', '0', 'A', 0x02 };
+	static const uint8_t header[] = { '2', '.', 'V', 'H', 'T', 'E', 'S', 'T', 0x06, 'Q', '0', 'A' };
 	uint8_t bytes[32 + ACARS_HEADER_SIZE + ACARS_TEXT_MAX + 4];
 	unsigned n = 0;
 	while (n < 25)
@@ -41,32 +41,40 @@ static void burst(acars_rx_t *rx, const char *text, double phase, bool corrupt, 
 	unsigned start = n;
 	for (unsigned i = 0; i < sizeof header; i++)
 		bytes[n++] = odd(header[i]);
-	for (; *text; text++)
-		bytes[n++] = odd((uint8_t)*text);
+	if (text) {
+		bytes[n++] = odd(0x02);
+		for (; *text; text++)
+			bytes[n++] = odd((uint8_t)*text);
+	}
 	bytes[n++] = odd(suffix);
 	if (bad_parity)
 		bytes[start + 1] ^= 0x80;
 	uint16_t crc = checksum(bytes + start, n - start);
 	bytes[n++] = (uint8_t)(crc ^ (corrupt ? 1u : 0u));
 	bytes[n++] = (uint8_t)(crc >> 8);
-	bytes[n++] = 0x7f;
+	// Simulate a burst whose postamble was lost. The checked block is complete.
 	bytes[n++] = 0xff;
 	static const double pi = 3.14159265358979323846;
 	unsigned prev = 0;
+	bool previous_bit = true;
+	bool current_bit = true;
 	int16_t pcm[79];
 	unsigned used = 0;
 	uint32_t noise = 7;
 	for (unsigned i = 0; i * 3u / 10u < n * 8u; i++) {
 		unsigned bit = i * 3u / 10u;
 		while (prev < bit) {
-			if ((bytes[prev / 8u] & (1u << (prev % 8u))) == 0)
+			if (previous_bit != current_bit)
 				phase += pi;
+			previous_bit = current_bit;
 			prev++;
+			current_bit = (bytes[prev / 8u] & (1u << (prev % 8u))) != 0;
 		}
-		bool one = (bytes[bit / 8u] & (1u << (bit % 8u))) != 0;
+		// ARINC 618 uses a full cycle for an unchanged bit and a half cycle for a transition.
+		bool same = current_bit == previous_bit;
 		double fraction = (double)(i * 3u % 10u) / 10.0;
 		noise = noise * 1664525u + 1013904223u;
-		pcm[used++] = (int16_t)(6000 * sin(phase + fraction * pi * (one ? 2.0 : 1.0)) +
+		pcm[used++] = (int16_t)(6000 * sin(phase + fraction * pi * (same ? 2.0 : 1.0)) +
 					(int)((noise >> 24) & 127u) - 64);
 		if (used == sizeof pcm / sizeof pcm[0]) {
 			acars_rx_samples(rx, pcm, used);
@@ -80,22 +88,27 @@ int main(void)
 {
 	assert(checksum((const uint8_t *)"123456789", 9) == 0x2189);
 	acars_rx_t rx = { 0 };
+	const int16_t pcm[] = {0, -32768, 10, 0};
+	acars_rx_samples(&rx, pcm, sizeof pcm / sizeof pcm[0]);
+	assert(rx.stats.samples == 4 && rx.stats.pcm_peak == 32768 && !rx.stats.syncs);
 	acars_message_t m;
 	for (unsigned phase = 0; phase < 12; phase++) {
 		acars_rx_reset(&rx);
 		burst(&rx, "SYNTHETIC TEST", phase * 0.51, false, false, phase & 1u ? 0x17 : 0x03);
 		assert(rx.next_id == phase + 1u);
+		assert(rx.stats.samples && rx.stats.pcm_peak && rx.stats.syncs && rx.stats.decoded == 1);
 		assert(acars_message(&rx, 0, false, &m));
 		assert(m.id == phase + 1u && !strcmp(m.address, ".VHTEST") &&
 		       !strcmp(m.label, "Q0") && !strcmp(m.text, "SYNTHETIC TEST"));
 	}
 	assert(rx.count == ACARS_INBOX_SIZE && !acars_message(&rx, 1, true, &m));
 	acars_rx_reset(&rx);
+	assert(!rx.stats.samples && !rx.stats.pcm_peak && !rx.stats.syncs && !rx.stats.decoded);
 	burst(&rx, "BAD CRC", 0.2, true, false, 0x03);
-	assert(rx.next_id == 12);
+	assert(rx.next_id == 12 && rx.stats.crc_errors && !rx.stats.decoded);
 	acars_rx_reset(&rx);
 	burst(&rx, "BAD PARITY", 1.7, false, true, 0x03);
-	assert(rx.next_id == 12);
+	assert(rx.next_id == 12 && rx.stats.parity_errors && !rx.stats.decoded);
 	char maximum[ACARS_TEXT_MAX + 1];
 	memset(maximum, 'A', ACARS_TEXT_MAX);
 	maximum[ACARS_TEXT_MAX] = 0;
@@ -108,6 +121,9 @@ int main(void)
 	assert(rx.unread == ACARS_INBOX_SIZE - 1);
 	acars_ack(&rx, 0);
 	assert(rx.unread == 0 && rx.count == ACARS_INBOX_SIZE);
+	acars_rx_reset(&rx);
+	burst(&rx, NULL, 0, false, false, 0x03);
+	assert(acars_message(&rx, 14, true, &m) && !strcmp(m.label, "Q0") && !m.text[0]);
 	acars_clear(&rx);
 	assert(rx.count == 0 && rx.unread == 0 && !acars_message(&rx, 0, false, &m));
 	puts("acarsTest: passed");

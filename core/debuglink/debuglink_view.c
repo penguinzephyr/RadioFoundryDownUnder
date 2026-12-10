@@ -82,6 +82,16 @@ static void tone(dl_text_t *t, const char *key, const subtone_t *s)
 	dl_text(t, "%s=%s:%u\n", key, s->type < 4 ? types[s->type] : "?", s->value);
 }
 
+#if CONFIG_ACARS
+static void acars_status(const radio_view_t *v, dl_text_t *t)
+{
+	static const char *const states[] = { "idle", "listening", "failed" };
+	dl_text(t, "acars.available=%u\nacars.state=%s\nacars.hz=%u\nacars.count=%u\nacars.unread=%u\n",
+		radio_acars_available(), states[v->acars_state], (unsigned)v->acars_hz, v->acars_count,
+		v->acars_unread);
+}
+#endif
+
 static void core_section(const radio_view_t *v, dl_text_t *t)
 {
 	const char *pw = board_power_name(v->power, v->ch.tx_hz);
@@ -91,10 +101,7 @@ static void core_section(const radio_view_t *v, dl_text_t *t)
 	dl_text(t, "state=%s\n", state_key((uint8_t)v->state));
 	dl_text(t, "tx_deny=%s\n", deny_key(v->tx_deny));
 #if CONFIG_ACARS
-	static const char *const acars_states[] = { "idle", "listening", "failed" };
-	dl_text(t, "acars.available=%u\nacars.state=%s\nacars.hz=%u\nacars.count=%u\nacars.unread=%u\n",
-		radio_acars_available(), acars_states[v->acars_state], (unsigned)v->acars_hz, v->acars_count,
-		v->acars_unread);
+	acars_status(v, t);
 #endif
 #if CONFIG_WATERFALL
 	static const char *const waterfall_states[] = { "idle", "sweeping", "paused", "failed" };
@@ -772,6 +779,20 @@ void debuglink_view_section(uint8_t section, const radio_view_t *v, dl_text_t *t
 		dl_text(t, "dmrip.built=0\n");
 #endif
 		break;
+	case DL_VIEW_ACARS: {
+#if CONFIG_ACARS
+		acars_status(v, t);
+		const acars_stats_t *stats = &v->acars_stats;
+		dl_text(t, "acars.pcm_samples=%u\nacars.pcm_peak=%u\nacars.syncs=%u\n",
+			(unsigned)stats->samples, stats->pcm_peak, (unsigned)stats->syncs);
+		dl_text(t, "acars.parity_errors=%u\nacars.crc_errors=%u\nacars.format_errors=%u\nacars.decoded=%u\n",
+			(unsigned)stats->parity_errors, (unsigned)stats->crc_errors,
+			(unsigned)stats->format_errors, (unsigned)stats->decoded);
+#else
+		dl_text(t, "acars.built=0\n");
+#endif
+		break;
+	}
 	case DL_VIEW_USRP:
 #if CONFIG_NET_USRP
 		usrp_net_view(t);

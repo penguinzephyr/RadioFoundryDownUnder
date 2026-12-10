@@ -7515,7 +7515,7 @@ static const ui_scr_def_t waterfall_plot_screen = {
 #endif
 
 #if CONFIG_ACARS
-enum { ACARS_ROW_RUN, ACARS_ROW_FREQ, ACARS_ROWS };
+enum { ACARS_ROW_RUN, ACARS_ROW_FREQ, ACARS_ROW_DIAG, ACARS_ROWS };
 static uint8_t acars_channel;
 static uint16_t acars_first, acars_max;
 static const struct {
@@ -7563,6 +7563,8 @@ static void acars_menu_item(uint16_t row, ui_item_t *it)
 		sbuf_t b;
 		sb_init(&b, it->value, sizeof it->value);
 		sb_freq(&b, acars_channels[acars_channel].hz);
+	} else if (row == ACARS_ROW_DIAG) {
+		str_copy(it->label, sizeof it->label, TR(TITLE_DIAGNOSTICS, "Diagnostics"));
 	} else {
 		acars_row(row - ACARS_ROWS, it);
 	}
@@ -7579,11 +7581,33 @@ static void acars_menu_select(uint16_t row, bool hold)
 		acars_channel = (uint8_t)((acars_channel + 1u) % (sizeof acars_channels / sizeof acars_channels[0]));
 		if (listening)
 			radio_req_acars(acars_channels[acars_channel].hz);
+	} else if (row == ACARS_ROW_DIAG) {
+		ui_push(SCR_ACARS_DIAG, 0);
 	} else {
 		acars_message_t m;
 		if (radio_acars_message(row - ACARS_ROWS, false, &m))
 			ui_push(SCR_ACARS_MESSAGE, m.id);
 	}
+}
+
+static const tr_id_t acars_diag_labels[] = {
+	TRN(PAGER_DATA, "Samples"), TRN(ACARS_DIAG_PCM_PEAK, "PCM peak"),
+	TRN(ACARS_DIAG_SYNCS, "Frame syncs"), TRN(ACARS_DIAG_PARITY, "Parity errors"),
+	TRN(DISC_INVALID, "CRC failures"), TRN(ACARS_DIAG_FORMAT, "Format errors"),
+	TRN(ACARS_DIAG_DECODED, "Decoded blocks"),
+};
+
+static uint16_t acars_diag_count(void) { return sizeof acars_diag_labels / sizeof acars_diag_labels[0]; }
+
+static void acars_diag_item(uint16_t row, ui_item_t *it)
+{
+	const acars_stats_t *stats = &ui_view()->acars_stats;
+	const uint32_t values[] = { stats->samples, stats->pcm_peak, stats->syncs, stats->parity_errors,
+		stats->crc_errors, stats->format_errors, stats->decoded };
+	str_copy(it->label, sizeof it->label, tr(acars_diag_labels[row]));
+	sbuf_t b;
+	sb_init(&b, it->value, sizeof it->value);
+	sb_u32(&b, values[row], 1);
 }
 
 static void acars_message_enter(void) { acars_first = 0; }
@@ -7618,6 +7642,12 @@ static const ui_scr_def_t acars_screen = {
 static const ui_scr_def_t acars_message_screen = {
 	.name = "acars-message", .flags = SF_NO_STRIP, .enter = acars_message_enter,
 	.draw = acars_message_draw, .key = acars_message_key,
+};
+
+static const ui_scr_def_t acars_diag_screen = {
+	.name = "acars-diagnostics", .flags = SF_LIST | SF_FIELD | SF_NO_STRIP,
+	.prefix = TRN(TITLE_DIAGNOSTICS, "Diagnostics"),
+	.count = acars_diag_count, .item = acars_diag_item,
 };
 #endif
 
@@ -9396,6 +9426,7 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 	[SCR_CUSTOM_TOOLS] = &custom_tools_screen,
 #if CONFIG_ACARS
 	[SCR_ACARS] = &acars_screen, [SCR_ACARS_MESSAGE] = &acars_message_screen,
+	[SCR_ACARS_DIAG] = &acars_diag_screen,
 #endif
 #if CONFIG_WATERFALL
 	[SCR_WATERFALL] = &waterfall_screen, [SCR_WATERFALL_PLOT] = &waterfall_plot_screen,

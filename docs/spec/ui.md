@@ -139,6 +139,7 @@ without its label, for the cursor's steps. With 1024 channels a key took 0.34 s 
 | Custom Tools | `custom-tools` | Hub 8. Pager RX is 1 and P25 Site Finder is 2 when the build and board support them. Pager TX is 3 when `CONFIG_PAGER_TX` and a compatible raw-air provider are available. Waterfall is 4 with `CONFIG_WATERFALL` and an RSSI-capable receiver. ACARS RX is 5 with `CONFIG_ACARS` and an AM audio tap. Hidden tools keep their numbers reserved. Starting a tool while another owns the receiver names that tool in a toast. |
 | Waterfall | `waterfall`, `waterfall-plot` | Custom Tools 4. Set center and span, then start the sweep. OK pauses or resumes, BACK restores the selected channel. |
 | ACARS RX | `acars`, `acars-message` | Custom Tools 5 shows On while listening and Off otherwise. Cycle regional presets and toggle Receive only. While active, Home shows the receive inbox with a green ACARS indicator. Read or acknowledge messages from Home or Messages. |
+| ACARS diagnostics | `acars-diagnostics` | Custom Tools 5 → Diagnostics. Shows the [ACARS receive counters](acars.md) without changing the receive session. |
 | Find | `find` | a digit on Home |
 | Actions | `actions` | CONTEXT (`#`) on a person, a talkgroup, the last caller, a message |
 | Recent | `recent` | Hub 3 |

@@ -239,4 +239,10 @@ Leave the squelch at its usual setting. The speaker stays muted while ACARS uses
 To use another receive tool or return to the original channel, turn **Receive only** off. The experimental inbox
 holds the six latest messages in RAM and clears on restart.
 
+Open **Diagnostics** from **ACARS RX** to see live sample, sync, and decode counters while listening.
+If **Samples** increases but **Frame syncs** stays at zero, audio is reaching the decoder, but it has
+yet to recognize a frame start. **Back** returns to the ACARS menu and leaves reception running.
+The same counters are available over the [debug link](../spec/acars.md).
+
 <img src="../ux/screens/240x320i10x5/acars.png" width="200" alt="ACARS presets and received messages">
+<img src="../ux/screens/240x320i10x5/acars_diagnostics.png" width="200" alt="ACARS diagnostic counters on the radio display">
