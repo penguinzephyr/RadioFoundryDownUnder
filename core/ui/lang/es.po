@@ -3943,6 +3943,31 @@ msgid "Pager TX"
 msgstr "Buscapersonas TX"
 
 #: core/ui/ui_menus.c
+msgctxt "SYSTEM_STATS_CPU"
+msgid "CPU load"
+msgstr "Carga de CPU"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_STATS_HEAP"
+msgid "RAM heap used"
+msgstr "Heap RAM usado"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_STATS_CHANNELS"
+msgid "Channel slots used"
+msgstr "Canales ocupados"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_STATS_HEAP_MIN"
+msgid "Min. free heap"
+msgstr "Heap libre mín."
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_STATS_TITLE"
+msgid "System Stats"
+msgstr "Estado del sistema"
+
+#: core/ui/ui_menus.c
 msgctxt "CUSTOM_PAGER_RX_LABEL"
 msgid "Pager RX"
 msgstr "Pager RX"

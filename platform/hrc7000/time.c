@@ -13,6 +13,9 @@
 #include "hal_watchdog.h"
 #include "FreeRTOS.h"
 #include "task.h"
+#if CONFIG_SYSTEM_STATS
+#include "app/system_stats.h"
+#endif
 
 #define CYCLES_PER_US	(HRC_APB_HZ / 1000000u)
 
@@ -136,5 +139,8 @@ void hrc_timer_stop(uint8_t n)
 void vApplicationTickHook(void)
 {
 	fold();
+#if CONFIG_SYSTEM_STATS
+	system_stats_tick();
+#endif
 	hrc_irq_stack_check();
 }

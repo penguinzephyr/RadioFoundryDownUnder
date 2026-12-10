@@ -4161,3 +4161,11 @@ bool sim_run(const char *script, char *err, size_t err_len)
 	(void)cur_map;
 	return true;
 }
+
+#if CONFIG_SYSTEM_STATS
+void ui_svc_system_stats(ui_system_stats_t *out)
+{
+	*out = (ui_system_stats_t){ .cpu_busy = 37, .heap_used = 3072, .heap_total = 4096, .heap_min_free = 768,
+		.channels_used = 256, .channels_total = 1024 };
+}
+#endif

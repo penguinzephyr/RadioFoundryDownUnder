@@ -89,7 +89,7 @@ static bool hub_has_last(void)
 }
 
 // Keep numbers fixed even when a feature or the whole submenu is unavailable.
-enum { CUSTOM_PAGER_RX = 1, CUSTOM_P25 = 2, CUSTOM_PAGER_TX = 3 };
+enum { CUSTOM_PAGER_RX = 1, CUSTOM_P25 = 2, CUSTOM_PAGER_TX = 3, CUSTOM_SYSTEM_STATS = 6 };
 
 static bool custom_tool_shown(uint16_t slot)
 {
@@ -107,6 +107,9 @@ static bool custom_tool_shown(uint16_t slot)
 #if CONFIG_PAGER_TX
 	case CUSTOM_PAGER_TX: return radio_pager_tx_available();
 #endif
+#if CONFIG_SYSTEM_STATS
+	case CUSTOM_SYSTEM_STATS: return true;
+#endif
 	default: return false;
 	}
 }
@@ -114,14 +117,14 @@ static bool custom_tool_shown(uint16_t slot)
 static uint16_t custom_count(void)
 {
 	uint16_t n = 0;
-	for (uint16_t slot = 1; slot <= CUSTOM_PAGER_TX; ++slot)
+	for (uint16_t slot = 1; slot <= CUSTOM_SYSTEM_STATS; ++slot)
 		if (custom_tool_shown(slot)) ++n;
 	return n;
 }
 
 static uint16_t custom_row(uint16_t row)
 {
-	for (uint16_t slot = 1; slot <= CUSTOM_PAGER_TX; ++slot)
+	for (uint16_t slot = 1; slot <= CUSTOM_SYSTEM_STATS; ++slot)
 		if (custom_tool_shown(slot) && row-- == 0) return slot;
 	return 0;
 }
@@ -7207,6 +7210,63 @@ static const ui_scr_def_t pager_tx_confirm_screen = {
 };
 #endif
 
+#if CONFIG_SYSTEM_STATS
+enum { STATS_CPU, STATS_HEAP, STATS_CHANNELS, STATS_HEAP_MIN, STATS_ROWS };
+static ui_system_stats_t system_stats;
+
+static uint16_t system_stats_count(void)
+{
+	ui_svc_system_stats(&system_stats);
+	return STATS_ROWS;
+}
+
+static void system_stats_item(uint16_t row, ui_item_t *it)
+{
+	static const tr_id_t labels[] = { TRN(SYSTEM_STATS_CPU, "CPU load"), TRN(SYSTEM_STATS_HEAP, "RAM heap used"),
+		TRN(SYSTEM_STATS_CHANNELS, "Channel slots used"), TRN(SYSTEM_STATS_HEAP_MIN, "Min. free heap") };
+	str_copy(it->label, sizeof it->label, tr(labels[row]));
+	sbuf_t b;
+	sb_init(&b, it->value, sizeof it->value);
+
+	uint32_t used = 0, total = 0;
+	switch (row) {
+	case STATS_CPU:
+		if (system_stats.cpu_busy != UI_SYSTEM_CPU_PENDING) {
+			used = system_stats.cpu_busy;
+			total = 100;
+		}
+		break;
+	case STATS_HEAP:
+		used = system_stats.heap_used;
+		total = system_stats.heap_total;
+		break;
+	case STATS_CHANNELS:
+		used = system_stats.channels_used;
+		total = system_stats.channels_total;
+		break;
+	case STATS_HEAP_MIN:
+		if (system_stats.heap_total) {
+			sb_u32(&b, system_stats.heap_min_free, 1);
+			sb_str(&b, " B");
+			return;
+		}
+		break;
+	}
+	if (total) {
+		sb_u32(&b, (100u * used + total / 2u) / total, 1);
+		sb_chr(&b, '%');
+	} else {
+		sb_str(&b, "--");
+	}
+}
+
+static const ui_scr_def_t system_stats_screen = {
+	.name = "system-stats", .flags = SF_LIST | SF_FIELD,
+	.prefix = TRN(SYSTEM_STATS_TITLE, "System Stats"),
+	.count = system_stats_count, .item = system_stats_item,
+};
+#endif
+
 // ======================= Down Under custom tools =======================
 
 static void custom_item(uint16_t row, ui_item_t *it)
@@ -7238,6 +7298,11 @@ static void custom_item(uint16_t row, ui_item_t *it)
 		str_copy(it->label, sizeof it->label, TR(PAGER_TX_TITLE, "Pager TX"));
 		break;
 #endif
+#if CONFIG_SYSTEM_STATS
+	case CUSTOM_SYSTEM_STATS:
+		str_copy(it->label, sizeof it->label, TR(SYSTEM_STATS_TITLE, "System Stats"));
+		break;
+#endif
 	default: break;
 	}
 }
@@ -7254,6 +7319,9 @@ static void custom_select(uint16_t row, bool hold)
 #endif
 #if CONFIG_PAGER_TX
 	case CUSTOM_PAGER_TX: ui_push(SCR_PAGER_TX, 0); break;
+#endif
+#if CONFIG_SYSTEM_STATS
+	case CUSTOM_SYSTEM_STATS: ui_push(SCR_SYSTEM_STATS, 0); break;
 #endif
 	default: break;
 	}
@@ -8959,6 +9027,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 	[SCR_MESSAGE_READ] = &message_read_screen,
 	[SCR_RECENT] = &recent_screen, [SCR_ZONES] = &channels_screen, [SCR_ZONE] = &zone_screen,
 	[SCR_CUSTOM_TOOLS] = &custom_tools_screen,
+#if CONFIG_SYSTEM_STATS
+	[SCR_SYSTEM_STATS] = &system_stats_screen,
+#endif
 #if CONFIG_PAGER_TX
 	[SCR_PAGER_TX] = &pager_tx_screen,
 	[SCR_PAGER_TX_TEXT] = &pager_tx_text_screen,

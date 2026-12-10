@@ -3945,6 +3945,31 @@ msgid "Pager TX"
 msgstr "呼叫发射"
 
 #: core/ui/ui_menus.c
+msgctxt "SYSTEM_STATS_CPU"
+msgid "CPU load"
+msgstr "CPU 使用"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_STATS_HEAP"
+msgid "RAM heap used"
+msgstr "RAM 使用"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_STATS_CHANNELS"
+msgid "Channel slots used"
+msgstr "信道使用"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_STATS_HEAP_MIN"
+msgid "Min. free heap"
+msgstr "最少可用 RAM"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_STATS_TITLE"
+msgid "System Stats"
+msgstr "系统状态"
+
+#: core/ui/ui_menus.c
 msgctxt "CUSTOM_PAGER_RX_LABEL"
 msgid "Pager RX"
 msgstr "Pager RX"

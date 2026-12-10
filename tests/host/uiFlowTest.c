@@ -59,6 +59,11 @@ typedef struct {
 #define TALK_BACK	"ok 7 3 down down down down down down down down down down ok long:back quick 7 ctx 3 5 ok "	// on, and A 3 / B 5
 
 static const flow_t flows[] = {
+#if CONFIG_SYSTEM_STATS
+	{ "System Stats opens from Custom Tools", "", "ok 8 6",
+	  "screen=system-stats shows=CPU_load shows=37% shows=RAM_heap_used shows=75% shows=Channel_slots_used shows=25% shows=768", 3, false },
+	{ "System Stats returns to Custom Tools", "ok 8 6", "back", "screen=custom-tools shows=System_Stats", 1, false },
+#endif
 #if CONFIG_PAGER_TX
 	{ "Pager TX opens from Custom Tools", "", "ok 8 3", "screen=pager-tx shows=Recipient_RIC", 3, false },
 	{ "Pager TX opens the RIC editor", "", "ok 8 3 ok", "screen=pager-tx-text", 4, false },

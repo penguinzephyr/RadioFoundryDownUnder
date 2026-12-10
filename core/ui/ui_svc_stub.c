@@ -25,6 +25,12 @@ WEAK bool ui_svc_pager_alias(uint32_t ric, char out[PAGER_ALIAS_LABEL])
 WEAK void ui_svc_name_get(uint8_t which, char out[17]) { (void)which; out[0] = '\0'; }
 WEAK bool ui_svc_name_set(uint8_t which, const char *text) { (void)which; (void)text; return false; }
 WEAK uint32_t ui_svc_feat_data(void) { return 0; }
+#if CONFIG_SYSTEM_STATS
+WEAK void ui_svc_system_stats(ui_system_stats_t *out)
+{
+	*out = (ui_system_stats_t){ .cpu_busy = UI_SYSTEM_CPU_PENDING };
+}
+#endif
 WEAK uint32_t ui_svc_feat_storage(void) { return 0; }
 WEAK uint32_t ui_svc_feat_radio(void) { return 0; }
 WEAK uint32_t ui_svc_feat_ext(void) { return 0; }

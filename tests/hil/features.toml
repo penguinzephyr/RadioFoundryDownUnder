@@ -494,6 +494,10 @@ spec = "docs/spec/ppp.md"
 
 # ── User interface ──
 
+[feature.system_stats]
+switch = "SYSTEM_STATS"
+spec = "docs/spec/ui.md"
+
 [feature.ui_navigation]
 spec = "docs/spec/ui.md"
 source = ["core/ui", "core/input"]

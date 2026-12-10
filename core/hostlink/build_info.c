@@ -179,6 +179,9 @@ static const char features[] =
 #if CONFIG_PAGER_TX
 	"PAGER_TX,"
 #endif
+#if CONFIG_SYSTEM_STATS
+	"SYSTEM_STATS,"
+#endif
 #if CONFIG_AIR_RAW
 	"AIR_RAW,"
 #endif

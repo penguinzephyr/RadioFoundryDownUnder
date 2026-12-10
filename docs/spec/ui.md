@@ -764,3 +764,19 @@ HIL: `tests/hil/test_ui.py` (`tests/hil/README.md`) replays the main sequences o
   PTT then talks to it once, and the radio follows it for a reply window (the reply time setting, else the
   codeplug's hang time) before going back to the channel's talk target. A channel change, the call ending outside
   the window, Reply cancel or a new manual target end it.
+
+
+## System Stats
+
+Build with `CONFIG_SYSTEM_STATS=y`. In the hub, open **8 Custom Tools → 6 System Stats**
+(`system-stats`). The read-only list refreshes once a second. Opening it does not take over the receiver.
+
+| Reading | Measurement |
+|---|---|
+| CPU load | Percentage of ticks that interrupted a task other than the idle task in the last complete second. It estimates scheduler load. Interrupt work can be attributed to the interrupted task. |
+| RAM heap used | Live allocated FreeRTOS heap bytes, including allocator overhead, as a percentage of usable heap. The heap holds task stacks and dynamic allocations. Static RAM is outside this measurement. |
+| Channel slots used | Occupied slots as a percentage of writable codeplug channel capacity. This measures channel storage, independent of the rest of flash. |
+| Min. free heap | Lowest free FreeRTOS heap size since boot, in bytes. |
+
+A dash indicates a reading is unavailable. CPU load becomes available after the first sampling window.
+Channel occupancy requires a writable codeplug. The count uses its in-memory channel bitmap.

@@ -56,6 +56,13 @@
 #define traceTASK_DELETE(tcb)			task_stack_deleted(tcb)
 #endif
 
+#if CONFIG_SYSTEM_STATS && !defined(__ASSEMBLER__)
+#include "app/system_stats.h"
+#define INCLUDE_xTaskGetIdleTaskHandle		1
+#define traceMALLOC(ptr, bytes)			do { if ((ptr) != NULL) system_stats_alloc(bytes); } while (0)
+#define traceFREE(ptr, bytes)			system_stats_free(bytes)
+#endif
+
 #define INCLUDE_vTaskPrioritySet		1
 #define INCLUDE_uxTaskPriorityGet		1
 #define INCLUDE_vTaskDelete			1

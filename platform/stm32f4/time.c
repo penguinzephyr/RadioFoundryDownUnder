@@ -13,6 +13,9 @@
 #endif
 #include "FreeRTOS.h"
 #include "task.h"
+#if CONFIG_SYSTEM_STATS
+#include "app/system_stats.h"
+#endif
 
 static uint32_t last;		// the cycle count at the last read
 static uint32_t now_us, us_cycles;	// microseconds, and the cycles past the last one
@@ -111,6 +114,9 @@ void HAL_Delay(uint32_t Delay)
 void vApplicationTickHook(void)
 {
 	fold();
+#if CONFIG_SYSTEM_STATS
+	system_stats_tick();
+#endif
 	stm32_irq_stack_check();
 }
 
