@@ -68,26 +68,30 @@ count helps distinguish these from successfully stored pages. See the [pager spe
 
 ### Pager aliases
 
-Aliases are persistent and can be updated without a firmware flash. Create a CSV file:
+Aliases give received capcodes names and can be updated without flashing firmware. Copy the
+[header-only CSV template](../../tools/pager_aliases.example.csv) to a private location and add one row per capcode.
+Keep the header `RIC,Agency,Alias`.
 
-```csv
-RIC,Agency,Alias
-1234567,Test Agency,Test Pager
-```
+- Enter each RIC as a unique decimal number from 0 to 2097151. A radio with dedicated alias banks supports up to 2,000 entries.
+- Use 1–30 printable ASCII characters total across Agency and Alias. You can leave either field empty.
+- Quote fields containing commas. Keep your populated CSV and any exports outside the repository.
 
-Up to 2,000 unique RICs are supported on boards with dedicated alias flash (0–2097151). Firmware with dedicated alias banks is required. Agency and Alias together may contain up to 30 printable ASCII
-characters; either field may be empty, but not both. The dedicated banks are separate from ordinary codeplug storage.
-
-To update via USB, stop paging first and run:
+To load the list from a checkout, install `pyserial` in your Python environment, stop Pager RX, then connect
+the powered-on radio with its programming cable. Replace `PORT` with the cable's serial port, such as
+`/dev/cu.usbserial-1110` on macOS or `COM3` on Windows. Export a backup before importing, then export again
+to verify the new list.
 
 ```sh
-python3 tools/pager_aliases.py --port PORT import aliases.csv
-python3 tools/pager_aliases.py --port PORT export aliases-back.csv
+python3 tools/pager_aliases.py --port PORT export "$HOME/pager-aliases-backup.csv"
+python3 tools/pager_aliases.py --port PORT import "$HOME/pager-aliases.csv"
+python3 tools/pager_aliases.py --port PORT export "$HOME/pager-aliases-verify.csv"
 ```
 
 Alternatively, open the local or updated RadioFoundry Codeplug Editor, read the radio, select **Pager aliases**,
-import the CSV, then select **Write aliases to radio**. Use **Read aliases from radio** before exporting. The ordinary codeplug write does not update the dedicated alias banks. Import replaces the list; a
-header-only CSV clears it. Resume paging after programming.
+import the CSV, then select **Write aliases to radio**. Use **Read aliases from radio** before exporting.
+
+**Import replaces the entire alias list. Importing the unfilled template clears it.** The radio stores aliases
+in dedicated flash banks separately from ordinary codeplug storage. Resume Pager RX after programming.
 
 ## Sending a message
 

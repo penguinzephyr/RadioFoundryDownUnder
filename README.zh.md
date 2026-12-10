@@ -33,6 +33,8 @@
 
 **寻呼发送：** 请勿在已获许可的寻呼频率上发射。仅使用你获准发射的频率和模式，并在发送寻呼前核对设置的频率。
 
+**寻呼接收别名：** 仓库提供[仅含表头的 CSV 模板](tools/pager_aliases.example.csv)，其中没有任何寻呼地址。请在私有副本中添加自己的条目，并按[导入说明（英文）](docs/user/10-messages-and-signaling.md#pager-aliases)操作。
+
 如果接收机被占用，电台会提示当前使用接收机的工具。启动其他工具前，请先停止正在运行的工具。菜单路径和操作详见[自定义工具指南（英文）](docs/user/README.md#custom-tools)。
 
 <p>

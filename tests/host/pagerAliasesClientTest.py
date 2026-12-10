@@ -17,6 +17,8 @@ import pager_aliases as pa  # noqa: E402
 
 
 def main():
+    with (TOOLS / "pager_aliases.example.csv").open(newline="", encoding="utf-8") as f:
+        assert list(csv.reader(f, strict=True)) == [pa.HEADER]
     rows = [(i, "A" * 15, "B" * 15) for i in range(100)]
     assert pa.decode_bank(pa.encode_bank(rows[::-1], 1)) == (1, rows)
     for bad in [[(1, "", "")], [(2097152, "A", "")], [(1, "A", ""), (1, "B", "")]]:

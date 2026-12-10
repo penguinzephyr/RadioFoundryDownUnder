@@ -35,6 +35,9 @@ to see sample, sync, and decode counts. See the [ACARS operating guide](docs/use
 **Pager TX:** Do not transmit on licensed paging frequencies. Use only frequencies and modes you are authorized
 to transmit on. Verify the configured frequency before sending a page.
 
+**Pager RX aliases:** The repository includes a [header-only CSV template](tools/pager_aliases.example.csv) with
+no capcodes. Add your own entries to a private copy and follow the [loader instructions](docs/user/10-messages-and-signaling.md#pager-aliases).
+
 If a tool already owns the receiver, the radio shows a message such as **Receiver in use: Pager RX**.
 Stop the active tool before starting another. See the [Custom Tools guide](docs/user/README.md#custom-tools)
 for the menu paths and controls.
