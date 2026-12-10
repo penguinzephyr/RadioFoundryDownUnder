@@ -70,6 +70,10 @@ make BOARD=dm32 CONFIG_POCSAG=y CONFIG_P25_DISCOVERY=y \
 
 The image is written to `build/dm32/rfoundry_dm32.bin`.
 
+Version tags such as `v0.1` on `downunder` build the same configuration in GitHub Actions.
+Download the codec-free DM-32UV image and its SHA-256 checksum from the fork's Releases page.
+The radio displays the build commit at startup.
+
 ## About the base firmware
 
 **Free, MIT-licensed multi-mode firmware for affordable digital radios: DMR, P25, NXDN and FM.** One shared core runs the digital voice stacks, the UI, the codeplug and

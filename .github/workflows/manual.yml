@@ -28,6 +28,7 @@ env:
 
 jobs:
   manual:
+    if: github.ref_type != 'tag' || github.repository != 'penguinzephyr/RadioFoundryDownUnder'
     runs-on: ubuntu-24.04   # a write token: GitHub's runners only (docs/dev/ci-runners.md)
     permissions:
       contents: write   # gh release create / upload on tags

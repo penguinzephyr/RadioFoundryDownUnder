@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 The RadioFoundry Authors
+name: Down Under firmware release
+
+on:
+  push:
+    tags: ["v[0-9]*"]
+
+permissions:
+  contents: read
+
+jobs:
+  firmware:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the release tag
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
+          git merge-base --is-ancestor HEAD refs/remotes/origin/downunder
+      - name: Check out submodules
+        run: tools/checkout-submodules.sh
+      - name: Set up the C-SKY toolchain
+        id: tc
+        uses: ./.github/actions/toolchain
+        with:
+          toolchain: csky
+          image: ${{ vars.RFOUNDRY_CSKY_IMAGE }}
+      - name: Build DM-32UV with all Custom Tools
+        env:
+          RUN: ${{ steps.tc.outputs.run }}
+        run: |
+          set -euo pipefail
+          # Down Under tags use a different version scheme from the firmware's calendar label.
+          $RUN make BOARD=dm32 RELEASE= BUILD=build/dm32 -j"$(nproc)" \
+            CONFIG_POCSAG=y CONFIG_P25_DISCOVERY=y CONFIG_AIR_RAW=y CONFIG_PAGER_TX=y \
+            CONFIG_WATERFALL=y CONFIG_ACARS=y CONFIG_SYSTEM_STATS=y CONFIG_SMARTSCAN=y
+          mkdir -p dist
+          cp build/dm32/rfoundry_dm32.bin LICENSE dist/
+          (cd dist && sha256sum rfoundry_dm32.bin > SHA256SUMS)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: downunder-dm32-${{ github.ref_name }}
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: firmware
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: downunder-dm32-${{ github.ref_name }}
+          path: dist
+      - name: Publish the firmware and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum -c SHA256SUMS
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" rfoundry_dm32.bin SHA256SUMS LICENSE --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" rfoundry_dm32.bin SHA256SUMS LICENSE \
+              --verify-tag --title "RadioFoundry Down Under $GITHUB_REF_NAME" \
+              --notes "For the Baofeng DM-32UV digital version only. All seven Custom Tools enabled. ACARS RX is experimental. Firmware ships without the codec. Flash at your own risk."
+          fi
