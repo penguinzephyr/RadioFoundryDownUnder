@@ -1,7 +1,5 @@
 # RadioFoundry Down Under
 
-**English** · [简体中文](README.zh.md)
-
 > [!WARNING]
 > **TESTED ONLY ON THE BAOFENG DM-32UV (DIGITAL VERSION).**
 >
