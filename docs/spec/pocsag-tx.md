@@ -2,6 +2,9 @@
 <!-- Copyright (c) 2026 RadioFoundry Down Under -->
 # Experimental POCSAG bench transmit
 
+Do not transmit on licensed paging frequencies or operational paging networks. Verify the frequency
+and use only frequencies and modes you are authorized to transmit on.
+
 The host tool `tools/pocsag_tx.py` encodes one alphanumeric page from ITU-R M.584-2 Annex I.
 It is independent of the receive-only pager and does not change the radio's firmware or TX permission.
 The default is offline generation, with no serial connection. It generates the alternating preamble,

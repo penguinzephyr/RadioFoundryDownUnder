@@ -15,6 +15,23 @@ The chapters below name the command line tools as alternatives.
 <img src="../ux/screens/160x120i5/quick_dmr.png" width="200" alt="Quick settings">
 <img src="../ux/screens/160x120i5/hub.png" width="200" alt="The hub">
 
+## Custom Tools
+
+On a Down Under build, open **Home → OK → 8 Custom Tools**. A tool appears when the build enables it
+and the radio supports it. Unavailable tools keep their shortcut numbers reserved.
+
+| Shortcut | Tool |
+|---|---|
+| 1 | [Pager RX](10-messages-and-signaling.md#pocsag-pager-experimental) |
+| 2 | [P25 Site Finder](10-messages-and-signaling.md#p25-site-finder) |
+| 3 | [Pager TX](10-messages-and-signaling.md#send-a-page) |
+| 4 | [Waterfall](10-messages-and-signaling.md#waterfall) |
+| 5 | [ACARS RX](10-messages-and-signaling.md#acars-rx), experimental and may miss or fail to decode live traffic |
+| 6 | [System Stats](05-keys-and-navigation.md#system-stats) |
+| 7 | [SmartScan](05-keys-and-navigation.md#smartscan) |
+
+See the [build flags](../../README.md#build-with-custom-tools) to enable the tools on a supported build.
+
 ## Reading order
 
 ### Get started

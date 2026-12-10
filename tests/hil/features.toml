@@ -300,11 +300,6 @@ planned_tests = ["tests/hil/test_sfr_standalone.py::test_sfr_user_dualpath_rx"]
 switch = "SFR_CWID"
 spec = "docs/spec/sfr.md"
 
-[feature.acars]
-switch = "ACARS"
-hardware = "AM receiver with an 8 kHz PCM tap"
-spec = "docs/spec/acars.md"
-
 [feature.aprs]
 switch = "APRS"
 spec = "docs/spec/aprs.md"
@@ -652,6 +647,7 @@ manual = "Sweep across a known carrier and compare the plotted peak with its fre
 
 [feature.acars]
 switch = "ACARS"
+hardware = "AM receiver with an 8 kHz PCM tap"
 spec = "docs/spec/acars.md"
 source = ["core/acars", "core/radio", "core/ui"]
 manual = "With an owner-authorized bench source, check that a synthetic AM ACARS block appears in the inbox."

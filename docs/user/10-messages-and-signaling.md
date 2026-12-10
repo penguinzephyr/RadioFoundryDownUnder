@@ -196,6 +196,9 @@ requests** turns the answers off.
 
 ## Send a page
 
+**Do not transmit on licensed paging frequencies.** Use only frequencies and modes you are authorized
+to transmit on, and verify the frequency before choosing **Transmit**.
+
 On a build with Pager TX, select an FM channel that allows transmission and open **8 Custom Tools → 3 Pager TX**.
 Enter the recipient RIC and up to 40 printable ASCII characters. Set **Frequency** with the same digits as the VFO
 (for example, `4399875` for 439.9875 MHz). Press **OK** on **Baud rate** to cycle through 512, 1200, and 2400 bit/s,
@@ -229,6 +232,9 @@ before starting a sweep. The waterfall uses the receiver while it is open, inclu
 
 ## ACARS RX
 
+**ACARS RX is experimental.** It may miss or fail to decode live VHF traffic, even when the receiver is
+providing audio samples. Use Diagnostics when the inbox stays empty.
+
 Open **8 Custom Tools → 5 ACARS RX** on a build with `CONFIG_ACARS=y`. The initial preset is **Australia,
 131.550 MHz**. Select the frequency row and press **OK** to cycle the presets. Turn **Receive only** on to listen.
 The **ACARS RX** row in Custom Tools shows whether it is on or off.
@@ -241,8 +247,9 @@ holds the six latest messages in RAM and clears on restart.
 
 Open **Diagnostics** from **ACARS RX** to see live sample, sync, and decode counters while listening.
 If **Samples** increases but **Frame syncs** stays at zero, audio is reaching the decoder, but it has
-yet to recognize a frame start. **Back** returns to the ACARS menu and leaves reception running.
-The same counters are available over the [debug link](../spec/acars.md).
+yet to recognize a frame start. If **Frame syncs** increases but **Decoded blocks** stays at zero, the
+parity, CRC, and format counters show which checks rejected candidate blocks. **Back** returns to the
+ACARS menu and leaves reception running. The same counters are available over the [debug link](../spec/acars.md).
 
 <img src="../ux/screens/240x320i10x5/acars.png" width="200" alt="ACARS presets and received messages">
 <img src="../ux/screens/240x320i10x5/acars_diagnostics.png" width="200" alt="ACARS diagnostic counters on the radio display">

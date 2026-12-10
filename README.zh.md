@@ -1,17 +1,62 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (c) 2026 The RadioFoundry Authors -->
 
-# RadioFoundry
+# RadioFoundry Down Under
 
 [English](README.md) · **简体中文**
 
 中文网站与中文固件由 BG2LNY 贡献。
 
+**RadioFoundry Down Under** 是 [RadioFoundry](https://github.com/RadioFoundry/RadioFoundry) 的分支，增加了寻呼、P25 站点发现、信号监测、ACARS 接收、系统诊断和自适应扫描功能。基础固件由 [RadioFoundry 作者](AUTHORS) 开发，采用 [MIT 许可证](LICENSE)。
+
+## 自定义工具
+
+在主屏幕按 **OK**，选择 **8 自定义工具（Custom Tools）**。菜单显示当前固件已启用且电台硬件支持的工具。
+
+| 菜单项 | 功能 | 编译选项 |
+|---|---|---|
+| **1 寻呼接收（Pager RX）** | 接收 512、1200 或 2400 波特的 POCSAG 寻呼。在主屏幕或消息菜单中阅读。 | `CONFIG_POCSAG=y` |
+| **2 P25 站点查找（P25 Site Finder）** | 扫描频段内的 P25 控制信道，查看 NAC、WACN、系统和站点标识，以及收到的邻站信息。 | `CONFIG_P25_DISCOVERY=y` |
+| **3 寻呼发送（Pager TX）** | 在电台上编写并发送 POCSAG 文本寻呼。可设置接收方 RIC、频率、波特率和功率。默认使用 439.9875 MHz、1200 波特和最低功率。 | `CONFIG_AIR_RAW=y CONFIG_PAGER_TX=y` |
+| **4 瀑布图（Waterfall，实验功能）** | 显示所选频率范围内信号强度随时间的变化。可设置中心频率和跨度，按 **OK** 暂停或继续。 | `CONFIG_WATERFALL=y` |
+| **5 ACARS 接收（ACARS RX，实验功能）** | 接收航空 VHF ACARS 消息。可选择地区预设，默认为澳大利亚的 131.550 MHz。消息可在主屏幕或消息菜单查看。 | `CONFIG_ACARS=y` |
+| **6 系统统计（System Stats）** | 查看 CPU 负载、堆内存、信道槽位使用率、运行时间、重启原因和电池信息。详情页提供存储、堆栈和调制解调器统计。 | `CONFIG_SYSTEM_STATS=y` |
+| **7 SmartScan** | 扫描所选区域并优先复查近期有通信的信道。默认热信道保留 5 分钟，每扫描 4 个普通信道插入 1 次热信道检查。运行时主屏幕顶部显示绿色 SmartScan 标识。 | `CONFIG_SMARTSCAN=y` |
+
+**ACARS 接收仍处于实验阶段，可能漏收或无法解码实际信号。** 合成音频测试已通过，但实机测试中曾出现有音频采样却没有检测到帧的情况。进入 **ACARS 接收 → 诊断（Diagnostics）** 查看采样、帧同步和解码计数。详见 [ACARS 使用说明（英文）](docs/user/10-messages-and-signaling.md#acars-rx)。
+
+**寻呼发送：** 请勿在已获许可的寻呼频率上发射。仅使用你获准发射的频率和模式，并在发送寻呼前核对设置的频率。
+
+如果接收机被占用，电台会提示当前使用接收机的工具。启动其他工具前，请先停止正在运行的工具。菜单路径和操作详见[自定义工具指南（英文）](docs/user/README.md#custom-tools)。
+
+<p>
+<img src="docs/ux/screens/240x320i10x5/custom_tools.png" width="180" alt="自定义工具菜单">
+<img src="docs/ux/screens/240x320i10x5/acars_diagnostics.png" width="180" alt="ACARS 诊断计数">
+<img src="docs/ux/screens/240x320i10x5/system_stats.png" width="180" alt="系统统计">
+<img src="docs/ux/screens/240x320i10x5/smartscan_home.png" width="180" alt="带绿色 SmartScan 标识的主屏幕">
+</p>
+
+<sub>以上 DM-32UV 界面由模拟器使用示例数据渲染。</sub>
+
+### 编译自定义工具
+
+安装 DM-32UV 工具链后，运行以下命令启用全部七项工具。工具链和 Docker 的配置方法见[编译指南（英文）](docs/dev/building.md)。
+
+```sh
+make BOARD=dm32 CONFIG_POCSAG=y CONFIG_P25_DISCOVERY=y \
+    CONFIG_AIR_RAW=y CONFIG_PAGER_TX=y CONFIG_WATERFALL=y \
+    CONFIG_ACARS=y CONFIG_SYSTEM_STATS=y CONFIG_SMARTSCAN=y
+```
+
+固件输出到 `build/dm32/rfoundry_dm32.bin`。
+
+## 关于基础固件
+
 **面向平价 DMR 电台的免费 MIT 许可固件。** 一套共享核心承载 DMR 协议栈、界面、电台配置数据和主机工具；每款电台只增加一层薄薄的板级代码。它补齐了低价原厂固件缺少的 FM 与 DMR 功能，界面从零开始设计。任何人都可以把它用于任何用途，包括商业产品。
 
 ### 🌐 [radiofoundry.org](https://radiofoundry.org)
 
-**推荐通过网站安装 RadioFoundry、编辑电台配置数据。** 在 Chromium 浏览器（Chrome、Edge）里插上电台，用[网页安装器](https://radiofoundry.org/flash/index.html)备份、安装、升级和恢复，用[电台频率编辑器](https://radiofoundry.org/codeplug/index.html)编辑信道、区域、联系人和 DMR ID 数据库。无需安装任何软件，文件也不会离开你的电脑。命令行工具和[手动步骤](docs/user/02-installing.md)适用于脚本化操作，以及无法与电台通信的浏览器。
+**上游网站提供 RadioFoundry 发布版本和电台频率编辑器。** 如需本分支的自定义工具，请编译本仓库。在 Chromium 浏览器（Chrome、Edge）里插上电台，用[网页安装器](https://radiofoundry.org/flash/index.html)备份、安装、升级和恢复，用[电台频率编辑器](https://radiofoundry.org/codeplug/index.html)编辑信道、区域、联系人和 DMR ID 数据库。无需安装任何软件，文件也不会离开你的电脑。命令行工具和[手动步骤](docs/user/02-installing.md)适用于脚本化操作，以及无法与电台通信的浏览器。
 
 **[安装](docs/user/02-installing.md)** · **[用户手册](docs/user/README.md)** · **[支持的电台](#radios-and-status)** ·
 **[功能](#features)** · **[开发者文档](docs/dev/README.md)**

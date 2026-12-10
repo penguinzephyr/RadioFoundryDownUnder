@@ -161,11 +161,11 @@ Open **Zones**, then press **OK** on any zone to include or exclude it. The curr
 by default. **Hot timeout (min)** defaults to **5**. **Hot check interval** defaults to **4**, which
 inserts a hot-channel check after four normal stops. Press **OK** on either setting to cycle its values.
 
-Select **Scanning** to start or stop. The **SmartScan** indicator at the top of Home shows that it is running.
-Select **Scanning**
-again in SmartScan to stop and return to your starting channel. Recently heard channels get extra
-checks until the timeout expires. Every selected zone continues to get normal checks.
+Select **Scanning** to start. The green **SmartScan** indicator at the top of Home shows when the scan is running.
+Select **Scanning** again in SmartScan to stop and return to your starting channel. Recently heard channels
+get extra checks until the timeout expires. Every selected zone continues to get normal checks.
 See [scan behavior](../spec/radio-features.md#smartscan) for how traffic is qualified.
 
 <img src="../ux/screens/240x320i10x5/smartscan.png" width="200" alt="SmartScan options">
 <img src="../ux/screens/240x320i10x5/smartscan_zones.png" width="200" alt="SmartScan zone selection">
+<img src="../ux/screens/240x320i10x5/smartscan_home.png" width="200" alt="Home with the green SmartScan indicator">

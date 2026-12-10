@@ -3,8 +3,9 @@
 **English** · [简体中文](README.zh.md)
 
 **RadioFoundry Down Under** is a fork of [RadioFoundry](https://github.com/RadioFoundry/RadioFoundry).
-It adds an on-radio **Custom Tools** menu for POCSAG paging, P25 control channel discovery, signal monitoring,
-and ACARS reception. The base firmware is the work of the [RadioFoundry authors](AUTHORS) and remains [MIT licensed](LICENSE).
+It adds on-radio tools for POCSAG paging, P25 control channel discovery, signal monitoring, ACARS reception,
+system diagnostics, and adaptive scanning. The base firmware is the work of the [RadioFoundry authors](AUTHORS)
+and remains [MIT licensed](LICENSE).
 
 ## Custom Tools
 
@@ -19,11 +20,18 @@ enabled in your build and supported by its hardware.
 | **4 Waterfall** (experimental) | Plots received signal strength over time across a selectable center frequency and span. Brighter marks indicate stronger signals. Press **OK** to pause or resume. | `CONFIG_WATERFALL=y` |
 | **5 ACARS RX** (experimental) | Decodes VHF aircraft ACARS messages using regional frequency presets. Defaults to Australia at 131.550 MHz. Read messages on Home while listening or in Messages. | `CONFIG_ACARS=y` |
 | **6 System Stats** | Shows CPU load, heap and codeplug usage, uptime, last reset, and battery readings. Open Details for storage, stack, and modem counters. | `CONFIG_SYSTEM_STATS=y` |
-| **7 SmartScan** | Scans selected zones and revisits recently active channels more often. Set the hot timeout and revisit interval. | `CONFIG_SMARTSCAN=y` |
+| **7 SmartScan** | Scans selected zones and revisits recently active channels more often. By default, a channel stays hot for 5 minutes, and the scanner inserts a hot check after 4 normal stops. Home shows a green SmartScan indicator while it runs. | `CONFIG_SMARTSCAN=y` |
+
+**ACARS RX is experimental and may miss or fail to decode live traffic.** Tests with synthetic audio pass,
+but radio testing has produced audio samples without any detected frames. Open **ACARS RX → Diagnostics**
+to see sample, sync, and decode counts. See the [ACARS operating guide](docs/user/10-messages-and-signaling.md#acars-rx).
+
+**Pager TX:** Do not transmit on licensed paging frequencies. Use only frequencies and modes you are authorized
+to transmit on. Verify the configured frequency before sending a page.
 
 If a tool already owns the receiver, the radio shows a message such as **Receiver in use: Pager RX**.
-Stop the active tool or exit its scan screen before starting another. See the [operating guide](docs/user/10-messages-and-signaling.md)
-for the controls and inbox behavior.
+Stop the active tool before starting another. See the [Custom Tools guide](docs/user/README.md#custom-tools)
+for the menu paths and controls.
 
 <p>
 <img src="docs/ux/screens/240x320i10x5/custom_tools.png" width="180" alt="Custom Tools menu">
@@ -35,6 +43,11 @@ for the controls and inbox behavior.
 <img src="docs/ux/screens/240x320i10x5/waterfall.png" width="180" alt="Waterfall showing signal strength across the selected frequencies">
 <img src="docs/ux/screens/240x320i10x5/acars_home.png" width="180" alt="ACARS inbox on Home with the green ACARS indicator">
 </p>
+<p>
+<img src="docs/ux/screens/240x320i10x5/acars_diagnostics.png" width="180" alt="ACARS diagnostics showing sample and decoder counters">
+<img src="docs/ux/screens/240x320i10x5/system_stats.png" width="180" alt="System Stats showing CPU, heap, uptime, and battery">
+<img src="docs/ux/screens/240x320i10x5/smartscan_home.png" width="180" alt="Home screen with the green SmartScan indicator">
+</p>
 
 <sub>Custom Tools on the DM-32UV display, rendered by the UI simulator with sample data.</sub>
 
@@ -45,8 +58,11 @@ With the DM-32UV toolchain installed, build this checkout with all seven tools e
 
 ```sh
 make BOARD=dm32 CONFIG_POCSAG=y CONFIG_P25_DISCOVERY=y \
-    CONFIG_AIR_RAW=y CONFIG_PAGER_TX=y CONFIG_WATERFALL=y CONFIG_ACARS=y CONFIG_SYSTEM_STATS=y CONFIG_SMARTSCAN=y
+    CONFIG_AIR_RAW=y CONFIG_PAGER_TX=y CONFIG_WATERFALL=y \
+    CONFIG_ACARS=y CONFIG_SYSTEM_STATS=y CONFIG_SMARTSCAN=y
 ```
+
+The image is written to `build/dm32/rfoundry_dm32.bin`.
 
 ## About the base firmware
 
