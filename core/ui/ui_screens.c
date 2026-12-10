@@ -12,6 +12,9 @@
 #include "cjk_font.h"	// CJK_FONT_H: the line height a CJK language needs (CONFIG_LANG_ZH)
 #include "config.h"
 #include "codeplug/codeplug_modes.h"	// channel kinds: the mode word
+#if CONFIG_SMARTSCAN
+#include "radio/scan.h"
+#endif
 #if CONFIG_DMR_TRUNK
 #include "dmr/trunk/t3_ms.h"	// the engine's states, for the trunked status words
 #endif
@@ -436,6 +439,13 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 #endif
 	if (st == RS_TX || st == RS_TX_DENIED)
 		receive_tag = NULL;
+	bool smart_tag = false;
+#if CONFIG_SMARTSCAN
+	if (!titled && !receive_tag && v->scan == SCAN_SMART && st != RS_TX && st != RS_TX_DENIED) {
+		smart_tag = true;
+		receive_tag = "SmartScan";
+	}
+#endif
 	if (receive_tag) {
 		st = RS_RX;
 		word = receive_tag;
@@ -505,16 +515,12 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 			rx -= bw + 2;
 			gfx_icon_battery(rx, ty + f->ascent - bh, bw, bh, s->battery_pct, sfg, bc);
 		}
-#if CONFIG_POCSAG || CONFIG_ACARS
-		// The parked channel's RSSI is not a measurement of the paging receiver.
-		if (!receive_tag) {
-#endif
+		// Pager and ACARS park the channel RSSI. SmartScan measures the channel it is visiting.
+		if (!receive_tag || smart_tag) {
 		int sw = bh + 4;
 		rx -= sw + f->w / 2;
 		gfx_icon_bars(rx, ty + f->ascent - bh - 1, sw, bh + 1, 4, rssi_bars(v->rssi_dbm), sfg, filled ? ui_col.idle : ui_col.line);
-#if CONFIG_POCSAG || CONFIG_ACARS
 		}
-#endif
 #if CONFIG_GPS
 		if (s->gps != UI_GPS_NONE) {
 			const gps_glyph_t *g = gps_glyph(bh + 1);
@@ -561,9 +567,7 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 	}
 	// Left side: the mode, and one mode word when there is room for it with a space either side. In dual watch the
 	// mode is the selected channel's (the tuned one alternates) and the word is DUAL
-#if CONFIG_POCSAG || CONFIG_ACARS
 	if (!receive_tag) {
-#endif
 	const char *mw = mode_word(v);
 #if CONFIG_DUAL_WATCH
 	if (s->dual.on && !v->aprs_tx)
@@ -614,9 +618,7 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 		}
 	}
 #endif
-#if CONFIG_POCSAG || CONFIG_ACARS
 	}
-#endif
 	if (!titled)
 		return L->strip_h;
 	// Tall display: the title on its own row, underlined

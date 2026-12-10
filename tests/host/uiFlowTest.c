@@ -63,6 +63,10 @@ static const flow_t flows[] = {
 	{ "SmartScan opens from Custom Tools", "", "ok 8 7", "screen=smartscan shows=Hot_timeout shows=5", 3, false },
 	{ "SmartScan opens zone selection", "ok 8 7", "down ok", "screen=smartscan-zones", 2, false },
 	{ "SmartScan starts and stops", "ok 8 7", "ok expect:shows=On ok", "screen=smartscan shows=Off", 2, false },
+	{ "SmartScan appears in the Home strip while running", "ok 8 7 ok", "back back back",
+	  "screen=home shows=SmartScan", 3, false },
+	{ "SmartScan disappears from the Home strip when stopped", "ok 8 7 ok back back back", "back",
+	  "screen=home hides=SmartScan", 1, false },
 	{ "SmartScan cycles timeout and interval", "ok 8 7", "down down ok down ok",
 	  "screen=smartscan shows=10 shows=8", 5, false },
 #endif

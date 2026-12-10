@@ -140,7 +140,7 @@ without its label, for the cursor's steps. With 1024 channels a key took 0.34 s 
 | Waterfall | `waterfall`, `waterfall-plot` | Custom Tools 4. Set center and span, then start the sweep. OK pauses or resumes, BACK restores the selected channel. |
 | ACARS RX | `acars`, `acars-message` | Custom Tools 5 shows On while listening and Off otherwise. Cycle regional presets and toggle Receive only. While active, Home shows the receive inbox with a green ACARS indicator. Read or acknowledge messages from Home or Messages. |
 | ACARS diagnostics | `acars-diagnostics` | Custom Tools 5 → Diagnostics. Shows the [ACARS receive counters](acars.md) without changing the receive session. |
-| SmartScan | `smartscan`, `smartscan-zones` | Custom Tools 7. Toggle scanning, choose zones, and set the hot timeout and check interval. |
+| SmartScan | `smartscan`, `smartscan-zones` | Custom Tools 7. Toggle scanning, choose zones, and set the hot timeout and check interval. Home shows a SmartScan pill while the scan runs. |
 | Find | `find` | a digit on Home |
 | Actions | `actions` | CONTEXT (`#`) on a person, a talkgroup, the last caller, a message |
 | Recent | `recent` | Hub 3 |
