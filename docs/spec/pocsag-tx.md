@@ -27,10 +27,12 @@ is also blocked at this frequency because it can carry unlabelled POCSAG symbols
 Custom Tools > Pager TX composes one page for a decimal RIC, function 3, and up to 40 printable ASCII characters.
 Its session settings default to 439.9875 MHz, 1200 bit/s, and the board's lowest power. Baud cycles through 512, 1200, and 2400 bit/s. At 512 bit/s the firmware uses nine or ten modem symbols per bit,
 rounding each bit boundary to the nearest 4800-symbol/s tick. The timing error is at most half a modem symbol. Power cycles through the board's levels. The confirmation shows the frequency, baud, and power.
-The selected FM channel must allow transmission. The radio task tunes temporarily to the page frequency and applies
-the normal transmit band, inhibit, battery, and hardware checks. With busy-channel lockout enabled, a carrier on the
-page frequency prevents transmission. One bounded page is streamed through the raw-air provider. The modem returns
-to the selected channel on completion, underrun, timeout, PTT, or power-off. Settings last until restart.
+The selected channel must allow transmission. Pager TX interrupts channel reception, including an active call,
+and leaves an ongoing transmission alone. The radio task tunes to the page frequency and applies the band, inhibit,
+battery, and hardware checks. With busy-channel lockout enabled, a carrier on the page frequency prevents
+transmission. One bounded page is streamed through the raw-air provider. The modem returns to the selected channel
+on completion, refusal after retuning, underrun, timeout, PTT, or power-off. A trunked channel reacquires its system.
+Settings last until restart.
 A completed transmission is reported as transmitted. Reception must be checked separately.
 
 ## Host bench tool

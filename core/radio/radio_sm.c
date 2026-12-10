@@ -8022,12 +8022,15 @@ static void bench_unkey(radio_sm_t *sm)
 
 // The DMR stack and P25 stopped, the board receiving in its digital mode on the channel's frequency. Refused while
 // transmitting or a hotspot (the bench asks again)
-static bool bench_enter(radio_sm_t *sm, uint32_t hz, uint32_t now_ms)
+static bool bench_enter(radio_sm_t *sm, uint32_t hz, bool paging, uint32_t now_ms)
 {
 	static const subtone_t none = { TONE_NONE, 0 };
 	bool keyed = false;
+#if CONFIG_AIR
+	keyed = sm->air_keyed;
+#endif
 #if CONFIG_DMR
-	keyed = sm->dmr_keyed;
+	keyed |= sm->dmr_keyed;
 #endif
 	if (sm->air_bench || sm->hotspot || sm->ptt || sm->view.state == RS_TX || keyed) {
 		return false;
@@ -8036,6 +8039,15 @@ static bool bench_enter(radio_sm_t *sm, uint32_t hz, uint32_t now_ms)
 	cw_cancel(sm);
 #endif
 	scan_stop(sm, false, now_ms);
+#if CONFIG_DMR_TRUNK
+	if (paging && sm->t3_on) {
+		// Reacquire the control channel after paging instead of retaining a stale traffic grant.
+		t3_leave(sm);
+		sm->t3_pending = true;
+	}
+#else
+	(void)paging;
+#endif
 	end_reception(sm, now_ms);
 #if CONFIG_BCAST_FM
 	bcast_power(sm, false);
@@ -8068,7 +8080,7 @@ static void bench_leave(radio_sm_t *sm, uint32_t now_ms)
 
 // After the client queues its first chunk, validate and key the requested frequency and power.
 // Off again after max_ms at most, or at the channel's time-out.
-static void bench_key(radio_sm_t *sm, uint32_t hz, uint8_t power, bool check_bcl,
+static void bench_key(radio_sm_t *sm, uint32_t hz, uint8_t power, bool authorized,
 		      uint16_t max_ms, uint32_t now_ms)
 {
 	static const subtone_t none = { TONE_NONE, 0 };
@@ -8076,7 +8088,7 @@ static void bench_key(radio_sm_t *sm, uint32_t hz, uint8_t power, bool check_bcl
 	if (hz == POCSAG_TX_DENIED_HZ)
 		return;
 	if (!sm->air_bench || sm->bench_keyed || board.air == NULL || max_ms == 0 ||
-	    tx_check_on(sm, hz, check_bcl) != TXDENY_NONE) {
+	    !authorized || !board_in_band(hz, true)) {
 		return;
 	}
 	if (!key_tx(sm, hz, RADIO_BW_12K5, power, &none)) {
@@ -8216,8 +8228,9 @@ static void pager_tx_start(radio_sm_t *sm, uint32_t now_ms)
 		pager_tx_fill(sm);
 		unsigned bits = 32u * sm->pager_tx_page->count;
 		unsigned duration = (bits * 1000u + settings->baud - 1u) / settings->baud;
+		// Channel authorization was checked before suspending its engine. key_tx checks current RF inhibits.
 		if (sm->pager_tx_symbol != 0)
-			bench_key(sm, settings->hz, settings->power, false, (uint16_t)(duration + 1000u), now_ms);
+			bench_key(sm, settings->hz, settings->power, true, (uint16_t)(duration + 1000u), now_ms);
 	}
 	if (!sm->bench_keyed)
 		pager_tx_finish(sm, false, now_ms);
@@ -8231,10 +8244,20 @@ void radio_sm_pager_tx(radio_sm_t *sm, pager_tx_settings_t settings,
 	if (sm->view.pager_tx == PAGER_TX_DENIED_FREQ)
 		return;
 	if (!radio_sm_pager_tx_available() || !page->count || sm->air_bench || sm->ptt ||
-	    sm->power_off_req || sm->view.state != RS_IDLE || sm->view.ch.mode != RADIO_MODE_FM ||
+	    sm->power_off_req || (sm->view.state != RS_IDLE && sm->view.state != RS_RX) ||
 	    (settings.baud != 512 && settings.baud != 1200 && settings.baud != 2400) || settings.power >= board.power_count ||
+	    !board_in_band(settings.hz, true) || !tx_limit_allows(settings.hz) ||
 	    tx_check_on(sm, settings.hz, false) != TXDENY_NONE)
 		return;
+#if CONFIG_DMR_TRUNK
+	if ((sm->t3_on || sm->t3_pending) &&
+	    ((t3s.cfg.opts & T3_OPT_LISTEN_ONLY) || t3m.stunned || sm->dmr_killed))
+		return;
+#endif
+#if CONFIG_APRS_AFSK
+	if (sm->aprs_phase != APRS_RF_OFF)
+		return;
+#endif
 #if CONFIG_SATELLITE_TLE
 	if (sm->satellite_view.tracking)
 		return;
@@ -8255,7 +8278,7 @@ void radio_sm_pager_tx(radio_sm_t *sm, pager_tx_settings_t settings,
 	if (sm->acars_held)
 		return;
 #endif
-	if (!bench_enter(sm, settings.hz, now_ms)) {
+	if (!bench_enter(sm, settings.hz, true, now_ms)) {
 		bench_leave(sm, now_ms);
 		return;
 	}
@@ -10044,12 +10067,12 @@ static void bench_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_m
 	bool on = (req->arg & 0xFF) != 0;
 	if (req->type == RREQ_AIR_BENCH) {
 		if (on) {
-			bench_enter(sm, sm->view.ch.rx_hz, now_ms);
+			bench_enter(sm, sm->view.ch.rx_hz, false, now_ms);
 		} else {
 			bench_leave(sm, now_ms);
 		}
 	} else if (on) {
-		bench_key(sm, sm->view.ch.tx_hz, 0, true,
+		bench_key(sm, sm->view.ch.tx_hz, 0, tx_check(sm) == TXDENY_NONE,
 			  (uint16_t)(req->arg2 > 0xFFFFu ? 0xFFFFu : req->arg2), now_ms);
 	} else {
 		bench_unkey(sm);

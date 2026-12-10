@@ -3948,11 +3948,6 @@ msgid "Enter a valid RIC and page text"
 msgstr "Introduzca un RIC válido y el texto"
 
 #: core/ui/ui_menus.c
-msgctxt "PAGER_TX_TOAST_CHANNEL"
-msgid "Select an FM channel"
-msgstr "Seleccione un canal FM"
-
-#: core/ui/ui_menus.c
 msgctxt "PAGER_TX_TOAST_BAND"
 msgid "Frequency outside the TX band"
 msgstr "Frecuencia fuera de la banda TX"

@@ -8209,8 +8209,17 @@ static void test_pager_tx(void)
 	radio_sm_pager_tx(&sm, settings, &page, now);
 	CHECK(sm.view.pager_tx == PAGER_TX_FAILED && !hw.keyed);
 	sm.set.tx_inhibit = false;
+	req(RREQ_PTT, 1);
+	CHECK(hw.keyed && hw.tx_hz == hz);
 	radio_sm_pager_tx(&sm, settings, &page, now);
-	CHECK(sm.view.pager_tx == PAGER_TX_SENDING && !hw.keyed && hw.rx_hz == settings.hz);
+	CHECK(sm.view.pager_tx == PAGER_TX_FAILED && hw.keyed && hw.tx_hz == hz && !sm.air_bench);
+	req(RREQ_PTT, 0);
+	rx_signal(radio_squelch_open_below(RADIO_SQUELCH_DEFAULT) - 10, true);
+	poll_for(200);
+	CHECK(sm.view.state == RS_RX && hw.audio);
+	radio_sm_pager_tx(&sm, settings, &page, now);
+	CHECK(sm.view.pager_tx == PAGER_TX_SENDING && !hw.keyed && !hw.audio && hw.rx_hz == settings.hz);
+	rx_signal(120, true);
 	run(50);
 	CHECK(hw.keyed && hw.tx_power == 0 && hw.tx_hz == settings.hz);
 	CHECK(fair[0].q[0].syms[0] == 0xFF && fair[0].q[0].syms[1] == 0x55);
@@ -8261,6 +8270,37 @@ static void test_pager_tx(void)
 	req(RREQ_PTT, 1);
 	CHECK(sm.view.pager_tx == PAGER_TX_FAILED && !hw.keyed && !sm.air_bench);
 	req(RREQ_PTT, 0);
+
+	req(RREQ_ZONE_POS, 3);	// The conventional DMR repeater.
+	const uint32_t dmr_rx = sm.view.ch.rx_hz, dmr_tx = sm.view.ch.tx_hz;
+	CHECK(sm.dmr_running && sm.view.channel_number == 4 && hw_mode == RADIO_MODE_DMR);
+	settings.baud = 1200;
+	radio_sm_pager_tx(&sm, settings, &page, now);
+	CHECK(sm.view.pager_tx == PAGER_TX_SENDING && !sm.dmr_running && hw.rx_hz == settings.hz);
+	run(50);
+	CHECK(hw.keyed && hw.tx_hz == settings.hz);
+	run(2200);
+	CHECK(sm.view.pager_tx == PAGER_TX_SENT && !hw.keyed && !sm.air_bench && sm.dmr_running);
+	CHECK(sm.view.channel_number == 4 && sm.view.ch.tx_hz == dmr_tx && hw.rx_hz == dmr_rx && hw_mode == RADIO_MODE_DMR);
+
+	sm.view.ch.rx_only = true;
+	radio_sm_pager_tx(&sm, settings, &page, now);
+	CHECK(sm.view.pager_tx == PAGER_TX_FAILED && !hw.keyed && !sm.air_bench && sm.dmr_running);
+	sm.view.ch.rx_only = false;
+	radio_sm_pager_tx(&sm, settings, &page, now);
+	req(RREQ_PTT, 1);
+	CHECK(sm.view.pager_tx == PAGER_TX_FAILED && !hw.keyed && !sm.air_bench && sm.dmr_running && hw.rx_hz == dmr_rx);
+	req(RREQ_PTT, 0);
+	req(RREQ_ZONE_POS, 2);
+	const uint32_t p25_rx = sm.view.ch.rx_hz;
+	CHECK(sm.view.channel_number == 3 && radio_p25_running());
+	radio_sm_pager_tx(&sm, settings, &page, now);
+	CHECK(sm.view.pager_tx == PAGER_TX_SENDING && !radio_p25_running() && hw.rx_hz == settings.hz);
+	run(50);
+	CHECK(hw.keyed && hw.tx_hz == settings.hz);
+	run(2200);
+	CHECK(sm.view.pager_tx == PAGER_TX_SENT && !hw.keyed && radio_p25_running());
+	CHECK(sm.view.channel_number == 3 && hw.rx_hz == p25_rx);
 }
 #endif
 

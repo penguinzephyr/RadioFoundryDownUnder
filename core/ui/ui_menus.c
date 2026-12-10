@@ -7284,10 +7284,6 @@ static void pager_tx_select(uint16_t row, bool hold)
 			ui_toast(TR(PAGER_TX_TOAST_INCOMPLETE, "Enter a valid RIC and page text"));
 			return;
 		}
-		if (ui_view()->ch.mode != RADIO_MODE_FM) {
-			ui_toast(TR(PAGER_TX_TOAST_CHANNEL, "Select an FM channel"));
-			return;
-		}
 		if (!board_in_band(pager_tx_settings.hz, true)) {
 			ui_toast(TR(PAGER_TX_TOAST_BAND, "Frequency outside the TX band"));
 			return;

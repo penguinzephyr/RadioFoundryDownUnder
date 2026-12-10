@@ -204,7 +204,9 @@ requests** turns the answers off.
 to transmit on, and verify the frequency before choosing **Transmit**.
 Pager TX is blocked on **148.5875 MHz**. Pager RX can still listen there.
 
-On a build with Pager TX, select an FM channel that allows transmission and open **8 Custom Tools → 3 Pager TX**.
+On a build with Pager TX, select any channel that allows transmission and open **8 Custom Tools → 3 Pager TX**.
+Sending interrupts reception and returns the radio to its selected channel afterward. A trunked channel reacquires
+its system. Pager TX leaves an ongoing transmission alone.
 Enter the recipient RIC and up to 40 printable ASCII characters. Set **Frequency** with the same digits as the VFO
 (for example, `4399875` for 439.9875 MHz). Press **OK** on **Baud rate** to cycle through 512, 1200, and 2400 bit/s,
 or on **Power** to cycle through the radio's power levels. The defaults after power-on are 439.9875 MHz, 1200 bit/s,

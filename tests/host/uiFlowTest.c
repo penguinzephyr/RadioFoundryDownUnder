@@ -121,6 +121,12 @@ static const flow_t flows[] = {
 	{ "Pager TX opens the RIC editor", "", "ok 8 3 ok", "screen=pager-tx-text", 4, false },
 	{ "Pager TX requires confirmation", "dlvfo:446100000 dlmode:fm ok 8 3 ok 1 2 3 ok down ok 2 ok down down down down",
 	  "ok", "screen=pager-tx-confirm shows=439.9875 shows=1200", 1, false },
+	{ "Pager TX opens confirmation from DMR", "dlvfo:438800000 dlmode:dmr ok 8 3 ok 1 2 3 ok down ok 2 ok down down down down",
+	  "ok", "screen=pager-tx-confirm shows=439.9875", 1, false },
+#if CONFIG_P25
+	{ "Pager TX opens confirmation from P25", "dlvfo:446100000 dlmode:p25 ok 8 3 ok 1 2 3 ok down ok 2 ok down down down down",
+	  "ok", "screen=pager-tx-confirm shows=439.9875", 1, false },
+#endif
 	{ "Pager TX confirmation reflects frequency, baud, and power", "dlvfo:446100000 dlmode:fm ok 8 3 ok 1 2 3 ok down ok 2 ok down",
 	  "ok 4 4 0 1 2 5 ok down ok down ok down ok",
 	  "screen=pager-tx-confirm shows=440.125 shows=2400 shows=250mW", 15, false },
