@@ -460,9 +460,11 @@ typedef struct {
 #define RADIO_DETOUR_WHY_BACKSTOP	2	// the radio core's own deadline: the debug link didn't end it in time
 #endif
 
+#define POCSAG_TX_DENIED_HZ 148587500u
+
 #if CONFIG_PAGER_TX
 #include "pocsag/pocsag.h"
-typedef enum { PAGER_TX_IDLE, PAGER_TX_SENDING, PAGER_TX_SENT, PAGER_TX_FAILED } pager_tx_status_t;
+typedef enum { PAGER_TX_IDLE, PAGER_TX_SENDING, PAGER_TX_SENT, PAGER_TX_FAILED, PAGER_TX_DENIED_FREQ } pager_tx_status_t;
 bool radio_pager_tx_available(void);
 #define PAGER_TX_DEFAULT_HZ 439987500u
 typedef struct {

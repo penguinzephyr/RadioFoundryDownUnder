@@ -126,6 +126,8 @@ static const flow_t flows[] = {
 	  "screen=pager-tx-confirm shows=440.125 shows=2400 shows=250mW", 15, false },
 	{ "Pager TX can select 512 baud", "", "ok 8 3 down down down ok ok",
 	  "screen=pager-tx shows=512", 8, false },
+	{ "Pager TX explicitly denies 148.5875 MHz", "ok 8 3 down down ok 1 4 8 5 8 7 5 ok down down down", "ok",
+	  "screen=pager-tx toast=Pager_TX_blocked_on_148.5875_MHz", 1, false },
 #endif
 #if CONFIG_P25_DISCOVERY
 	{ "Standard Tools hide P25 Site Finder", "p25", "ok 6", "screen=tools hides=P25_Site_Finder", 2, false },

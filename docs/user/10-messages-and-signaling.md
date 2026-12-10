@@ -198,6 +198,7 @@ requests** turns the answers off.
 
 **Do not transmit on licensed paging frequencies.** Use only frequencies and modes you are authorized
 to transmit on, and verify the frequency before choosing **Transmit**.
+Pager TX is blocked on **148.5875 MHz**. Pager RX can still listen there.
 
 On a build with Pager TX, select an FM channel that allows transmission and open **8 Custom Tools → 3 Pager TX**.
 Enter the recipient RIC and up to 40 printable ASCII characters. Set **Frequency** with the same digits as the VFO

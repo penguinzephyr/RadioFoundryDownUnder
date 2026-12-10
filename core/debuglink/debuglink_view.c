@@ -110,7 +110,7 @@ static void core_section(const radio_view_t *v, dl_text_t *t)
 		(unsigned)v->waterfall.first_hz, (unsigned)v->waterfall.step_hz);
 #endif
 #if CONFIG_PAGER_TX
-	static const char *const page_states[] = { "idle", "sending", "transmitted", "failed" };
+	static const char *const page_states[] = { "idle", "sending", "transmitted", "failed", "frequency_denied" };
 	dl_text(t, "pager_tx.available=%u\npager_tx.state=%s\n", radio_pager_tx_available(),
 		page_states[v->pager_tx]);
 #endif

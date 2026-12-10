@@ -3938,6 +3938,11 @@ msgid "Not sent"
 msgstr "Non envoyé"
 
 #: core/ui/ui_menus.c
+msgctxt "PAGER_TX_TOAST_DENIED_FREQ"
+msgid "Pager TX blocked on 148.5875 MHz"
+msgstr "Émission pager bloquée sur 148.5875 MHz"
+
+#: core/ui/ui_menus.c
 msgctxt "PAGER_TX_TOAST_INCOMPLETE"
 msgid "Enter a valid RIC and page text"
 msgstr "Saisissez un RIC valide et le texte"

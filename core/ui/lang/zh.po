@@ -3940,6 +3940,11 @@ msgid "Not sent"
 msgstr "未发送"
 
 #: core/ui/ui_menus.c
+msgctxt "PAGER_TX_TOAST_DENIED_FREQ"
+msgid "Pager TX blocked on 148.5875 MHz"
+msgstr "148.5875 MHz 禁止发射"
+
+#: core/ui/ui_menus.c
 msgctxt "PAGER_TX_TOAST_INCOMPLETE"
 msgid "Enter a valid RIC and page text"
 msgstr "请输入有效的 RIC 和呼叫内容"

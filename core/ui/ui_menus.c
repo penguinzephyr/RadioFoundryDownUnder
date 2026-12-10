@@ -7238,7 +7238,8 @@ static void pager_tx_item(uint16_t row, ui_item_t *it)
 	case PT_STATUS: {
 		static const tr_id_t statuses[] = { TRN(PAGER_TX_STATUS_IDLE, "Ready"),
 			TRN(PAGER_TX_STATUS_SENDING, "Sending"), TRN(PAGER_TX_STATUS_SENT, "Transmitted"),
-			TRN(PAGER_TX_STATUS_FAILED, "Not sent") };
+			TRN(PAGER_TX_STATUS_FAILED, "Not sent"),
+			TRN(PAGER_TX_TOAST_DENIED_FREQ, "Pager TX blocked on 148.5875 MHz") };
 		sb_str(&b, tr(statuses[ui_view()->pager_tx]));
 		break;
 	}
@@ -7263,6 +7264,10 @@ static void pager_tx_select(uint16_t row, bool hold)
 	} else if (row == PT_POWER && board.power_count > 1) {
 		pager_tx_settings.power = (uint8_t)((pager_tx_settings.power + 1u) % board.power_count);
 	} else if (row == PT_SEND) {
+		if (pager_tx_settings.hz == POCSAG_TX_DENIED_HZ) {
+			ui_toast(TR(PAGER_TX_TOAST_DENIED_FREQ, "Pager TX blocked on 148.5875 MHz"));
+			return;
+		}
 		uint32_t ric = 0;
 		const char *digit = pager_tx_ric;
 		for (; *digit >= '0' && *digit <= '9'; digit++)
