@@ -59,7 +59,14 @@ def test_system_stats_opens_from_custom_tools(home):
     wait_screen(r, "custom-tools")
     r.press("6")
     wait_screen(r, "system-stats")
-    assert int(ui(r)["ui.count"]) == 4
+    assert int(ui(r)["ui.count"]) == 7
+    for _ in range(6):
+        r.press("down")
+    r.press("ok")
+    wait_screen(r, "system-details")
+    assert int(ui(r)["ui.count"]) == 13
+    r.press("back")
+    wait_screen(r, "system-stats")
     r.press("back")
     wait_screen(r, "custom-tools")
 

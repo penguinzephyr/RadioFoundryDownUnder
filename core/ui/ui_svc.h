@@ -58,11 +58,24 @@ uint32_t ui_svc_features(void);
 #if CONFIG_SYSTEM_STATS
 #define UI_SYSTEM_CPU_PENDING 255u
 typedef struct {
-	uint32_t heap_used, heap_total, heap_min_free;
+	uint32_t heap_used, heap_total, uptime_s;
 	uint16_t channels_used, channels_total;
-	uint8_t cpu_busy;
+	uint8_t cpu_busy, reset_cause;
 } ui_system_stats_t;
+
+typedef struct {
+	uint32_t heap_free, heap_min_free, heap_largest;
+	uint32_t stack_free;
+	char stack_task[13];
+	uint16_t zones_used, zones_total, contacts_used, contacts_total;
+	uint32_t iddb_used, iddb_total, iddb_records;
+	uint32_t modem_stalls, modem_stuck, rx_underruns;
+	bool ready, modem_available, voice_available;
+} ui_system_details_t;
+
 void ui_svc_system_stats(ui_system_stats_t *out);
+bool ui_svc_system_details_request(void);
+void ui_svc_system_details(ui_system_details_t *out);
 #endif
 
 // The parts of it each package reports (ui_svc_features ORs them): dmr-voice / radio core, dmr-data, storage-cps,

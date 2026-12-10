@@ -30,6 +30,8 @@ WEAK void ui_svc_system_stats(ui_system_stats_t *out)
 {
 	*out = (ui_system_stats_t){ .cpu_busy = UI_SYSTEM_CPU_PENDING };
 }
+WEAK bool ui_svc_system_details_request(void) { return true; }
+WEAK void ui_svc_system_details(ui_system_details_t *out) { *out = (ui_system_details_t){0}; }
 #endif
 WEAK uint32_t ui_svc_feat_storage(void) { return 0; }
 WEAK uint32_t ui_svc_feat_radio(void) { return 0; }

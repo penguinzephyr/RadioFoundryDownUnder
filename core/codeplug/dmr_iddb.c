@@ -403,6 +403,28 @@ uint32_t dmr_iddb_count(void)
 	return db.valid ? db.count : 0;
 }
 
+#if CONFIG_SYSTEM_STATS
+void dmr_iddb_space(uint32_t *used, uint32_t *total)
+{
+	uint32_t count = dmr_iddb_count();
+	*used = 0;
+	*total = 0;
+	if (board.flash == NULL || board.flash->size == 0)
+		return;
+
+#if CONFIG_IDDB_COMPACT
+	if (count && db.compact) {
+		*used = db.size;
+		*total = room(IDDB_AREA2);
+		return;
+	}
+#endif
+	*total = room(count ? db.area2 : IDDB_AREA2);
+	if (count)
+		*used = IDDB_HEADER + count * db.rec;
+}
+#endif
+
 char dmr_iddb_format(void)
 {
 	return dmr_iddb_count() != 0u ? db.format : '\0';

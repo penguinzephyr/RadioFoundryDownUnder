@@ -145,8 +145,10 @@ banner about a message or a call alert is up, **#** opens what it is about. **Ba
 ## System Stats
 
 On a build with `CONFIG_SYSTEM_STATS=y`, press **OK → 8 Custom Tools → 6 System Stats**.
-The page shows estimated CPU load, the percentage of the task heap and codeplug channel slots in use,
-and the smallest amount of free task heap since boot. Press **Back** to return to Custom Tools.
-See the [measurement definitions](../spec/ui.md#system-stats).
+The page shows estimated CPU load, task heap and channel-slot usage, uptime, last reset reason, and
+battery charge and voltage. Open **Details** for heap fragmentation, task stack headroom, zone, contact,
+and ID database usage, and DMR modem and audio counters. Reopen **Details** to refresh its snapshot.
+Press **Back** to return. See the [measurement definitions](../spec/ui.md#system-stats).
 
-<img src="../ux/screens/240x320i10x5/system_stats.png" width="200" alt="System Stats showing CPU, heap, and channel storage usage">
+<img src="../ux/screens/240x320i10x5/system_stats.png" width="200" alt="System Stats showing CPU, heap, and battery readings">
+<img src="../ux/screens/240x320i10x5/system_details.png" width="200" alt="System Stats Details showing heap and stack headroom and codeplug usage">

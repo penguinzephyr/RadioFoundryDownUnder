@@ -2784,6 +2784,10 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
 	gfx_invalidate();
 	ui_layout_init();
 	memset(&view, 0, sizeof view);
+#if CONFIG_SYSTEM_STATS
+	view.battery_pct = 84;
+	view.battery_mv = 7820;
+#endif
 	memset(&sim_rec, 0, sizeof sim_rec);
 #if CONFIG_DMR_AES
 	sim_aes_keys = false;
@@ -4165,7 +4169,18 @@ bool sim_run(const char *script, char *err, size_t err_len)
 #if CONFIG_SYSTEM_STATS
 void ui_svc_system_stats(ui_system_stats_t *out)
 {
-	*out = (ui_system_stats_t){ .cpu_busy = 37, .heap_used = 3072, .heap_total = 4096, .heap_min_free = 768,
+	*out = (ui_system_stats_t){ .cpu_busy = 37, .heap_used = 3072, .heap_total = 4096, .uptime_s = 3784, .reset_cause = 1,
 		.channels_used = 256, .channels_total = 1024 };
+}
+bool ui_svc_system_details_request(void) { return true; }
+void ui_svc_system_details(ui_system_details_t *out)
+{
+	*out = (ui_system_details_t){
+		.ready = true, .heap_free = 1024, .heap_min_free = 768, .heap_largest = 640,
+		.stack_task = "radio", .stack_free = 480, .zones_used = 17, .zones_total = 68,
+		.contacts_used = 128, .contacts_total = 1024, .iddb_used = 3000, .iddb_total = 4000,
+		.iddb_records = 500, .modem_available = true, .modem_stalls = 1, .modem_stuck = 2,
+		.voice_available = true, .rx_underruns = 5,
+	};
 }
 #endif

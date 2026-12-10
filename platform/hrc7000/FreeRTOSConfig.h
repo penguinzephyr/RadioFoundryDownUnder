@@ -50,7 +50,7 @@
 #define configUSE_STATS_FORMATTING_FUNCTIONS	0
 
 // Every task's handle for the debug link's tasks view, its least free stack (core/app/task_stack.c)
-#if CONFIG_TASK_STACKS && !defined(__ASSEMBLER__)
+#if (CONFIG_TASK_STACKS || CONFIG_SYSTEM_STATS) && !defined(__ASSEMBLER__)
 #include "app/task_stack.h"
 #define traceTASK_CREATE(tcb)			task_stack_created(tcb)
 #define traceTASK_DELETE(tcb)			task_stack_deleted(tcb)

@@ -769,14 +769,23 @@ HIL: `tests/hil/test_ui.py` (`tests/hil/README.md`) replays the main sequences o
 ## System Stats
 
 Build with `CONFIG_SYSTEM_STATS=y`. In the hub, open **8 Custom Tools → 6 System Stats**
-(`system-stats`). The read-only list refreshes once a second. Opening it does not take over the receiver.
+(`system-stats`). The read-only list refreshes once a second while open.
 
 | Reading | Measurement |
 |---|---|
-| CPU load | Percentage of ticks that interrupted a task other than the idle task in the last complete second. It estimates scheduler load. Interrupt work can be attributed to the interrupted task. |
-| RAM heap used | Live allocated FreeRTOS heap bytes, including allocator overhead, as a percentage of usable heap. The heap holds task stacks and dynamic allocations. Static RAM is outside this measurement. |
-| Channel slots used | Occupied slots as a percentage of writable codeplug channel capacity. This measures channel storage, independent of the rest of flash. |
-| Min. free heap | Lowest free FreeRTOS heap size since boot, in bytes. |
+| CPU load | Percentage of ticks that interrupted a task other than idle during the last full second. Interrupt work can be attributed to the interrupted task. |
+| RAM heap used | Allocated FreeRTOS bytes, including allocator overhead, as a percentage of usable heap. Static RAM is outside this measure. |
+| Channel slots used | Occupied slots as a percentage of writable codeplug channel capacity. |
+| Uptime | Hours, minutes, and seconds since the scheduler started. |
+| Last reset | The crash-log service's reset classification. Software includes commanded resets and crash restarts. |
+| Battery | Charge percentage and millivolts from the radio's battery monitor. |
 
-A dash indicates a reading is unavailable. CPU load becomes available after the first sampling window.
-Channel occupancy requires a writable codeplug. The count uses its in-memory channel bitmap.
+Open **Details** (`system-details`) for free heap, largest contiguous free heap block, lowest free heap
+since boot, and the task with the lowest free stack since it started. It also shows zone and contact slot
+occupancy, ID database byte occupancy and record count, transmit modem stalls, lost interrupt requests,
+and DMR voice transmit and receive underruns. The housekeeping task samples the details when the page is
+opened. Reopen it to take a fresh sample. The transmit underrun row follows the current radio view.
+
+A dash means a reading is unavailable or its sample is pending. Slot occupancy requires a writable
+codeplug. ID database occupancy uses the room available to the loaded format, or the standard layout
+when no database is loaded. Modem interrupt counters are available only on boards that report them.

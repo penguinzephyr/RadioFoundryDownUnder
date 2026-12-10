@@ -61,7 +61,9 @@ typedef struct {
 static const flow_t flows[] = {
 #if CONFIG_SYSTEM_STATS
 	{ "System Stats opens from Custom Tools", "", "ok 8 6",
-	  "screen=system-stats shows=CPU_load shows=37% shows=RAM_heap_used shows=75% shows=Channel_slots_used shows=25% shows=768", 3, false },
+	  "screen=system-stats shows=CPU_load shows=37% shows=RAM_heap_used shows=75% shows=Channel_slots_used shows=25% shows=01:03:04", 3, false },
+	{ "System Stats details show heap and task stack", "ok 8 6", "down down down down down down ok",
+	  "screen=system-details shows=Largest_free_block shows=640 shows=radio", 7, false },
 	{ "System Stats returns to Custom Tools", "ok 8 6", "back", "screen=custom-tools shows=System_Stats", 1, false },
 #endif
 #if CONFIG_PAGER_TX

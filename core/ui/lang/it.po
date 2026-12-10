@@ -3958,9 +3958,119 @@ msgid "Channel slots used"
 msgstr "Canali occupati"
 
 #: core/ui/ui_menus.c
+msgctxt "SYSTEM_STATS_UPTIME"
+msgid "Uptime"
+msgstr "Tempo attivo"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_STATS_RESET"
+msgid "Last reset"
+msgstr "Ultimo riavvio"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_STATS_BATTERY"
+msgid "Battery"
+msgstr "Batteria"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_STATS_DETAILS"
+msgid "Details"
+msgstr "Dettagli"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_RESET_POWER"
+msgid "Power on"
+msgstr "Accensione"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_RESET_SOFTWARE"
+msgid "Software"
+msgstr "Software"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_RESET_WATCHDOG"
+msgid "Watchdog"
+msgstr "Watchdog"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_RESET_BROWNOUT"
+msgid "Low voltage"
+msgstr "Tensione bassa"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_RESET_PIN"
+msgid "Reset pin"
+msgstr "Pin di reset"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_RESET_WARM"
+msgid "Warm restart"
+msgstr "Riavvio a caldo"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_HEAP_FREE"
+msgid "Free heap"
+msgstr "Heap libero"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_HEAP_MAX"
+msgid "Largest free block"
+msgstr "Blocco libero maggiore"
+
+#: core/ui/ui_menus.c
 msgctxt "SYSTEM_STATS_HEAP_MIN"
 msgid "Min. free heap"
 msgstr "Heap libero min."
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_TASK"
+msgid "Tightest task"
+msgstr "Stack più al limite"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_STACK"
+msgid "Min. free stack"
+msgstr "Stack libero min."
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_ZONES"
+msgid "Zone slots used"
+msgstr "Zone occupate"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_CONTACTS"
+msgid "Contact slots used"
+msgstr "Contatti occupati"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_IDDB"
+msgid "ID database used"
+msgstr "Database ID usato"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_IDS"
+msgid "DMR ID records"
+msgstr "Record ID DMR"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_STALLS"
+msgid "Modem TX stalls"
+msgstr "Blocchi TX modem"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_PENDING"
+msgid "Lost IRQ requests"
+msgstr "Interrupt persi"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_TX"
+msgid "Voice TX underruns"
+msgstr "Carenze audio TX"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_RX"
+msgid "Voice RX underruns"
+msgstr "Carenze audio RX"
 
 #: core/ui/ui_menus.c
 msgctxt "SYSTEM_STATS_TITLE"

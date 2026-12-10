@@ -3960,9 +3960,119 @@ msgid "Channel slots used"
 msgstr "信道使用"
 
 #: core/ui/ui_menus.c
+msgctxt "SYSTEM_STATS_UPTIME"
+msgid "Uptime"
+msgstr "运行时间"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_STATS_RESET"
+msgid "Last reset"
+msgstr "上次重启"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_STATS_BATTERY"
+msgid "Battery"
+msgstr "电池"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_STATS_DETAILS"
+msgid "Details"
+msgstr "详情"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_RESET_POWER"
+msgid "Power on"
+msgstr "开机"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_RESET_SOFTWARE"
+msgid "Software"
+msgstr "系统重启"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_RESET_WATCHDOG"
+msgid "Watchdog"
+msgstr "Watchdog"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_RESET_BROWNOUT"
+msgid "Low voltage"
+msgstr "低电量"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_RESET_PIN"
+msgid "Reset pin"
+msgstr "Reset pin"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_RESET_WARM"
+msgid "Warm restart"
+msgstr "热重启"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_HEAP_FREE"
+msgid "Free heap"
+msgstr "可用 Heap"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_HEAP_MAX"
+msgid "Largest free block"
+msgstr "最大可用区"
+
+#: core/ui/ui_menus.c
 msgctxt "SYSTEM_STATS_HEAP_MIN"
 msgid "Min. free heap"
 msgstr "最少可用 RAM"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_TASK"
+msgid "Tightest task"
+msgstr "最少 Stack 的任务"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_STACK"
+msgid "Min. free stack"
+msgstr "最少可用 Stack"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_ZONES"
+msgid "Zone slots used"
+msgstr "区域使用"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_CONTACTS"
+msgid "Contact slots used"
+msgstr "联系人使用"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_IDDB"
+msgid "ID database used"
+msgstr "ID库使用"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_IDS"
+msgid "DMR ID records"
+msgstr "DMR ID记录"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_STALLS"
+msgid "Modem TX stalls"
+msgstr "Modem TX失败"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_PENDING"
+msgid "Lost IRQ requests"
+msgstr "中断失败"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_TX"
+msgid "Voice TX underruns"
+msgstr "TX音频不足"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_RX"
+msgid "Voice RX underruns"
+msgstr "RX音频不足"
 
 #: core/ui/ui_menus.c
 msgctxt "SYSTEM_STATS_TITLE"
