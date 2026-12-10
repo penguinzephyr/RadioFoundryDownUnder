@@ -152,3 +152,19 @@ Press **Back** to return. See the [measurement definitions](../spec/ui.md#system
 
 <img src="../ux/screens/240x320i10x5/system_stats.png" width="200" alt="System Stats showing CPU, heap, and battery readings">
 <img src="../ux/screens/240x320i10x5/system_details.png" width="200" alt="System Stats Details showing heap and stack headroom and codeplug usage">
+
+
+## SmartScan
+
+On a build with `CONFIG_SMARTSCAN=y`, open **Home → OK → 8 Custom Tools → 7 SmartScan**.
+Open **Zones**, then press **OK** on any zone to include or exclude it. The current zone is selected
+by default. **Hot timeout (min)** defaults to **5**. **Hot check interval** defaults to **4**, which
+inserts a hot-channel check after four normal stops. Press **OK** on either setting to cycle its values.
+
+Select **Scanning** to start or stop. You can return Home while SmartScan runs. Select **Scanning**
+again in SmartScan to stop and return to your starting channel. Recently heard channels get extra
+checks until the timeout expires. Every selected zone continues to get normal checks.
+See [scan behavior](../spec/radio-features.md#smartscan) for how traffic is qualified.
+
+<img src="../ux/screens/240x320i10x5/smartscan.png" width="200" alt="SmartScan options">
+<img src="../ux/screens/240x320i10x5/smartscan_zones.png" width="200" alt="SmartScan zone selection">

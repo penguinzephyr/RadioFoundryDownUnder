@@ -1086,6 +1086,14 @@ static bool bench_tx(bool on, uint16_t max_ms)
 static const debuglink_air_core_t bench_core = { bench_enter, bench_leave, bench_tx };
 #endif
 
+#if CONFIG_SMARTSCAN
+bool radio_req_smartscan(const smartscan_cfg_t *cfg)
+{
+	radio_req_t req = { .type = RREQ_SMARTSCAN, .smartscan = *cfg };
+	return requests != NULL && send(&req, 0);
+}
+#endif
+
 void radio_req_scan(uint8_t cmd) { post(RREQ_SCAN, cmd, 0); }
 void radio_req_scan_vfo(uint32_t lo_hz, uint32_t hi_hz) { post_pair(RREQ_SCAN_VFO, (int32_t)lo_hz, hi_hz, 0); }
 void radio_req_scan_dual(uint16_t pos) { post_pair(RREQ_SCAN, RSCAN_DUAL, pos, 0); }

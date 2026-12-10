@@ -499,6 +499,10 @@ spec = "docs/spec/ppp.md"
 
 # ── User interface ──
 
+[feature.smartscan]
+switch = "SMARTSCAN"
+spec = "docs/spec/radio-features.md"
+
 [feature.system_stats]
 switch = "SYSTEM_STATS"
 spec = "docs/spec/ui.md"

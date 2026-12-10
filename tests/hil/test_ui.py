@@ -83,6 +83,22 @@ def test_acars_pcm_tap(home):
             r.press("ok")
 
 
+@pytest.mark.feature("smartscan")
+def test_smartscan_navigation(home):
+    r = home
+    if "SMARTSCAN" not in r.features():
+        skip("not_built", "SmartScan is disabled")
+    r.press("ok")
+    r.press("8")
+    r.press("7")
+    wait_screen(r, "smartscan")
+    r.press("down")
+    r.press("ok")
+    wait_screen(r, "smartscan-zones")
+    r.press("back")
+    wait_screen(r, "smartscan")
+
+
 @pytest.mark.feature("system_stats")
 def test_system_stats_opens_from_custom_tools(home):
     r = home

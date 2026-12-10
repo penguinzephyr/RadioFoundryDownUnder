@@ -551,9 +551,12 @@ typedef struct {
 	bool hotspot;		// the radio is an MMDVM hotspot: the host link drives the modem, channel keys are off
 	uint8_t hs_power;	// the board power level the hotspot keys, while hotspot
 	// Scan (CONFIG_SCAN; all 0 otherwise)
-	uint8_t scan;		// scan_kind_t: 0 off, 1 zone, 2 VFO, 3 dual watch
+	uint8_t scan;		// scan_kind_t: 0 off, 1 zone, 2 VFO, 3 dual watch, 4 SmartScan
 	uint8_t scan_phase;	// scan_phase_t: listen, probe, hold, resume, paused
 	uint8_t scan_skipped;	// nuisance-deleted stops
+#if CONFIG_SMARTSCAN
+	bool smartscan_failed;
+#endif
 	uint16_t scan_probes;	// this scan: stops probed (a carrier at the end of the dwell)
 	uint16_t scan_synced;	// ... stops where sync was heard (DMR: bursts with the channel's color code)
 	bool rx2;		// dual watch hears both channels at once: the second receiver has the one not selected
@@ -813,6 +816,17 @@ void radio_req_dmr_privacy(uint8_t type, uint16_t key);
 // current stop out until the scan ends and moves on. Any channel, zone or VFO change, PTT, or hotspot mode stops it
 // (dual watch: PTT doesn't, and a change starts from the selected channel; radio_req_dual)
 typedef enum { RSCAN_STOP, RSCAN_ZONE, RSCAN_VFO, RSCAN_DUAL, RSCAN_CANCEL, RSCAN_NUISANCE, RSCAN_TOGGLE } radio_scan_cmd_t;
+#if CONFIG_SMARTSCAN
+#define SMARTSCAN_ZONE_BYTES ((CODEPLUG_ZONES_MAX + 7u) / 8u)
+#define SMARTSCAN_DEFAULT_MINUTES 5u
+#define SMARTSCAN_DEFAULT_INTERVAL 4u
+#define SMARTSCAN_HOT_MAX 24u
+typedef struct {
+	uint8_t zones[SMARTSCAN_ZONE_BYTES];
+	uint8_t hot_minutes, hot_interval;
+} smartscan_cfg_t;
+bool radio_req_smartscan(const smartscan_cfg_t *cfg);
+#endif
 void radio_req_scan(uint8_t cmd);		// radio_scan_cmd_t; TOGGLE: stop if scanning, else zone (or VFO in the VFO)
 void radio_req_scan_vfo(uint32_t lo_hz, uint32_t hi_hz);
 void radio_req_scan_dual(uint16_t pos);		// the current channel (selected) and zone position pos

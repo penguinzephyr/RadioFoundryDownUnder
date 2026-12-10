@@ -4193,6 +4193,31 @@ msgid "System Stats"
 msgstr "Stato del sistema"
 
 #: core/ui/ui_menus.c
+msgctxt "SMARTSCAN_ROW_RUN"
+msgid "Scanning"
+msgstr "Scansione"
+
+#: core/ui/ui_menus.c
+msgctxt "SMARTSCAN_ROW_TIMEOUT"
+msgid "Hot timeout (min)"
+msgstr "Durata priorità (min)"
+
+#: core/ui/ui_menus.c
+msgctxt "SMARTSCAN_ROW_INTERVAL"
+msgid "Hot check interval"
+msgstr "Intervallo di priorità"
+
+#: core/ui/ui_menus.c
+msgctxt "SMARTSCAN_TOAST_ZONES"
+msgid "Select at least one zone"
+msgstr "Seleziona almeno una zona"
+
+#: core/ui/ui_menus.c
+msgctxt "SMARTSCAN_TOAST_BUSY"
+msgid "Radio busy"
+msgstr "Radio occupata"
+
+#: core/ui/ui_menus.c
 msgctxt "CUSTOM_TOOLS_HINT"
 msgid "OK open  Back"
 msgstr "OK apri  Indietro"

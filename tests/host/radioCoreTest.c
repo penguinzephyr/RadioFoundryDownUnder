@@ -921,7 +921,7 @@ static radio_sm_t sm;
 
 static void req(uint8_t type, int32_t arg)
 {
-	radio_req_t r = { type, arg, 0 };
+	radio_req_t r = { .type = type, .arg = arg, .arg2 = 0 };
 	radio_sm_request(&sm, &r, now);
 }
 
@@ -3048,7 +3048,7 @@ static void test_hotspot(void)
 	req(RREQ_HS_ENTER, 0);
 	CHECK(sm.hotspot && sm.view.hotspot && !sim.started && sim.cb == NULL && !sm.view.dmr.active);
 	CHECK(hw.set_mode_calls == modes);	// already in DMR
-	radio_req_t r = { RREQ_HS_FREQ, 438800000, 438800000 };
+	radio_req_t r = { .type = RREQ_HS_FREQ, .arg = 438800000, .arg2 = 438800000 };
 	radio_sm_request(&sm, &r, now);
 	CHECK(hw.rx_hz == 438800000 && hw.tx_hz == 438800000 && hw.tx_calls == tx0 + 1 &&
 		hw.tx_power == 1);
@@ -3084,7 +3084,7 @@ static void test_hotspot(void)
 	CHECK(!sm.hs_power_due);
 	sim.tx_active = false;
 	req(RREQ_HS_POWER, 254);
-	radio_req_t f = { RREQ_HS_FREQ, 438800000, 438800000 };
+	radio_req_t f = { .type = RREQ_HS_FREQ, .arg = 438800000, .arg2 = 438800000 };
 	radio_sm_request(&sm, &f, now);
 	CHECK(!sm.dmr_keyed && hw.tx_calls == tx0 + 3);
 	set.tx_inhibit = false;
@@ -4414,7 +4414,7 @@ void radio_req_scan(uint8_t cmd) { req(RREQ_SCAN, cmd); }
 void radio_req_vfo_step_size(uint32_t hz) { req(RREQ_VFO_STEP_SIZE, (int32_t)hz); }
 void radio_req_dual(const radio_dual_ref_t ref[2], uint8_t sel)
 {
-	radio_req_t r = { RREQ_DUAL, 0, 0 };
+	radio_req_t r = { .type = RREQ_DUAL, .arg = 0, .arg2 = 0 };
 	if (ref != NULL) {
 		r.arg = (int32_t)radio_dual_arg(&ref[0], sel == 0);
 		r.arg2 = radio_dual_arg(&ref[1], sel != 0);
@@ -4442,7 +4442,7 @@ void radio_req_roam(uint8_t cmd) { req(RREQ_ROAM, cmd); }
 void radio_req_beep(uint8_t b) { req(RREQ_BEEP, b); }
 void radio_req_beep_after(uint8_t b, uint32_t delay_ms)
 {
-	radio_req_t r = { RREQ_BEEP, b, delay_ms };
+	radio_req_t r = { .type = RREQ_BEEP, .arg = b, .arg2 = delay_ms };
 	radio_sm_request(&sm, &r, now);
 }
 void radio_req_vibrate(uint8_t v) { req(RREQ_VIBRATE, v); }
@@ -7763,7 +7763,7 @@ static void test_air_bench(void)
 	start();
 	req(RREQ_ZONE_POS, 3);			// DMR rptr, power 2
 	CHECK(sm.dmr_running);
-	radio_req_t r = { RREQ_AIR_BENCH, 1 | (5 << 8), 0 };
+	radio_req_t r = { .type = RREQ_AIR_BENCH, .arg = 1 | (5 << 8), .arg2 = 0 };
 	radio_sm_request(&sm, &r, now);
 	CHECK(sm.air_bench && sm.bench_seq == 5 && !sm.dmr_running && hw_mode == RADIO_MODE_DMR && hw.rx_bw == RADIO_BW_12K5);
 	req(RREQ_PTT, 1);			// PTT gives way to the bench
@@ -7777,7 +7777,7 @@ static void test_air_bench(void)
 	for (int i = 0; i < AIR_DEPTH; i++) {
 		CHECK(fake_air0.tx_queue(&c));
 	}
-	r = (radio_req_t){ RREQ_AIR_TX, 1 | (6 << 8), 200 };
+	r = (radio_req_t){ .type = RREQ_AIR_TX, .arg = 1 | (6 << 8), .arg2 = 200 };
 	radio_sm_request(&sm, &r, now);
 	CHECK(sm.bench_keyed && hw.keyed && fair[0].on && sm.view.state == RS_TX && sm.view.tx_auto);
 	CHECK(hw.tx_hz == 438500000 && hw.tx_bw == RADIO_BW_12K5 && hw.tx_tone.type == TONE_NONE);
@@ -7792,16 +7792,16 @@ static void test_air_bench(void)
 	sm.set.tx_inhibit = false;
 	fake_air0.close();
 	// Leave: the channel again, DMR takes the modem back
-	r = (radio_req_t){ RREQ_AIR_BENCH, 0, 0 };
+	r = (radio_req_t){ .type = RREQ_AIR_BENCH, .arg = 0, .arg2 = 0 };
 	radio_sm_request(&sm, &r, now);
 	CHECK(!sm.air_bench && sm.dmr_running);
 	// From a P25 channel: the engine stops for the bench and comes back after
 	req(RREQ_ZONE_POS, 2);
 	CHECK(radio_p25_running());
-	r = (radio_req_t){ RREQ_AIR_BENCH, 1, 0 };
+	r = (radio_req_t){ .type = RREQ_AIR_BENCH, .arg = 1, .arg2 = 0 };
 	radio_sm_request(&sm, &r, now);
 	CHECK(sm.air_bench && !radio_p25_running());
-	r = (radio_req_t){ RREQ_AIR_BENCH, 0, 0 };
+	r = (radio_req_t){ .type = RREQ_AIR_BENCH, .arg = 0, .arg2 = 0 };
 	radio_sm_request(&sm, &r, now);
 	CHECK(!sm.air_bench && radio_p25_running());
 }
@@ -7831,7 +7831,7 @@ static void test_pager_tx(void)
 	run(50);
 	CHECK(hw.keyed && hw.tx_power == 0 && hw.tx_hz == settings.hz);
 	CHECK(fair[0].q[0].syms[0] == 0xFF && fair[0].q[0].syms[1] == 0x55);
-	radio_req_t bench = { RREQ_AIR_BENCH, 1 | (7 << 8), 0 };
+	radio_req_t bench = { .type = RREQ_AIR_BENCH, .arg = 1 | (7 << 8), .arg2 = 0 };
 	radio_sm_request(&sm, &bench, now);
 	CHECK(sm.bench_seq == 7 && sm.view.pager_tx == PAGER_TX_SENDING);
 	run(2200);
@@ -10712,7 +10712,7 @@ static void test_t3_dial(void)
 	radio_t3_dial_args("0123456789*#01234567", w);	// the first 16
 	CHECK(w[0] == 0x01234567u && w[1] == 0x89AB0123u);
 	radio_t3_dial_args("5551234", w);
-	radio_req_t r = { RREQ_T3_DIAL, (int32_t)w[0], w[1] };
+	radio_req_t r = { .type = RREQ_T3_DIAL, .arg = (int32_t)w[0], .arg2 = w[1] };
 	radio_sm_request(&sm, &r, now);
 	req(RREQ_DMR_TARGET, (int32_t)((1u << 24) | T3_ID_PSTNI));
 	unsigned from = sim.air_count;
@@ -10752,7 +10752,7 @@ static void test_t3_dial(void)
 
 	// No digits: refused, nothing asked for
 	radio_t3_dial_args("", w);
-	r = (radio_req_t){ RREQ_T3_DIAL, (int32_t)w[0], w[1] };
+	r = (radio_req_t){ .type = RREQ_T3_DIAL, .arg = (int32_t)w[0], .arg2 = w[1] };
 	radio_sm_request(&sm, &r, now);
 	from = sim.air_count;
 	req(RREQ_PTT, 1);
@@ -12097,7 +12097,7 @@ static void test_t3_stun(void)
 #if CONFIG_RADIO_DETOUR
 static void detour_req(uint8_t op, uint32_t backstop_ms)
 {
-	radio_req_t r = { RREQ_DETOUR, op, backstop_ms };
+	radio_req_t r = { .type = RREQ_DETOUR, .arg = op, .arg2 = backstop_ms };
 	radio_sm_request(&sm, &r, now);
 }
 
@@ -12462,8 +12462,72 @@ static void test_acars_receiver(void)
 }
 #endif
 
+#if CONFIG_SMARTSCAN
+static void smart_expect_next(uint16_t number)
+{
+	uint32_t stop = sm.scan.steps;
+	for (unsigned t = 0; t < 3000 && sm.scan.steps == stop; t += RADIO_POLL_MS)
+		poll_for(RADIO_POLL_MS);
+	CHECK(sm.scan.steps == stop + 1 && sm.view.channel_number == number);
+}
+
+static void test_smartscan(void)
+{
+	setup_codeplug();
+	zones[0].count = 3;
+	zones[0].channels[2] = 6;
+	zones[1].count = 2;
+	zones[1].channels[0] = 2;	// duplicate: one normal stop per sweep
+	zones[1].channels[1] = 7;
+	start();
+	radio_req_t r = {
+		.type = RREQ_SMARTSCAN,
+		.smartscan = { .zones = { 3 }, .hot_minutes = 1, .hot_interval = 2 },
+	};
+	radio_sm_request(&sm, &r, now);
+	CHECK(sm.view.scan == SCAN_SMART && sm.view.channel_number == 1);
+	rx_signal(8, true);
+	poll_for(100);
+	CHECK(sm.view.scan_phase == SCAN_PH_HOLD);
+	rx_signal(120, true);
+	smart_expect_next(2);
+	rx_signal(8, true);
+	poll_for(100);
+	CHECK(sm.view.scan_phase == SCAN_PH_HOLD);
+	rx_signal(120, true);
+	smart_expect_next(1);	// hot revisit after two normal stops
+	smart_expect_next(6);	// resume the same normal sweep
+	smart_expect_next(7);	// from the other zone, skipping its duplicate
+	CHECK(sm.view.zone_index == 1);
+	smart_expect_next(2);	// rotate to the other hot channel across zones
+
+	now += 60000;
+	smart_expect_next(1);	// expired, so this is the normal wrap
+	smart_expect_next(2);
+	smart_expect_next(6);	// no hot revisit after expiration
+	smart_expect_next(7);
+	req(RREQ_SCAN, RSCAN_CANCEL);
+	CHECK(sm.view.scan == SCAN_OFF && sm.view.zone_index == 0 && sm.view.channel_number == 1);
+
+	r.smartscan.zones[0] = 2;
+	radio_sm_request(&sm, &r, now);
+	CHECK(sm.view.scan == SCAN_SMART && sm.view.zone_index == 1 && sm.view.channel_number == 2);
+	req(RREQ_SCAN, RSCAN_NUISANCE);
+	CHECK(sm.view.channel_number == 7 && sm.view.scan_skipped == 1);
+	req(RREQ_SCAN, RSCAN_NUISANCE);
+	CHECK(sm.view.scan == SCAN_OFF && sm.view.zone_index == 0 && sm.view.channel_number == 1);
+
+	r.smartscan.zones[0] = 0;
+	radio_sm_request(&sm, &r, now);
+	CHECK(sm.view.smartscan_failed && sm.view.scan == SCAN_OFF);
+}
+#endif
+
 int main(void)
 {
+#if CONFIG_SMARTSCAN
+	test_smartscan();
+#endif
 #if CONFIG_ACARS
 	test_acars_receiver();
 #endif

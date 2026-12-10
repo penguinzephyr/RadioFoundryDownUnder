@@ -2183,6 +2183,24 @@ bool ui_svc_save_channel(void)
 	changed();
 	return true;
 }
+#if CONFIG_SMARTSCAN
+bool radio_req_smartscan(const smartscan_cfg_t *cfg)
+{
+	(void)cfg;
+	view.scan = 4;	// SCAN_SMART
+	changed();
+	return true;
+}
+
+void radio_req_scan(uint8_t cmd)
+{
+	if (cmd == RSCAN_CANCEL) {
+		view.scan = 0;
+		changed();
+	}
+}
+#endif
+
 bool ui_svc_scan(bool on)
 {
 	view.scan = on ? (view.vfo ? 2 : 1) : 0;	// scan_kind_t: zone, VFO

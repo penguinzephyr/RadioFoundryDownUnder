@@ -59,6 +59,13 @@ typedef struct {
 #define TALK_BACK	"ok 7 3 down down down down down down down down down down ok long:back quick 7 ctx 3 5 ok "	// on, and A 3 / B 5
 
 static const flow_t flows[] = {
+#if CONFIG_SMARTSCAN
+	{ "SmartScan opens from Custom Tools", "", "ok 8 7", "screen=smartscan shows=Hot_timeout shows=5", 3, false },
+	{ "SmartScan opens zone selection", "ok 8 7", "down ok", "screen=smartscan-zones", 2, false },
+	{ "SmartScan starts and stops", "ok 8 7", "ok expect:shows=On ok", "screen=smartscan shows=Off", 2, false },
+	{ "SmartScan cycles timeout and interval", "ok 8 7", "down down ok down ok",
+	  "screen=smartscan shows=10 shows=8", 5, false },
+#endif
 #if CONFIG_POCSAG && CONFIG_P25_DISCOVERY
 	{ "P25 Site Finder names Pager RX as receiver owner", "p25 ok 8 1 ok back 2", "ok",
 	  "screen=p25-discovery toast=Receiver_in_use:_Pager_RX", 1, false },

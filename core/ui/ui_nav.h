@@ -59,6 +59,9 @@ typedef enum {
 	SCR_P25_DISCOVERY,
 #endif
 	SCR_CUSTOM_TOOLS,
+#if CONFIG_SMARTSCAN
+	SCR_SMARTSCAN, SCR_SMARTSCAN_ZONES,
+#endif
 #if CONFIG_SYSTEM_STATS
 	SCR_SYSTEM_STATS, SCR_SYSTEM_DETAILS,
 #endif
@@ -159,6 +162,9 @@ void ui_toast(const char *text);
 // Save temporary channel changes and tell the user why a save cannot start
 bool ui_try_save_channel(void);
 void ui_dirty(void);
+#if CONFIG_SMARTSCAN
+void ui_smartscan_reset(void);
+#endif
 bool ui_about_busy(void);	// About is still working out the image hash: redraw it at the fast rate (CONFIG_SUPPORT_INFO)
 // The focused row changed: tell the radio what PTT would talk to now
 void ui_focus_changed(void);

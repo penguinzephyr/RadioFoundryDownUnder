@@ -265,7 +265,7 @@ static radio_sm_t sm;
 
 static void req(uint8_t type, int32_t arg)
 {
-	radio_req_t r = { type, arg, 0 };
+	radio_req_t r = { .type = type, .arg = arg, .arg2 = 0 };
 	radio_sm_request(&sm, &r, now);
 }
 
@@ -436,7 +436,7 @@ static void test_fm_and_dmr(void)
 #if CONFIG_DUAL_WATCH
 	// Dual watch back and forth with AirDMR: it comes back FM each time, never a temporary change
 	const radio_dual_ref_t a = { false, 0, 3 }, b = { false, 0, 2 };
-	radio_req_t r = { RREQ_DUAL, (int32_t)radio_dual_arg(&a, true), radio_dual_arg(&b, false) };
+	radio_req_t r = { .type = RREQ_DUAL, .arg = (int32_t)radio_dual_arg(&a, true), radio_dual_arg(&b, .arg2 = false) };
 	radio_sm_request(&sm, &r, now);
 	int visits = 0;
 	for (int i = 0; i < 300; i++) {
@@ -447,7 +447,7 @@ static void test_fm_and_dmr(void)
 		}
 	}
 	CHECK(visits > 10);
-	r = (radio_req_t){ RREQ_DUAL, 0, 0 };
+	r = (radio_req_t){ .type = RREQ_DUAL };
 	radio_sm_request(&sm, &r, now);
 	run(50);
 #endif

@@ -2006,6 +2006,9 @@ static bool roams_known;
 
 void ui_app_init(void)
 {
+#if CONFIG_SMARTSCAN
+	ui_smartscan_reset();
+#endif
 #if CONFIG_ACARS
 	ui_acars_reset();
 #endif

@@ -409,7 +409,7 @@ static void wait_idle(void)
 
 static void req(uint8_t type, int32_t arg)
 {
-	radio_req_t r = { type, arg, 0 };
+	radio_req_t r = { .type = type, .arg = arg, .arg2 = 0 };
 	radio_sm_request(&sm, &r, now);
 }
 
@@ -657,7 +657,7 @@ static void test_dual_watch_beacon(void)
 	radio_sm_init(&sm, now);
 	aprs_set_test_call("N0TST");
 	configure(0, false);
-	radio_req_t watch = { RREQ_SCAN, RSCAN_DUAL, 1 };
+	radio_req_t watch = { .type = RREQ_SCAN, .arg = RSCAN_DUAL, .arg2 = 1 };
 	radio_sm_request(&sm, &watch, now);
 	CHECK(sm.scan.kind == SCAN_DUAL);
 	for (int i = 0; i < 100 && sm.dual_at != 1; i++) {
@@ -699,7 +699,7 @@ static void test_dual_receiver_beacon(void)
 	aprs_set_test_call("N0TST");
 	configure(0, false);
 	other_rx.up = true;
-	radio_req_t watch = { RREQ_SCAN, RSCAN_DUAL, 1 };
+	radio_req_t watch = { .type = RREQ_SCAN, .arg = RSCAN_DUAL, .arg2 = 1 };
 	radio_sm_request(&sm, &watch, now);
 	CHECK(sm.rx2_on && other_rx.hz == CH2_HZ && hw.rx_hz == CH_HZ);
 	other_rx.active = true;
@@ -723,7 +723,7 @@ static void test_dual_watch_beacon_abort(void)
 	radio_sm_init(&sm, now);
 	aprs_set_test_call("N0TST");
 	configure(0, false);
-	radio_req_t watch = { RREQ_SCAN, RSCAN_DUAL, 1 };
+	radio_req_t watch = { .type = RREQ_SCAN, .arg = RSCAN_DUAL, .arg2 = 1 };
 	radio_sm_request(&sm, &watch, now);
 	CHECK(aprs_send_now());
 	CHECK(wait_start(1, 5000));
@@ -2074,7 +2074,7 @@ static void test_rx_release_on_retune(void)
 	CHECK(hw.rx_hz == APRS_HZ && aprs_rx_listening());
 #if CONFIG_DUAL_WATCH
 	// dual watch, one side on the APRS frequency: every hop off it is a retune
-	radio_req_t watch = { RREQ_SCAN, RSCAN_DUAL, 1 };
+	radio_req_t watch = { .type = RREQ_SCAN, .arg = RSCAN_DUAL, .arg2 = 1 };
 	radio_sm_request(&sm, &watch, now);
 	int starts = pcm.starts;
 	run(3000);

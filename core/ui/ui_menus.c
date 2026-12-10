@@ -28,6 +28,9 @@
 #endif
 #include "radio/tones.h"
 #include "radio/sigtone.h"
+#if CONFIG_SMARTSCAN
+#include "radio/scan.h"
+#endif
 #include "radio/mic_gain.h"
 #include "radio/ref_trim.h"
 #include "radio/radio_am.h"
@@ -92,7 +95,7 @@ static bool hub_has_last(void)
 }
 
 // Keep numbers fixed even when a feature or the whole submenu is unavailable.
-enum { CUSTOM_PAGER_RX = 1, CUSTOM_P25 = 2, CUSTOM_PAGER_TX = 3, CUSTOM_WATERFALL = 4, CUSTOM_ACARS = 5, CUSTOM_SYSTEM_STATS = 6 };
+enum { CUSTOM_PAGER_RX = 1, CUSTOM_P25 = 2, CUSTOM_PAGER_TX = 3, CUSTOM_WATERFALL = 4, CUSTOM_ACARS = 5, CUSTOM_SYSTEM_STATS = 6, CUSTOM_SMARTSCAN = 7 };
 
 static bool custom_tool_shown(uint16_t slot)
 {
@@ -119,6 +122,9 @@ static bool custom_tool_shown(uint16_t slot)
 #if CONFIG_SYSTEM_STATS
 	case CUSTOM_SYSTEM_STATS: return true;
 #endif
+#if CONFIG_SMARTSCAN
+	case CUSTOM_SMARTSCAN: return true;
+#endif
 	default: return false;
 	}
 }
@@ -126,14 +132,14 @@ static bool custom_tool_shown(uint16_t slot)
 static uint16_t custom_count(void)
 {
 	uint16_t n = 0;
-	for (uint16_t slot = 1; slot <= CUSTOM_SYSTEM_STATS; ++slot)
+	for (uint16_t slot = 1; slot <= CUSTOM_SMARTSCAN; ++slot)
 		if (custom_tool_shown(slot)) ++n;
 	return n;
 }
 
 static uint16_t custom_row(uint16_t row)
 {
-	for (uint16_t slot = 1; slot <= CUSTOM_SYSTEM_STATS; ++slot)
+	for (uint16_t slot = 1; slot <= CUSTOM_SMARTSCAN; ++slot)
 		if (custom_tool_shown(slot) && row-- == 0) return slot;
 	return 0;
 }
@@ -6790,10 +6796,14 @@ static const ui_scr_def_t tools_screen = {
 	.count = tools_count, .item = tools_item, .select = tools_select,
 };
 
-#if CONFIG_POCSAG || CONFIG_P25_DISCOVERY || CONFIG_ACARS || CONFIG_WATERFALL || CONFIG_PAGER_TX
+#if CONFIG_POCSAG || CONFIG_P25_DISCOVERY || CONFIG_ACARS || CONFIG_WATERFALL || CONFIG_PAGER_TX || CONFIG_SMARTSCAN
 // The radio task still arbitrates ownership. Report the current owner before submitting a new start.
 static const char *receiver_owner_name(void)
 {
+#if CONFIG_SMARTSCAN
+	if (ui_view()->scan == SCAN_SMART)
+		return "SmartScan";
+#endif
 #if CONFIG_POCSAG
 	pager_status_t pager;
 	radio_pager_status(&pager);
@@ -7838,6 +7848,129 @@ static const ui_scr_def_t system_details_screen = {
 };
 #endif
 
+#if CONFIG_SMARTSCAN
+enum { SMART_RUN, SMART_ZONES, SMART_TIMEOUT, SMART_INTERVAL, SMART_ROWS };
+static const uint8_t smart_minutes[] = { 1, 2, SMARTSCAN_DEFAULT_MINUTES, 10, 15, 30, 60 };
+static const uint8_t smart_intervals[] = { 1, 2, SMARTSCAN_DEFAULT_INTERVAL, 8, 16 };
+static uint8_t smart_time_index, smart_interval_index;
+static smartscan_cfg_t smart_settings;
+static uint32_t smart_codeplug_serial;
+static bool smart_zones_initialized;
+
+void ui_smartscan_reset(void)
+{
+	smart_time_index = smart_interval_index = 2;
+	smart_zones_initialized = false;
+}
+
+static uint16_t smart_zones_count(void)
+{
+	uint16_t count = codeplug_zone_count();
+	return count > CODEPLUG_ZONES_MAX ? CODEPLUG_ZONES_MAX : count;
+}
+
+static bool smart_zone_checked(uint16_t z)
+{
+	return (smart_settings.zones[z / 8u] & (1u << (z % 8u))) != 0;
+}
+
+static uint16_t smart_checked_count(void)
+{
+	uint16_t checked = 0;
+	for (uint16_t z = 0; z < smart_zones_count(); z++)
+		checked += smart_zone_checked(z);
+	return checked;
+}
+
+static void smart_menu_enter(void)
+{
+	uint32_t serial = codeplug_serial();
+	if (!smart_zones_initialized || smart_codeplug_serial != serial) {
+		uint16_t zone = ui_view()->zone_index;
+		memset(smart_settings.zones, 0, sizeof smart_settings.zones);
+		if (zone < smart_zones_count())
+			smart_settings.zones[zone / 8u] |= (uint8_t)(1u << (zone % 8u));
+		smart_codeplug_serial = serial;
+		smart_zones_initialized = true;
+	}
+}
+
+static uint16_t smart_menu_count(void) { return SMART_ROWS; }
+
+static void smart_menu_item(uint16_t row, ui_item_t *it)
+{
+	static const tr_id_t labels[] = { TRN(SMARTSCAN_ROW_RUN, "Scanning"), TRN(TITLE_ZONES, "Zones"),
+		TRN(SMARTSCAN_ROW_TIMEOUT, "Hot timeout (min)"), TRN(SMARTSCAN_ROW_INTERVAL, "Hot check interval") };
+	str_copy(it->label, sizeof it->label, tr(labels[row]));
+	sbuf_t b;
+	sb_init(&b, it->value, sizeof it->value);
+	switch (row) {
+	case SMART_RUN:
+		sb_str(&b, ui_view()->scan == SCAN_SMART ? TR(VALUE_ON, "On") :
+			ui_view()->smartscan_failed ? TR(PAGER_FAILED, "Failed") : TR(VALUE_OFF, "Off"));
+		break;
+	case SMART_ZONES: sb_u32(&b, smart_checked_count(), 1); break;
+	case SMART_TIMEOUT: sb_u32(&b, smart_minutes[smart_time_index], 1); break;
+	case SMART_INTERVAL: sb_u32(&b, smart_intervals[smart_interval_index], 1); break;
+	}
+}
+
+static void smart_menu_select(uint16_t row, bool hold)
+{
+	(void)hold;
+	if (ui_view()->scan == SCAN_SMART) {
+		if (row == SMART_RUN)
+			radio_req_scan(RSCAN_CANCEL);
+		return;
+	}
+	switch (row) {
+	case SMART_RUN:
+		if (!smart_checked_count()) {
+			ui_toast(TR(SMARTSCAN_TOAST_ZONES, "Select at least one zone"));
+		} else if (!receiver_in_use()) {
+			smart_settings.hot_minutes = smart_minutes[smart_time_index];
+			smart_settings.hot_interval = smart_intervals[smart_interval_index];
+			if (!radio_req_smartscan(&smart_settings))
+				ui_toast(TR(SMARTSCAN_TOAST_BUSY, "Radio busy"));
+		}
+		break;
+	case SMART_ZONES: ui_push(SCR_SMARTSCAN_ZONES, 0); break;
+	case SMART_TIMEOUT:
+		smart_time_index = (uint8_t)((smart_time_index + 1u) % (sizeof smart_minutes / sizeof smart_minutes[0]));
+		break;
+	case SMART_INTERVAL:
+		smart_interval_index = (uint8_t)((smart_interval_index + 1u) %
+			(sizeof smart_intervals / sizeof smart_intervals[0]));
+		break;
+	}
+}
+
+static void smart_zones_item(uint16_t row, ui_item_t *it)
+{
+	char name[CODEPLUG_NAME_LEN + 1];
+	if (codeplug_zone_name(row, name))
+		str_copy(it->label, sizeof it->label, name);
+	str_copy(it->value, sizeof it->value, smart_zone_checked(row) ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off"));
+}
+
+static void smart_zones_select(uint16_t row, bool hold)
+{
+	(void)hold;
+	if (row < smart_zones_count())
+		smart_settings.zones[row / 8u] ^= (uint8_t)(1u << (row % 8u));
+}
+
+static const ui_scr_def_t smartscan_screen = {
+	.name = "smartscan", .flags = SF_LIST | SF_FIELD, .prefix = TRX(SMARTSCAN_TITLE, "SmartScan"),
+	.enter = smart_menu_enter, .count = smart_menu_count, .item = smart_menu_item, .select = smart_menu_select,
+};
+
+static const ui_scr_def_t smartscan_zones_screen = {
+	.name = "smartscan-zones", .flags = SF_LIST | SF_FIELD, .prefix = TRN(TITLE_ZONES, "Zones"),
+	.count = smart_zones_count, .item = smart_zones_item, .select = smart_zones_select,
+};
+#endif
+
 // ======================= Down Under custom tools =======================
 
 static void custom_item(uint16_t row, ui_item_t *it)
@@ -7886,6 +8019,12 @@ static void custom_item(uint16_t row, ui_item_t *it)
 		str_copy(it->label, sizeof it->label, TR(SYSTEM_STATS_TITLE, "System Stats"));
 		break;
 #endif
+#if CONFIG_SMARTSCAN
+	case CUSTOM_SMARTSCAN:
+		str_copy(it->label, sizeof it->label, tr(smartscan_screen.prefix));
+		str_copy(it->value, sizeof it->value, ui_view()->scan == SCAN_SMART ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off"));
+		break;
+#endif
 	default: break;
 	}
 }
@@ -7911,6 +8050,9 @@ static void custom_select(uint16_t row, bool hold)
 #endif
 #if CONFIG_SYSTEM_STATS
 	case CUSTOM_SYSTEM_STATS: ui_push(SCR_SYSTEM_STATS, 0); break;
+#endif
+#if CONFIG_SMARTSCAN
+	case CUSTOM_SMARTSCAN: ui_push(SCR_SMARTSCAN, 0); break;
 #endif
 	default: break;
 	}
@@ -9619,6 +9761,10 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 	[SCR_MESSAGE_READ] = &message_read_screen,
 	[SCR_RECENT] = &recent_screen, [SCR_ZONES] = &channels_screen, [SCR_ZONE] = &zone_screen,
 	[SCR_CUSTOM_TOOLS] = &custom_tools_screen,
+#if CONFIG_SMARTSCAN
+	[SCR_SMARTSCAN] = &smartscan_screen,
+	[SCR_SMARTSCAN_ZONES] = &smartscan_zones_screen,
+#endif
 #if CONFIG_ACARS
 	[SCR_ACARS] = &acars_screen, [SCR_ACARS_MESSAGE] = &acars_message_screen,
 	[SCR_ACARS_DIAG] = &acars_diag_screen,

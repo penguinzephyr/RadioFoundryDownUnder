@@ -136,10 +136,11 @@ without its label, for the cursor's steps. With 1024 channels a key took 0.34 s 
 | Home | `home` | start, long BACK from anywhere |
 | Quick settings | `quick` | QUICK (`*`), or long SELECT on a radio without a QUICK key |
 | Hub | `hub` | SELECT on Home: 1 Contacts, 2 Messages, 3 Recent, 4 Zones, 5 Channels, 6 Tools, 7 Settings, 8 Custom Tools when a custom tool is available (0 Last caller on a radio without CONTEXT) |
-| Custom Tools | `custom-tools` | Hub 8. Pager RX is 1 and P25 Site Finder is 2 when the build and board support them. Pager TX is 3 when `CONFIG_PAGER_TX` and a compatible raw-air provider are available. Waterfall is 4 with `CONFIG_WATERFALL` and an RSSI-capable receiver. ACARS RX is 5 with `CONFIG_ACARS` and an AM audio tap. System Stats is 6 with `CONFIG_SYSTEM_STATS`. Hidden tools keep their numbers reserved. Starting a tool while another owns the receiver names that tool in a toast. |
+| Custom Tools | `custom-tools` | Hub 8. Pager RX is 1 and P25 Site Finder is 2 when the build and board support them. Pager TX is 3 when `CONFIG_PAGER_TX` and a compatible raw-air provider are available. Waterfall is 4 with `CONFIG_WATERFALL` and an RSSI-capable receiver. ACARS RX is 5 with `CONFIG_ACARS` and an AM audio tap. System Stats is 6 with `CONFIG_SYSTEM_STATS`. SmartScan is 7 with `CONFIG_SMARTSCAN`. Hidden tools keep their numbers reserved. Starting a tool while another owns the receiver names that tool in a toast. |
 | Waterfall | `waterfall`, `waterfall-plot` | Custom Tools 4. Set center and span, then start the sweep. OK pauses or resumes, BACK restores the selected channel. |
 | ACARS RX | `acars`, `acars-message` | Custom Tools 5 shows On while listening and Off otherwise. Cycle regional presets and toggle Receive only. While active, Home shows the receive inbox with a green ACARS indicator. Read or acknowledge messages from Home or Messages. |
 | ACARS diagnostics | `acars-diagnostics` | Custom Tools 5 → Diagnostics. Shows the [ACARS receive counters](acars.md) without changing the receive session. |
+| SmartScan | `smartscan`, `smartscan-zones` | Custom Tools 7. Toggle scanning, choose zones, and set the hot timeout and check interval. |
 | Find | `find` | a digit on Home |
 | Actions | `actions` | CONTEXT (`#`) on a person, a talkgroup, the last caller, a message |
 | Recent | `recent` | Hub 3 |

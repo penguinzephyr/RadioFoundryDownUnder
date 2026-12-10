@@ -5003,6 +5003,136 @@ static void scan_publish(radio_sm_t *sm)
 	}
 }
 
+#if CONFIG_SMARTSCAN
+// Only the radio task uses this session state. Keep it out of the hot radio view and task stack.
+static struct {
+	smartscan_cfg_t cfg;
+	zone_t zone_cache;
+	struct {
+		uint32_t heard_ms;
+		uint16_t number;
+		uint8_t zone, pos;
+	} hot[SMARTSCAN_HOT_MAX];
+	uint8_t seen[(CODEPLUG_CHANNELS_MAX + 7u) / 8u];
+	uint8_t skipped[(CODEPLUG_CHANNELS_MAX + 7u) / 8u];
+	uint16_t origin_zone, cache_index, next_zone, next_pos;
+	uint8_t hot_next, normal_stops;
+} smart RFOUNDRY_COLD_RAM;
+
+static const zone_t *smart_zone(radio_sm_t *sm, uint16_t index)
+{
+	if (sm->view.zone_index == index)
+		return &sm->zone;
+	if (smart.cache_index == index)
+		return &smart.zone_cache;
+	smart.cache_index = UINT16_MAX;
+	if (!read_zone(index, &smart.zone_cache))
+		return NULL;
+	smart.cache_index = index;
+	return &smart.zone_cache;
+}
+
+static bool smart_bit(const uint8_t *bits, uint16_t index)
+{
+	return (bits[index / 8u] & (1u << (index % 8u))) != 0;
+}
+
+static void smart_set(uint8_t *bits, uint16_t index)
+{
+	bits[index / 8u] |= (uint8_t)(1u << (index % 8u));
+}
+
+static bool smart_skipped(uint16_t number)
+{
+	return number == 0 || number > CODEPLUG_CHANNELS_MAX || smart_bit(smart.skipped, number - 1u);
+}
+
+static bool smart_tune(radio_sm_t *sm, uint16_t zi, const zone_t *zone, uint16_t pos, uint32_t now_ms)
+{
+	channel_t ch;
+	uint16_t number = zone->channels[pos];
+	if (smart_skipped(number) || !channel_read(number, &ch) || ch.scan_skip || !scan_listens(&ch, number))
+		return false;
+	set_zone(sm, zi, zone);
+	set_channel(sm, pos, &ch);
+	tune(sm, now_ms);
+	return true;
+}
+
+static bool smart_step(radio_sm_t *sm, uint32_t now_ms)
+{
+	if (smart.normal_stops >= smart.cfg.hot_interval) {
+		smart.normal_stops = 0;
+		for (unsigned n = 0; n < SMARTSCAN_HOT_MAX; n++) {
+			unsigned i = smart.hot_next;
+			smart.hot_next = (uint8_t)((i + 1u) % SMARTSCAN_HOT_MAX);
+			uint16_t number = smart.hot[i].number;
+			if (!number)
+				continue;
+			if (now_ms - smart.hot[i].heard_ms >= smart.cfg.hot_minutes * 60000u) {
+				smart.hot[i].number = 0;
+				continue;
+			}
+			if (number == sm->view.channel_number || smart_skipped(number))
+				continue;
+			uint16_t zi = smart.hot[i].zone, pos = smart.hot[i].pos;
+			const zone_t *zone = smart_zone(sm, zi);
+			if (zone && pos < zone->count && zone->channels[pos] == number &&
+			    smart_tune(sm, zi, zone, pos, now_ms))
+				return true;
+		}
+	}
+	// Finish the current sweep and allow a fresh sweep after clearing its duplicate-channel map.
+	uint16_t zones = codeplug_zone_count();
+	if (zones > CODEPLUG_ZONES_MAX)
+		zones = CODEPLUG_ZONES_MAX;
+	for (unsigned n = 0; n <= zones; n++) {
+		if (smart.next_zone >= zones) {
+			smart.next_zone = 0;
+			memset(smart.seen, 0, sizeof smart.seen);
+		}
+		uint16_t zi = smart.next_zone;
+		const zone_t *zone = smart_bit(smart.cfg.zones, zi) ? smart_zone(sm, zi) : NULL;
+		while (zone && smart.next_pos < zone->count) {
+			uint16_t pos = smart.next_pos++;
+			uint16_t number = zone->channels[pos];
+			if (smart_skipped(number) || smart_bit(smart.seen, number - 1u))
+				continue;
+			smart_set(smart.seen, number - 1u);
+			if (smart_tune(sm, zi, zone, pos, now_ms)) {
+				smart.normal_stops++;
+				return true;
+			}
+		}
+		smart.next_zone++;
+		smart.next_pos = 0;
+	}
+	return false;
+}
+
+static void smart_heard(radio_sm_t *sm, uint32_t now_ms)
+{
+	uint16_t number = sm->view.channel_number;
+	unsigned replace = 0;
+	uint32_t oldest = 0;
+	for (unsigned i = 0; i < SMARTSCAN_HOT_MAX; i++) {
+		if (smart.hot[i].number == number) {
+			replace = i;
+			break;
+		}
+		uint32_t age = smart.hot[i].number ? now_ms - smart.hot[i].heard_ms : UINT32_MAX;
+		if (age > oldest) {
+			oldest = age;
+			replace = i;
+		}
+	}
+	smart.hot[replace].number = number;
+	smart.hot[replace].heard_ms = now_ms;
+	smart.hot[replace].zone = (uint8_t)sm->view.zone_index;
+	smart.hot[replace].pos = (uint8_t)sm->view.zone_pos;
+}
+#endif
+
 // End the scan: stay where it is, or (cancel) go back to where it started
 static void scan_stop(radio_sm_t *sm, bool cancel, uint32_t now_ms)
 {
@@ -5024,6 +5154,17 @@ static void scan_stop(radio_sm_t *sm, bool cancel, uint32_t now_ms)
 			if (!dual_here(sm, sm->dual_sel)) {
 				dual_tune(sm, sm->dual_sel, now_ms);	// dual watch: back on the selected channel
 			}
+#if CONFIG_SMARTSCAN
+		} else if (kind == SCAN_SMART) {
+			uint16_t zi = smart.origin_zone;
+			const zone_t *zone = smart_zone(sm, zi);
+			channel_t ch;
+			if (zone && sc->origin_pos < zone->count && channel_read(zone->channels[sc->origin_pos], &ch)) {
+				set_zone(sm, zi, zone);
+				set_channel(sm, sc->origin_pos, &ch);
+				tune(sm, now_ms);
+			}
+#endif
 		} else if (kind == SCAN_VFO) {
 			if (sm->view.ch.rx_hz != sc->origin_hz) {
 				vfo_set_hz(sm, sc->origin_hz);
@@ -5068,6 +5209,10 @@ static int scan_twin_pos(const radio_sm_t *sm, uint16_t fm, uint16_t from)
 {
 	for (uint16_t pos = from; pos < sm->zone.count; pos++) {
 		channel_t ch;
+#if CONFIG_SMARTSCAN
+		if (sm->scan.kind == SCAN_SMART && smart_skipped(sm->zone.channels[pos]))
+			continue;
+#endif
 		if (pos == fm || scan_pos_skipped(&sm->scan, pos) || !channel_read(sm->zone.channels[pos], &ch) ||
 		    ch.scan_skip || ch.rx_hz != sm->view.ch.rx_hz || !scan_listens(&ch, sm->zone.channels[pos])) {
 			continue;
@@ -5089,7 +5234,7 @@ static int scan_twin_pos(const radio_sm_t *sm, uint16_t fm, uint16_t from)
 static bool scan_mixed(radio_sm_t *sm, uint8_t was, scan_act_t act, bool heard, uint32_t now_ms)
 {
 	scan_t *sc = &sm->scan;
-	if (sc->kind != SCAN_ZONE) {
+	if (sc->kind != SCAN_ZONE && sc->kind != SCAN_SMART) {
 		return false;
 	}
 	if (sm->scan_twin_fm != SCAN_NO_POS) {
@@ -5136,6 +5281,13 @@ static bool scan_step(radio_sm_t *sm, uint32_t now_ms)
 			return false;
 		}
 		dual_busy_set(sm, (uint8_t)(sm->view.dual_busy & ~(1u << sm->dual_at)));	// the watch hears it itself now
+#if CONFIG_SMARTSCAN
+	} else if (sc->kind == SCAN_SMART) {
+		if (!smart_step(sm, now_ms)) {
+			scan_stop(sm, true, now_ms);
+			return false;
+		}
+#endif
 	} else if (sc->kind == SCAN_VFO) {
 		uint32_t hz = scan_next_hz(sc, sm->view.ch.rx_hz, sm->view.vfo_step_hz);
 		if (hz == 0 || !board_in_band(hz, false)) {
@@ -5234,6 +5386,46 @@ static void scan_start(radio_sm_t *sm, uint8_t kind, uint32_t lo_hz, uint32_t hi
 	activity(sm, now_ms);
 	scan_step(sm, now_ms);
 }
+
+#if CONFIG_SMARTSCAN
+static void smart_start(radio_sm_t *sm, const smartscan_cfg_t *cfg, uint32_t now_ms)
+{
+	if (sm->view.vfo || !sm->have_channels || !codeplug_zone_count() || scan_on(&sm->scan) ||
+	    codeplug_kind_trunked(sm->view.ch.kind) || sm->power_off_req
+#if CONFIG_SFR
+	    || sm->sfr_rpt
+#endif
+	) {
+		sm->view.smartscan_failed = true;
+		changed(sm);
+		return;
+	}
+	sm->view.smartscan_failed = false;
+	memset(&smart, 0, sizeof smart);
+	smart.cfg = *cfg;
+	if (cfg->hot_minutes == 0 || cfg->hot_minutes > 60)
+		smart.cfg.hot_minutes = SMARTSCAN_DEFAULT_MINUTES;
+	if (cfg->hot_interval == 0 || cfg->hot_interval > 16)
+		smart.cfg.hot_interval = SMARTSCAN_DEFAULT_INTERVAL;
+	smart.origin_zone = sm->view.zone_index;
+	smart.cache_index = UINT16_MAX;
+
+	scan_cfg_t scan_cfg;
+	scan_config(sm, SCAN_SMART, &scan_cfg);
+	scan_cfg.priority = false;
+	if (scan_cfg.resume == SCAN_RESUME_STOP)
+		scan_cfg.resume = SCAN_RESUME_CARRIER;
+	sm->scan.origin_pos = sm->view.zone_pos;
+#if CONFIG_DMR
+	sm->scan_hear_all = hear_all_on(sm);
+#endif
+	scan_begin(&sm->scan, SCAN_SMART, &scan_cfg, now_ms);
+	if (!scan_step(sm, now_ms)) {
+		sm->view.smartscan_failed = true;
+		changed(sm);
+	}
+}
+#endif
 
 // Dual watch on ref[0] and ref[1], ref[sel] selected. Asked again with the same pair: only the selection changes. A
 // new pair keeps the receiver where it is (a call it holds too) if that channel is still one of the two, else it
@@ -5502,6 +5694,10 @@ static void scan_service(radio_sm_t *sm, const radio_status_t *st, uint32_t now_
 		scan_publish(sm);
 		return;
 	}
+#if CONFIG_SMARTSCAN
+	if (sc->kind == SCAN_SMART && active && (sc->phase == SCAN_PH_HOLD || act == SCAN_ACT_STOP))
+		smart_heard(sm, now_ms);
+#endif
 	switch (act) {
 	case SCAN_ACT_NEXT:
 		scan_step(sm, now_ms);
@@ -5568,6 +5764,15 @@ static void scan_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms
 		}
 		break;
 	case RSCAN_NUISANCE:
+#if CONFIG_SMARTSCAN
+		if (sm->scan.kind == SCAN_SMART && !smart_skipped(sm->view.channel_number)) {
+			smart_set(smart.skipped, sm->view.channel_number - 1u);
+			if (sm->scan.skipped < UINT8_MAX)
+				sm->scan.skipped++;
+			scan_step(sm, now_ms);
+			break;
+		}
+#endif
 		if (scan_on(&sm->scan) && !dual_running(sm)) {	// dual watch: both channels were picked
 			bool ok = sm->scan.kind == SCAN_VFO ? scan_nuisance_hz(&sm->scan, sm->view.ch.rx_hz)
 				: scan_nuisance_pos(&sm->scan, sm->view.zone_pos);
@@ -8466,6 +8671,10 @@ static uint32_t zone_sum(const radio_sm_t *sm)
 
 static void reload(radio_sm_t *sm, uint32_t now_ms)
 {
+#if CONFIG_SMARTSCAN
+	if (sm->scan.kind == SCAN_SMART)
+		scan_stop(sm, false, now_ms);
+#endif
 	settings_t *st = &st_copy;
 	roam_cancel(sm, now_ms);	// back to the site the search started from first
 	settings_read(st);
@@ -8675,7 +8884,7 @@ static bool detour_return(radio_sm_t *sm, uint8_t why, uint32_t now_ms)
 	// The scan or dual watch the detour stopped, started again from home once the check above saw home
 	if (h->scan_kind == SCAN_DUAL) {
 		dual_start(sm, h->dual, h->dual_sel, now_ms);
-	} else if (h->scan_kind != SCAN_OFF) {
+	} else if (h->scan_kind != SCAN_OFF && h->scan_kind != SCAN_SMART) {
 		scan_start(sm, h->scan_kind, h->scan_lo_hz, h->scan_hi_hz, now_ms);
 	}
 #endif
@@ -10248,6 +10457,16 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 	case RREQ_RELOAD: reload_request(sm, busy, now_ms); break;
 #if CONFIG_SCAN
 	case RREQ_SCAN: scan_request(sm, req, now_ms); break;
+#if CONFIG_SMARTSCAN
+	case RREQ_SMARTSCAN:
+		if (!busy && !sm->ptt)
+			smart_start(sm, &req->smartscan, now_ms);
+		else {
+			sm->view.smartscan_failed = true;
+			changed(sm);
+		}
+		break;
+#endif
 #if CONFIG_DUAL_WATCH
 	case RREQ_DUAL: dual_request(sm, req, now_ms); break;
 #endif

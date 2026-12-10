@@ -173,6 +173,30 @@ so (the debug link's `dual.both`).
 `ui_svc_receivers()` is 2 on such a radio, and `ui_svc_dual_rx(pane)` reports each pane's own receiver while the
 second one has its channel: the dual watch screens then show a call on each pane at once.
 
+
+### SmartScan
+
+`CONFIG_SMARTSCAN=y` adds **Custom Tools → 7 SmartScan**. It uses the regular scan engine's
+settle, dwell, signal qualification, and resume behavior. The normal sweep visits the selected
+zones in codeplug order, once per channel number per sweep. Unreadable, skipped, and trunked
+channels are excluded. Mixed-mode candidates on one frequency are checked within the current zone.
+
+A signal that holds the scan marks its channel hot. Continued or renewed reception refreshes its
+last-heard time. After the configured number of normal stops, SmartScan inserts one eligible hot
+stop in round-robin order. The normal cursor continues where it left off. The hot list remembers
+up to 24 channel numbers and replaces the least recently heard entry when full. A hot channel
+expires at the configured timeout and stays in the normal sweep.
+
+The default timeout is five minutes and the default interval is four normal stops. If the normal
+scan resume preference is **Stop**, SmartScan uses **Carrier** resume instead, so it can revisit
+traffic. Nuisance skip excludes a channel number for the session, including its hot revisits.
+The SmartScan menu stops the scan and returns to the starting channel. The ordinary scan controls
+retain their stop and talkback behavior. Leaving the menu keeps SmartScan running. Codeplug reloads
+end the session because zone and channel positions can change.
+
+Zone choices and timing options stay in RAM for the current power-on session. The current
+zone is selected on first open and after a codeplug edit. Each scan starts with an empty hot list.
+
 ## 3. FM transmit extras
 
 ### 3.1 Busy channel lockout and TX inhibit

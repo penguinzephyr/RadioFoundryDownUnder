@@ -211,6 +211,7 @@ typedef enum {
 	RREQ_ACARS_CLEAR,
 	RREQ_ACARS,		// receive on arg Hz, zero stops
 	RREQ_WATERFALL,		// center/step, center 0 stops, -1 toggles pause
+	RREQ_SMARTSCAN,
 	// New request types go above
 
 	RREQ_COUNT		// KEEP LAST: sizes req_flags[] (radio_sm.c)
@@ -236,6 +237,9 @@ typedef struct {
 	uint8_t type;		// radio_req_type_t
 	int32_t arg;
 	uint32_t arg2;
+#if CONFIG_SMARTSCAN
+	smartscan_cfg_t smartscan;
+#endif
 } radio_req_t;
 
 #if CONFIG_DMR
