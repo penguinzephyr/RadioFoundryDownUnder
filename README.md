@@ -18,6 +18,7 @@ enabled in your build and supported by its hardware.
 | **3 Pager TX** | Composes and sends a POCSAG text page directly from the radio. Set the recipient RIC, frequency, baud rate, and transmit power. Defaults to 439.9875 MHz, 1200 baud, and the lowest power. | `CONFIG_AIR_RAW=y CONFIG_PAGER_TX=y` |
 | **4 Waterfall** (experimental) | Plots received signal strength over time across a selectable center frequency and span. Brighter marks indicate stronger signals. Press **OK** to pause or resume. | `CONFIG_WATERFALL=y` |
 | **5 ACARS RX** (experimental) | Decodes VHF aircraft ACARS messages using regional frequency presets. Defaults to Australia at 131.550 MHz. Read messages on Home while listening or in Messages. | `CONFIG_ACARS=y` |
+| **6 System Stats** | Shows CPU load, heap and codeplug usage, uptime, last reset, and battery readings. Open Details for storage, stack, and modem counters. | `CONFIG_SYSTEM_STATS=y` |
 
 If a tool already owns the receiver, the radio shows a message such as **Receiver in use: Pager RX**.
 Stop the active tool or exit its scan screen before starting another. See the [operating guide](docs/user/10-messages-and-signaling.md)
@@ -38,12 +39,12 @@ for the controls and inbox behavior.
 
 ### Build with Custom Tools
 
-With the DM-32UV toolchain installed, build this checkout with all five tools enabled. See the
+With the DM-32UV toolchain installed, build this checkout with all six tools enabled. See the
 [build guide](docs/dev/building.md) for toolchain and Docker setup.
 
 ```sh
 make BOARD=dm32 CONFIG_POCSAG=y CONFIG_P25_DISCOVERY=y \
-    CONFIG_AIR_RAW=y CONFIG_PAGER_TX=y CONFIG_WATERFALL=y CONFIG_ACARS=y
+    CONFIG_AIR_RAW=y CONFIG_PAGER_TX=y CONFIG_WATERFALL=y CONFIG_ACARS=y CONFIG_SYSTEM_STATS=y
 ```
 
 ## About the base firmware

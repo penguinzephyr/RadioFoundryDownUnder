@@ -190,7 +190,7 @@ endif
 endif
 # The task table behind the debug link's tasks view (core/app is always globbed): only with its switch, which also
 # turns on the kernel's trace hooks in the platforms' FreeRTOSConfig.h
-ifneq ($(CONFIG_TASK_STACKS),y)
+ifeq ($(filter y,$(CONFIG_TASK_STACKS) $(CONFIG_SYSTEM_STATS)),)
 APP_SRC := $(filter-out core/app/task_stack.c,$(APP_SRC))
 endif
 # The idle task's watchdog feed (core/app is always globbed): only with its switch, which also turns on the idle hook in

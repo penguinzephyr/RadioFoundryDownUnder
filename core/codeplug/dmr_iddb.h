@@ -18,6 +18,10 @@
 bool dmr_iddb_init(void);
 // Records in the database, 0 if none
 uint32_t dmr_iddb_count(void);
+#if CONFIG_SYSTEM_STATS
+// Bytes occupied by the database and total usable bytes in its flash regions.
+void dmr_iddb_space(uint32_t *used, uint32_t *total);
+#endif
 // The header's format byte of the database in use ('N', 'n', 'C' or another, open-firmware-cps.md 7.5), 0 if none
 char dmr_iddb_format(void);
 // The text for an ID ("callsign name [city ...]", trailing spaces trimmed), cut to len - 1 characters. False if the

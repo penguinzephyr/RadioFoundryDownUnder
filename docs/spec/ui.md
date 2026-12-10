@@ -136,7 +136,7 @@ without its label, for the cursor's steps. With 1024 channels a key took 0.34 s 
 | Home | `home` | start, long BACK from anywhere |
 | Quick settings | `quick` | QUICK (`*`), or long SELECT on a radio without a QUICK key |
 | Hub | `hub` | SELECT on Home: 1 Contacts, 2 Messages, 3 Recent, 4 Zones, 5 Channels, 6 Tools, 7 Settings, 8 Custom Tools when a custom tool is available (0 Last caller on a radio without CONTEXT) |
-| Custom Tools | `custom-tools` | Hub 8. Pager RX is 1 and P25 Site Finder is 2 when the build and board support them. Pager TX is 3 when `CONFIG_PAGER_TX` and a compatible raw-air provider are available. Waterfall is 4 with `CONFIG_WATERFALL` and an RSSI-capable receiver. ACARS RX is 5 with `CONFIG_ACARS` and an AM audio tap. Hidden tools keep their numbers reserved. Starting a tool while another owns the receiver names that tool in a toast. |
+| Custom Tools | `custom-tools` | Hub 8. Pager RX is 1 and P25 Site Finder is 2 when the build and board support them. Pager TX is 3 when `CONFIG_PAGER_TX` and a compatible raw-air provider are available. Waterfall is 4 with `CONFIG_WATERFALL` and an RSSI-capable receiver. ACARS RX is 5 with `CONFIG_ACARS` and an AM audio tap. System Stats is 6 with `CONFIG_SYSTEM_STATS`. Hidden tools keep their numbers reserved. Starting a tool while another owns the receiver names that tool in a toast. |
 | Waterfall | `waterfall`, `waterfall-plot` | Custom Tools 4. Set center and span, then start the sweep. OK pauses or resumes, BACK restores the selected channel. |
 | ACARS RX | `acars`, `acars-message` | Custom Tools 5 shows On while listening and Off otherwise. Cycle regional presets and toggle Receive only. While active, Home shows the receive inbox with a green ACARS indicator. Read or acknowledge messages from Home or Messages. |
 | ACARS diagnostics | `acars-diagnostics` | Custom Tools 5 → Diagnostics. Shows the [ACARS receive counters](acars.md) without changing the receive session. |
@@ -767,3 +767,28 @@ HIL: `tests/hil/test_ui.py` (`tests/hil/README.md`) replays the main sequences o
   PTT then talks to it once, and the radio follows it for a reply window (the reply time setting, else the
   codeplug's hang time) before going back to the channel's talk target. A channel change, the call ending outside
   the window, Reply cancel or a new manual target end it.
+
+
+## System Stats
+
+Build with `CONFIG_SYSTEM_STATS=y`. In the hub, open **8 Custom Tools → 6 System Stats**
+(`system-stats`). The read-only list refreshes once a second while open.
+
+| Reading | Measurement |
+|---|---|
+| CPU load | Percentage of ticks that interrupted a task other than idle during the last full second. Interrupt work can be attributed to the interrupted task. |
+| RAM heap used | Allocated FreeRTOS bytes, including allocator overhead, as a percentage of usable heap. Static RAM is outside this measure. |
+| Channel slots used | Occupied slots as a percentage of writable codeplug channel capacity. |
+| Uptime | Hours, minutes, and seconds since the scheduler started. |
+| Last reset | The crash-log service's reset classification. Software includes commanded resets and crash restarts. |
+| Battery | Charge percentage and millivolts from the radio's battery monitor. |
+
+Open **Details** (`system-details`) for free heap, largest contiguous free heap block, lowest free heap
+since boot, and the task with the lowest free stack since it started. It also shows zone and contact slot
+occupancy, ID database byte occupancy and record count, transmit modem stalls, lost interrupt requests,
+and DMR voice transmit and receive underruns. The housekeeping task samples the details when the page is
+opened. Reopen it to take a fresh sample. The transmit underrun row follows the current radio view.
+
+A dash means a reading is unavailable or its sample is pending. Slot occupancy requires a writable
+codeplug. ID database occupancy uses the room available to the loaded format, or the standard layout
+when no database is loaded. Modem interrupt counters are available only on boards that report them.

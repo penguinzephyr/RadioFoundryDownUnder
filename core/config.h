@@ -369,6 +369,9 @@
 #ifndef CONFIG_WATERFALL
 #define CONFIG_WATERFALL		0
 #endif
+#ifndef CONFIG_SYSTEM_STATS
+#define CONFIG_SYSTEM_STATS		0
+#endif
 #ifndef CONFIG_PAGER_TX
 #define CONFIG_PAGER_TX		0
 #endif

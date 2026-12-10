@@ -83,6 +83,28 @@ def test_acars_pcm_tap(home):
             r.press("ok")
 
 
+@pytest.mark.feature("system_stats")
+def test_system_stats_opens_from_custom_tools(home):
+    r = home
+    if "SYSTEM_STATS" not in r.features():
+        skip("not_built", "System Stats is disabled")
+    r.press("ok")
+    r.press("8")
+    wait_screen(r, "custom-tools")
+    r.press("6")
+    wait_screen(r, "system-stats")
+    assert int(ui(r)["ui.count"]) == 7
+    for _ in range(6):
+        r.press("down")
+    r.press("ok")
+    wait_screen(r, "system-details")
+    assert int(ui(r)["ui.count"]) == 13
+    r.press("back")
+    wait_screen(r, "system-stats")
+    r.press("back")
+    wait_screen(r, "custom-tools")
+
+
 @pytest.mark.feature("ui_navigation")
 def test_keys_move_the_channel(home):
     r = home

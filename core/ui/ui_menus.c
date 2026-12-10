@@ -23,6 +23,9 @@
 #include "dmr/dmrDataService.h"
 #include "config.h"
 #include "hal_time.h"
+#if CONFIG_SYSTEM_STATS
+#include "hal_crash.h"
+#endif
 #include "radio/tones.h"
 #include "radio/sigtone.h"
 #include "radio/mic_gain.h"
@@ -89,7 +92,7 @@ static bool hub_has_last(void)
 }
 
 // Keep numbers fixed even when a feature or the whole submenu is unavailable.
-enum { CUSTOM_PAGER_RX = 1, CUSTOM_P25 = 2, CUSTOM_PAGER_TX = 3, CUSTOM_WATERFALL = 4, CUSTOM_ACARS = 5 };
+enum { CUSTOM_PAGER_RX = 1, CUSTOM_P25 = 2, CUSTOM_PAGER_TX = 3, CUSTOM_WATERFALL = 4, CUSTOM_ACARS = 5, CUSTOM_SYSTEM_STATS = 6 };
 
 static bool custom_tool_shown(uint16_t slot)
 {
@@ -113,6 +116,9 @@ static bool custom_tool_shown(uint16_t slot)
 #if CONFIG_ACARS
 	case CUSTOM_ACARS: return radio_acars_available();
 #endif
+#if CONFIG_SYSTEM_STATS
+	case CUSTOM_SYSTEM_STATS: return true;
+#endif
 	default: return false;
 	}
 }
@@ -120,14 +126,14 @@ static bool custom_tool_shown(uint16_t slot)
 static uint16_t custom_count(void)
 {
 	uint16_t n = 0;
-	for (uint16_t slot = 1; slot <= CUSTOM_ACARS; ++slot)
+	for (uint16_t slot = 1; slot <= CUSTOM_SYSTEM_STATS; ++slot)
 		if (custom_tool_shown(slot)) ++n;
 	return n;
 }
 
 static uint16_t custom_row(uint16_t row)
 {
-	for (uint16_t slot = 1; slot <= CUSTOM_ACARS; ++slot)
+	for (uint16_t slot = 1; slot <= CUSTOM_SYSTEM_STATS; ++slot)
 		if (custom_tool_shown(slot) && row-- == 0) return slot;
 	return 0;
 }
@@ -7651,6 +7657,187 @@ static const ui_scr_def_t acars_diag_screen = {
 };
 #endif
 
+#if CONFIG_SYSTEM_STATS
+enum { STATS_CPU, STATS_HEAP, STATS_CHANNELS, STATS_UPTIME, STATS_RESET, STATS_BATTERY, STATS_DETAILS, STATS_ROWS };
+static ui_system_stats_t system_stats;
+static ui_system_details_t system_details;
+static bool details_requested;
+
+static uint16_t system_stats_count(void)
+{
+	ui_svc_system_stats(&system_stats);
+	return STATS_ROWS;
+}
+
+static void stats_percent(sbuf_t *b, uint32_t used, uint32_t total)
+{
+	if (total) {
+		// ID database partitions can be large, so widen before scaling.
+		sb_u32(b, (uint32_t)(((uint64_t)used * 100u + total / 2u) / total), 1);
+		sb_chr(b, '%');
+	} else
+		sb_str(b, "--");
+}
+
+static void stats_bytes(sbuf_t *b, uint32_t bytes)
+{
+	sb_u32(b, bytes, 1);
+	sb_str(b, " B");
+}
+
+static void system_stats_item(uint16_t row, ui_item_t *it)
+{
+	static const tr_id_t labels[] = {
+		TRN(SYSTEM_STATS_CPU, "CPU load"), TRN(SYSTEM_STATS_HEAP, "RAM heap used"),
+		TRN(SYSTEM_STATS_CHANNELS, "Channel slots used"), TRN(SYSTEM_STATS_UPTIME, "Uptime"),
+		TRN(SYSTEM_STATS_RESET, "Last reset"), TRN(SYSTEM_STATS_BATTERY, "Battery"),
+		TRN(SYSTEM_STATS_DETAILS, "Details"),
+	};
+	static const tr_id_t reset[] = {
+		[CRASH_RESET_POWER] = TRN(SYSTEM_RESET_POWER, "Power on"),
+		[CRASH_RESET_SOFTWARE] = TRN(SYSTEM_RESET_SOFTWARE, "Software"),
+		[CRASH_RESET_WATCHDOG] = TRN(SYSTEM_RESET_WATCHDOG, "Watchdog"),
+		[CRASH_RESET_BROWNOUT] = TRN(SYSTEM_RESET_BROWNOUT, "Low voltage"),
+		[CRASH_RESET_PIN] = TRN(SYSTEM_RESET_PIN, "Reset pin"),
+		[CRASH_RESET_WARM] = TRN(SYSTEM_RESET_WARM, "Warm restart"),
+	};
+	str_copy(it->label, sizeof it->label, tr(labels[row]));
+	sbuf_t b;
+	sb_init(&b, it->value, sizeof it->value);
+
+	switch (row) {
+	case STATS_CPU:
+		stats_percent(&b, system_stats.cpu_busy, system_stats.cpu_busy == UI_SYSTEM_CPU_PENDING ? 0 : 100);
+		break;
+	case STATS_HEAP: stats_percent(&b, system_stats.heap_used, system_stats.heap_total); break;
+	case STATS_CHANNELS: stats_percent(&b, system_stats.channels_used, system_stats.channels_total); break;
+	case STATS_UPTIME:
+		sb_u32(&b, system_stats.uptime_s / 3600u, 2);
+		sb_chr(&b, ':');
+		sb_u32(&b, system_stats.uptime_s / 60u % 60u, 2);
+		sb_chr(&b, ':');
+		sb_u32(&b, system_stats.uptime_s % 60u, 2);
+		break;
+	case STATS_RESET:
+		if (system_stats.reset_cause && system_stats.reset_cause < sizeof reset / sizeof reset[0])
+			sb_str(&b, tr(reset[system_stats.reset_cause]));
+		else
+			sb_str(&b, "--");
+		break;
+	case STATS_BATTERY:
+		if (ui_view()->battery_mv) {
+			stats_percent(&b, ui_view()->battery_pct, 100);
+			sb_chr(&b, ' ');
+			sb_u32(&b, ui_view()->battery_mv, 1);
+			sb_str(&b, " mV");
+		} else
+			sb_str(&b, "--");
+		break;
+	case STATS_DETAILS: break;
+	}
+}
+
+static void system_stats_select(uint16_t row, bool hold)
+{
+	(void)hold;
+	if (row == STATS_DETAILS)
+		ui_push(SCR_SYSTEM_DETAILS, 0);
+}
+
+enum { DETAIL_HEAP_FREE, DETAIL_HEAP_MAX, DETAIL_HEAP_MIN, DETAIL_TASK, DETAIL_STACK,
+       DETAIL_ZONES, DETAIL_CONTACTS, DETAIL_IDDB, DETAIL_IDS, DETAIL_STALLS, DETAIL_PENDING,
+       DETAIL_TX_UNDERRUNS, DETAIL_RX_UNDERRUNS, DETAIL_ROWS };
+
+static void system_details_enter(void) { details_requested = ui_svc_system_details_request(); }
+
+static uint16_t system_details_count(void)
+{
+	if (!details_requested)
+		details_requested = ui_svc_system_details_request();
+	ui_svc_system_details(&system_details);
+	return DETAIL_ROWS;
+}
+
+static void system_details_item(uint16_t row, ui_item_t *it)
+{
+	static const tr_id_t labels[] = {
+		TRN(SYSTEM_DETAILS_HEAP_FREE, "Free heap"), TRN(SYSTEM_DETAILS_HEAP_MAX, "Largest free block"),
+		TRN(SYSTEM_STATS_HEAP_MIN, "Min. free heap"), TRN(SYSTEM_DETAILS_TASK, "Tightest task"),
+		TRN(SYSTEM_DETAILS_STACK, "Min. free stack"), TRN(SYSTEM_DETAILS_ZONES, "Zone slots used"),
+		TRN(SYSTEM_DETAILS_CONTACTS, "Contact slots used"), TRN(SYSTEM_DETAILS_IDDB, "ID database used"),
+		TRN(SYSTEM_DETAILS_IDS, "DMR ID records"), TRN(SYSTEM_DETAILS_STALLS, "Modem TX stalls"),
+		TRN(SYSTEM_DETAILS_PENDING, "Lost IRQ requests"), TRN(SYSTEM_DETAILS_TX, "Voice TX underruns"),
+		TRN(SYSTEM_DETAILS_RX, "Voice RX underruns"),
+	};
+	str_copy(it->label, sizeof it->label, tr(labels[row]));
+	sbuf_t b;
+	sb_init(&b, it->value, sizeof it->value);
+	const ui_system_details_t *d = &system_details;
+	if (!d->ready) {
+		sb_str(&b, "--");
+		return;
+	}
+
+	switch (row) {
+	case DETAIL_HEAP_FREE: stats_bytes(&b, d->heap_free); break;
+	case DETAIL_HEAP_MAX: stats_bytes(&b, d->heap_largest); break;
+	case DETAIL_HEAP_MIN: stats_bytes(&b, d->heap_min_free); break;
+	case DETAIL_TASK:
+		sb_str(&b, d->stack_task[0] ? d->stack_task : "--");
+		break;
+	case DETAIL_STACK:
+		if (d->stack_task[0])
+			stats_bytes(&b, d->stack_free);
+		else
+			sb_str(&b, "--");
+		break;
+	case DETAIL_ZONES: stats_percent(&b, d->zones_used, d->zones_total); break;
+	case DETAIL_CONTACTS: stats_percent(&b, d->contacts_used, d->contacts_total); break;
+	case DETAIL_IDDB: stats_percent(&b, d->iddb_used, d->iddb_total); break;
+	case DETAIL_IDS:
+		if (d->iddb_total)
+			sb_u32(&b, d->iddb_records, 1);
+		else
+			sb_str(&b, "--");
+		break;
+	case DETAIL_STALLS:
+	case DETAIL_PENDING:
+		if (d->modem_available)
+			sb_u32(&b, row == DETAIL_STALLS ? d->modem_stalls : d->modem_stuck, 1);
+		else
+			sb_str(&b, "--");
+		break;
+	case DETAIL_TX_UNDERRUNS:
+#if CONFIG_DMR
+		if (d->voice_available) {
+			sb_u32(&b, ui_view()->dmr.underruns, 1);
+			break;
+		}
+#endif
+		sb_str(&b, "--");
+		break;
+	case DETAIL_RX_UNDERRUNS:
+		if (d->voice_available)
+			sb_u32(&b, d->rx_underruns, 1);
+		else
+			sb_str(&b, "--");
+		break;
+	}
+}
+
+static const ui_scr_def_t system_stats_screen = {
+	.name = "system-stats", .flags = SF_LIST | SF_FIELD,
+	.prefix = TRN(SYSTEM_STATS_TITLE, "System Stats"),
+	.count = system_stats_count, .item = system_stats_item, .select = system_stats_select,
+};
+
+static const ui_scr_def_t system_details_screen = {
+	.name = "system-details", .flags = SF_LIST | SF_FIELD,
+	.prefix = TRN(SYSTEM_STATS_DETAILS, "Details"),
+	.enter = system_details_enter, .count = system_details_count, .item = system_details_item,
+};
+#endif
+
 // ======================= Down Under custom tools =======================
 
 static void custom_item(uint16_t row, ui_item_t *it)
@@ -7694,6 +7881,11 @@ static void custom_item(uint16_t row, ui_item_t *it)
 			TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off"));
 		break;
 #endif
+#if CONFIG_SYSTEM_STATS
+	case CUSTOM_SYSTEM_STATS:
+		str_copy(it->label, sizeof it->label, TR(SYSTEM_STATS_TITLE, "System Stats"));
+		break;
+#endif
 	default: break;
 	}
 }
@@ -7716,6 +7908,9 @@ static void custom_select(uint16_t row, bool hold)
 #endif
 #if CONFIG_ACARS
 	case CUSTOM_ACARS: ui_push(SCR_ACARS, 0); break;
+#endif
+#if CONFIG_SYSTEM_STATS
+	case CUSTOM_SYSTEM_STATS: ui_push(SCR_SYSTEM_STATS, 0); break;
 #endif
 	default: break;
 	}
@@ -9430,6 +9625,10 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 #endif
 #if CONFIG_WATERFALL
 	[SCR_WATERFALL] = &waterfall_screen, [SCR_WATERFALL_PLOT] = &waterfall_plot_screen,
+#endif
+#if CONFIG_SYSTEM_STATS
+	[SCR_SYSTEM_STATS] = &system_stats_screen,
+	[SCR_SYSTEM_DETAILS] = &system_details_screen,
 #endif
 #if CONFIG_PAGER_TX
 	[SCR_PAGER_TX] = &pager_tx_screen,

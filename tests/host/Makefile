@@ -2035,11 +2035,13 @@ run-hrc-pcm: hrc7000PcmTest
 
 # Combined feature navigation preview.
 uiSimCustomTools: uiSim.c $(UIDEPS) $(CJK)
-	$(CC) $(UIFLAGS) -DCONFIG_ACARS=1 -DCONFIG_AM_RX=1 -DCONFIG_WATERFALL=1 -DCONFIG_AIR_RAW=1 -DCONFIG_PAGER_TX=1 -DCONFIG_POCSAG=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_DISCOVERY=1 -DCONFIG_SATELLITE_TLE=1 -o $@ uiSim.c $(UIAPP) $(CJK) -lz
+	$(CC) $(UIFLAGS) -DCONFIG_SYSTEM_STATS=1 -DCONFIG_ACARS=1 -DCONFIG_AM_RX=1 -DCONFIG_WATERFALL=1 -DCONFIG_AIR_RAW=1 -DCONFIG_PAGER_TX=1 -DCONFIG_POCSAG=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_DISCOVERY=1 -DCONFIG_SATELLITE_TLE=1 -o $@ uiSim.c $(UIAPP) $(CJK) -lz
 uiFlowTestCustomTools: uiFlowTest.c $(UIDEPS)
-	$(CC) $(UIFLAGS) -DCONFIG_ACARS=1 -DCONFIG_AM_RX=1 -DCONFIG_WATERFALL=1 -DCONFIG_AIR_RAW=1 -DCONFIG_PAGER_TX=1 -DCONFIG_POCSAG=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_DISCOVERY=1 -DCONFIG_SATELLITE_TLE=1 -o $@ uiFlowTest.c $(UIAPP) -lz
+	$(CC) $(UIFLAGS) -DCONFIG_SYSTEM_STATS=1 -DCONFIG_ACARS=1 -DCONFIG_AM_RX=1 -DCONFIG_WATERFALL=1 -DCONFIG_AIR_RAW=1 -DCONFIG_PAGER_TX=1 -DCONFIG_POCSAG=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_DISCOVERY=1 -DCONFIG_SATELLITE_TLE=1 -o $@ uiFlowTest.c $(UIAPP) -lz
 
 ui-gallery-custom-tools: uiSimCustomTools
+	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'ok 8 6 down down down down down down ok expect:screen=system-details' --out $(ROOT)/docs/ux/screens/240x320i10x5/system_details.png
+	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'ok 8 6 expect:screen=system-stats' --out $(ROOT)/docs/ux/screens/240x320i10x5/system_stats.png
 	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'p25 ok down down down down down down down expect:screen=hub' --out $(ROOT)/docs/ux/screens/240x320i10x5/custom_tools_hub.png
 	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'waterfall p25 ok 8 expect:screen=custom-tools' --out $(ROOT)/docs/ux/screens/240x320i10x5/custom_tools.png
 	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'dlvfo:446100000 dlmode:fm ok 8 3 expect:screen=pager-tx' --out $(ROOT)/docs/ux/screens/240x320i10x5/pager_tx.png

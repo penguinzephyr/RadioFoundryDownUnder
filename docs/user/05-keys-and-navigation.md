@@ -140,3 +140,15 @@ Short messages ("toasts") appear in the hint row for about two seconds. A toast 
 something isn't available. A long toast takes a second line above the hint row and isn't cut short. Banners announce
 events (a message, a call alert, a radio check result) for eight seconds. While a
 banner about a message or a call alert is up, **#** opens what it is about. **Back** on Home hides it.
+
+
+## System Stats
+
+On a build with `CONFIG_SYSTEM_STATS=y`, press **OK → 8 Custom Tools → 6 System Stats**.
+The page shows estimated CPU load, task heap and channel-slot usage, uptime, last reset reason, and
+battery charge and voltage. Open **Details** for heap fragmentation, task stack headroom, zone, contact,
+and ID database usage, and DMR modem and audio counters. Reopen **Details** to refresh its snapshot.
+Press **Back** to return. See the [measurement definitions](../spec/ui.md#system-stats).
+
+<img src="../ux/screens/240x320i10x5/system_stats.png" width="200" alt="System Stats showing CPU, heap, and battery readings">
+<img src="../ux/screens/240x320i10x5/system_details.png" width="200" alt="System Stats Details showing heap and stack headroom and codeplug usage">

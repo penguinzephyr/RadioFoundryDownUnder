@@ -4058,6 +4058,141 @@ msgid "Decoded blocks"
 msgstr "Bloques decodificados"
 
 #: core/ui/ui_menus.c
+msgctxt "SYSTEM_STATS_CPU"
+msgid "CPU load"
+msgstr "Carga de CPU"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_STATS_HEAP"
+msgid "RAM heap used"
+msgstr "Heap RAM usado"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_STATS_CHANNELS"
+msgid "Channel slots used"
+msgstr "Canales ocupados"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_STATS_UPTIME"
+msgid "Uptime"
+msgstr "Tiempo activo"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_STATS_RESET"
+msgid "Last reset"
+msgstr "Último reinicio"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_STATS_BATTERY"
+msgid "Battery"
+msgstr "Batería"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_STATS_DETAILS"
+msgid "Details"
+msgstr "Detalles"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_RESET_POWER"
+msgid "Power on"
+msgstr "Encendido"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_RESET_SOFTWARE"
+msgid "Software"
+msgstr "Software"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_RESET_WATCHDOG"
+msgid "Watchdog"
+msgstr "Vigilancia"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_RESET_BROWNOUT"
+msgid "Low voltage"
+msgstr "Baja tensión"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_RESET_PIN"
+msgid "Reset pin"
+msgstr "Pin de reinicio"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_RESET_WARM"
+msgid "Warm restart"
+msgstr "Reinicio en caliente"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_HEAP_FREE"
+msgid "Free heap"
+msgstr "Heap libre"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_HEAP_MAX"
+msgid "Largest free block"
+msgstr "Mayor bloque libre"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_STATS_HEAP_MIN"
+msgid "Min. free heap"
+msgstr "Heap libre mín."
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_TASK"
+msgid "Tightest task"
+msgstr "Pila más ajustada"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_STACK"
+msgid "Min. free stack"
+msgstr "Pila libre mín."
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_ZONES"
+msgid "Zone slots used"
+msgstr "Zonas ocupadas"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_CONTACTS"
+msgid "Contact slots used"
+msgstr "Contactos ocupados"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_IDDB"
+msgid "ID database used"
+msgstr "Base de ID usada"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_IDS"
+msgid "DMR ID records"
+msgstr "Registros ID DMR"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_STALLS"
+msgid "Modem TX stalls"
+msgstr "Bloqueos TX del módem"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_PENDING"
+msgid "Lost IRQ requests"
+msgstr "Interrupciones perdidas"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_TX"
+msgid "Voice TX underruns"
+msgstr "Faltas de audio TX"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_DETAILS_RX"
+msgid "Voice RX underruns"
+msgstr "Faltas de audio RX"
+
+#: core/ui/ui_menus.c
+msgctxt "SYSTEM_STATS_TITLE"
+msgid "System Stats"
+msgstr "Estado del sistema"
+
+#: core/ui/ui_menus.c
 msgctxt "CUSTOM_TOOLS_HINT"
 msgid "OK open  Back"
 msgstr "OK abrir  Atrás"
