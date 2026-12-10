@@ -5,6 +5,12 @@
 
 [English](README.md) · **简体中文**
 
+> [!WARNING]
+> **本分支仅在宝锋 DM-32UV（数字版）上测试过。**
+>
+> 此警告适用于 RadioFoundry Down Under 分支。刷机前请核对电台的确切型号。
+> **刷机风险自负。本固件可能导致电台变砖。刷坏了，坏掉的两半都归你。**
+
 中文网站与中文固件由 BG2LNY 贡献。
 
 **RadioFoundry Down Under** 是 [RadioFoundry](https://github.com/RadioFoundry/RadioFoundry) 的分支，增加了寻呼、P25 站点发现、信号监测、ACARS 接收、系统诊断和自适应扫描功能。基础固件由 [RadioFoundry 作者](AUTHORS) 开发，采用 [MIT 许可证](LICENSE)。

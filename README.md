@@ -2,6 +2,12 @@
 
 **English** · [简体中文](README.zh.md)
 
+> [!WARNING]
+> **TESTED ONLY ON THE BAOFENG DM-32UV (DIGITAL VERSION).**
+>
+> This warning applies to the RadioFoundry Down Under fork. Verify the exact model before flashing.
+> **FLASH AT YOUR OWN RISK. This firmware can brick your radio. If it breaks your radio, you get to keep both pieces.**
+
 **RadioFoundry Down Under** is a fork of [RadioFoundry](https://github.com/RadioFoundry/RadioFoundry).
 It adds on-radio tools for POCSAG paging, P25 control channel discovery, signal monitoring, ACARS reception,
 system diagnostics, and adaptive scanning. The base firmware is the work of the [RadioFoundry authors](AUTHORS)
