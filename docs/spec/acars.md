@@ -3,7 +3,7 @@
 
 # Experimental VHF ACARS RX
 
-Synthetic audio tests cover framing and decoding. Over-the-air reception is still experimental.
+Host tests cover framing and decoding, including filtered audio with a DC offset. Over-the-air reception is still experimental.
 On-radio troubleshooting has observed a working PCM tap with no frame syncs, so successful live decoding
 is not yet established.
 
@@ -36,7 +36,8 @@ ACARS owns the receiver while Receive only is on. A preset change retunes it wit
 Turn Receive only off to give the original channel back. The core blocks transmit during reception and delays
 restoring the channel if PTT is held. ACARS uses no transmit operations, cloud relay, or inbox storage in flash.
 
-The audio decoder resamples 8 kHz PCM to 9.6 kHz and checks four symbol timing phases. It chooses between the
+The audio decoder removes slow DC drift and resamples 8 kHz PCM to 19.2 kHz with a windowed-sinc interpolator.
+It checks eight symbol timing phases. It chooses between the
 1200 and 2400 Hz tone hypotheses per bit. A 1200 Hz symbol flips the previous bit and a 2400 Hz symbol repeats
 it. Character sync resolves the initial bit polarity. The decoder deduplicates copies accepted by different
 timing phases. Host tests use synthesized differential MSK audio to check text and no-text blocks, a lost
@@ -55,7 +56,7 @@ The on-radio view refreshes after each second of audio received and immediately 
 |---|---|
 | `acars.pcm_samples` | PCM samples delivered to the decoder. A working 8 kHz tap adds about 8,000 per second. |
 | `acars.pcm_peak` | Largest absolute PCM sample since tuning, in ADC counts as delivered by the tap. |
-| `acars.syncs` | Character sync matches across all four timing phases. Noise can cause matches. |
+| `acars.syncs` | Character sync matches across all eight timing phases. Noise can cause matches. |
 | `acars.parity_errors`, `acars.crc_errors` | Candidate blocks rejected for odd parity or a bad block check sequence. |
 | `acars.format_errors` | Candidate blocks rejected for an unexpected marker after the header or excess length. |
 | `acars.decoded` | Blocks accepted into the inbox, after deduplication. |

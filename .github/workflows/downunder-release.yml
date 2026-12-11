@@ -21,7 +21,7 @@ jobs:
       - name: Verify the release tag
         run: |
           set -euo pipefail
-          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?(-dev\.[1-9][0-9]*)?$ ]]
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+(\.[0-9]+)?(-dev\.?[1-9][0-9]*)?$ ]]
           git merge-base --is-ancestor HEAD refs/remotes/origin/downunder
       - name: Check out submodules
         run: tools/checkout-submodules.sh
@@ -71,7 +71,7 @@ jobs:
             gh release upload "$GITHUB_REF_NAME" rfoundry_dm32.bin SHA256SUMS LICENSE --clobber
           else
             release_flags=()
-            if [[ "$GITHUB_REF_NAME" == *-dev.* ]]; then
+            if [[ "$GITHUB_REF_NAME" == *-dev* ]]; then
               release_flags+=(--prerelease)
             fi
             gh release create "$GITHUB_REF_NAME" rfoundry_dm32.bin SHA256SUMS LICENSE \

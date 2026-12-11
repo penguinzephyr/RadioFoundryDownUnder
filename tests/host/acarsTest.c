@@ -26,7 +26,7 @@ static uint16_t checksum(const uint8_t *p, unsigned n)
 	return lsb;
 }
 
-static void burst(acars_rx_t *rx, const char *text, double phase, bool corrupt, bool bad_parity, uint8_t suffix)
+static void burst(acars_rx_t *rx, const char *text, double phase, bool corrupt, bool bad_parity, uint8_t suffix, bool distorted)
 {
 	static const uint8_t header[] = { '2', '.', 'V', 'H', 'T', 'E', 'S', 'T', 0x06, 'Q', '0', 'A' };
 	uint8_t bytes[32 + ACARS_HEADER_SIZE + ACARS_TEXT_MAX + 4];
@@ -61,6 +61,7 @@ static void burst(acars_rx_t *rx, const char *text, double phase, bool corrupt, 
 	int16_t pcm[79];
 	unsigned used = 0;
 	uint32_t noise = 7;
+	int filtered = 0;
 	for (unsigned i = 0; i * 3u / 10u < n * 8u; i++) {
 		unsigned bit = i * 3u / 10u;
 		while (prev < bit) {
@@ -74,8 +75,12 @@ static void burst(acars_rx_t *rx, const char *text, double phase, bool corrupt, 
 		bool same = current_bit == previous_bit;
 		double fraction = (double)(i * 3u % 10u) / 10.0;
 		noise = noise * 1664525u + 1013904223u;
-		pcm[used++] = (int16_t)(6000 * sin(phase + fraction * pi * (same ? 2.0 : 1.0)) +
-					(int)((noise >> 24) & 127u) - 64);
+		int sample = (int)(6000 * sin(phase + fraction * pi * (same ? 2.0 : 1.0)));
+		if (distorted) {
+			filtered += (sample - filtered) / 2;
+			sample = filtered + 9000;
+		}
+		pcm[used++] = (int16_t)(sample + (int)((noise >> 24) & 127u) - 64);
 		if (used == sizeof pcm / sizeof pcm[0]) {
 			acars_rx_samples(rx, pcm, used);
 			used = 0;
@@ -94,7 +99,7 @@ int main(void)
 	acars_message_t m;
 	for (unsigned phase = 0; phase < 12; phase++) {
 		acars_rx_reset(&rx);
-		burst(&rx, "SYNTHETIC TEST", phase * 0.51, false, false, phase & 1u ? 0x17 : 0x03);
+		burst(&rx, "SYNTHETIC TEST", phase * 0.51, false, false, phase & 1u ? 0x17 : 0x03, false);
 		assert(rx.next_id == phase + 1u);
 		assert(rx.stats.samples && rx.stats.pcm_peak && rx.stats.syncs && rx.stats.decoded == 1);
 		assert(acars_message(&rx, 0, false, &m));
@@ -104,16 +109,16 @@ int main(void)
 	assert(rx.count == ACARS_INBOX_SIZE && !acars_message(&rx, 1, true, &m));
 	acars_rx_reset(&rx);
 	assert(!rx.stats.samples && !rx.stats.pcm_peak && !rx.stats.syncs && !rx.stats.decoded);
-	burst(&rx, "BAD CRC", 0.2, true, false, 0x03);
+	burst(&rx, "BAD CRC", 0.2, true, false, 0x03, false);
 	assert(rx.next_id == 12 && rx.stats.crc_errors && !rx.stats.decoded);
 	acars_rx_reset(&rx);
-	burst(&rx, "BAD PARITY", 1.7, false, true, 0x03);
+	burst(&rx, "BAD PARITY", 1.7, false, true, 0x03, false);
 	assert(rx.next_id == 12 && rx.stats.parity_errors && !rx.stats.decoded);
 	char maximum[ACARS_TEXT_MAX + 1];
 	memset(maximum, 'A', ACARS_TEXT_MAX);
 	maximum[ACARS_TEXT_MAX] = 0;
 	acars_rx_reset(&rx);
-	burst(&rx, maximum, 0.8, false, false, 0x03);
+	burst(&rx, maximum, 0.8, false, false, 0x03, false);
 	assert(acars_message(&rx, 13, true, &m) && !strcmp(m.text, maximum));
 	assert(rx.unread == ACARS_INBOX_SIZE && m.unread);
 	acars_ack(&rx, m.id);
@@ -122,9 +127,13 @@ int main(void)
 	acars_ack(&rx, 0);
 	assert(rx.unread == 0 && rx.count == ACARS_INBOX_SIZE);
 	acars_rx_reset(&rx);
-	burst(&rx, NULL, 0, false, false, 0x03);
+	burst(&rx, NULL, 0, false, false, 0x03, false);
 	assert(acars_message(&rx, 14, true, &m) && !strcmp(m.label, "Q0") && !m.text[0]);
 	acars_clear(&rx);
 	assert(rx.count == 0 && rx.unread == 0 && !acars_message(&rx, 0, false, &m));
+	acars_rx_reset(&rx);
+	burst(&rx, "FILTERED AM TAP WITH DC OFFSET", 0, false, false, 0x03, true);
+	assert(rx.stats.decoded == 1 && acars_message(&rx, 0, false, &m));
+	assert(!strcmp(m.text, "FILTERED AM TAP WITH DC OFFSET"));
 	puts("acarsTest: passed");
 }

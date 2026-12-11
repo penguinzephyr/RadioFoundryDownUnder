@@ -72,7 +72,7 @@ make BOARD=dm32 CONFIG_POCSAG=y CONFIG_P25_DISCOVERY=y \
 The image is written to `build/dm32/rfoundry_dm32.bin`.
 
 Version tags such as `v0.1` on `downunder` build the same configuration in GitHub Actions.
-Development tags such as `v0.2-dev.1` build the same firmware and publish it as a GitHub prerelease.
+Development tags such as `v0.2.2-dev1` build the same firmware and publish it as a GitHub prerelease.
 Download the codec-free DM-32UV image and its SHA-256 checksum from the fork's Releases page.
 The radio displays the build commit at startup.
 

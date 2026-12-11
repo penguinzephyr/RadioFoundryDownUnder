@@ -112,29 +112,47 @@ static void symbol(acars_rx_t *rx, acars_lane_t *lane, bool same)
 	}
 }
 
-// Resampled to four samples per bit. For a sinusoid, a + c = 2*cos(w)*b.
-// Compare the two tone hypotheses over both three-sample windows without estimating carrier phase.
-static void symbol_sample(acars_rx_t *rx, int16_t audio)
+// Check eight phases per bit. Take every other sample for the tone decision:
+// a + c = 2*cos(w)*b for a sinusoid at 9.6 kHz.
+static void symbol_sample(acars_rx_t *rx, int32_t audio)
 {
-	rx->audio[rx->sample_pos] = audio;
-	rx->sample_pos = (uint8_t)((rx->sample_pos + 1u) & 3u);
-	if (rx->sample_count < 4u && ++rx->sample_count < 4u)
+	rx->audio[rx->sample_pos] = (int16_t)(audio / 16);
+	rx->sample_pos = (uint8_t)((rx->sample_pos + 1u) & 7u);
+	if (rx->sample_count < 7u && ++rx->sample_count < 7u)
 		return;
-	unsigned p = rx->sample_pos;
-	int a = rx->audio[p] / 16;
-	int b = rx->audio[(p + 1u) & 3u] / 16;
-	int c = rx->audio[(p + 2u) & 3u] / 16;
-	int d = rx->audio[(p + 3u) & 3u] / 16;
+	unsigned p = (rx->sample_pos + 1u) & 7u;
+	int a = rx->audio[p];
+	int b = rx->audio[(p + 2u) & 7u];
+	int c = rx->audio[(p + 4u) & 7u];
+	int d = rx->audio[(p + 6u) & 7u];
 	int x = a + c, y = b + d;	// 2400 Hz: 2*cos(pi/2) = 0
 	int u = x - 181 * b / 128, v = y - 181 * c / 128;	// 1200 Hz: 2*cos(pi/4)
 	symbol(rx, &rx->lane[p], x * x + y * y < u * u + v * v);
 }
 
+// 8 kHz to 19.2 kHz. Each row is an eight-tap Hann-windowed sinc at delay 3 + phase/12,
+// normalized to unity DC gain in Q14. Linear interpolation attenuates the 2400 Hz tone disproportionately.
+static const int16_t interp[12][8] = {
+	{ 0, 0, 0, 16384, 0, 0, 0, 0 },
+	{ -54, 303, -1033, 16175, 1289, -375, 79, 0 },
+	{ -85, 523, -1796, 15565, 2803, -803, 180, -3 },
+	{ -95, 659, -2291, 14584, 4495, -1257, 298, -9 },
+	{ -91, 716, -2535, 13289, 6306, -1702, 422, -21 },
+	{ -76, 705, -2557, 11736, 8167, -2096, 542, -37 },
+	{ -57, 642, -2396, 10003, 10003, -2396, 642, -57 },
+	{ -37, 542, -2096, 8167, 11736, -2557, 705, -76 },
+	{ -21, 422, -1702, 6308, 13287, -2535, 716, -91 },
+	{ -9, 298, -1257, 4493, 14586, -2291, 659, -95 },
+	{ -3, 180, -803, 2803, 15565, -1796, 523, -85 },
+	{ 0, 79, -375, 1288, 16176, -1033, 303, -54 },
+};
+
 void acars_rx_reset(acars_rx_t *rx)
 {
 	memset(rx->lane, 0, sizeof rx->lane);
 	rx->phase = rx->sample_pos = rx->sample_count = 0;
-	rx->have_previous = false;
+	rx->history_pos = rx->history_count = 0;
+	rx->dc = 0;
 	rx->stats = (acars_stats_t){0};
 	rx->last_at = 0u - ACARS_DUP_SAMPLES;
 }
@@ -147,17 +165,20 @@ void acars_rx_samples(acars_rx_t *rx, const int16_t *samples, size_t count)
 		unsigned magnitude = next < 0 ? (unsigned)-(int32_t)next : (unsigned)next;
 		if (magnitude > rx->stats.pcm_peak)
 			rx->stats.pcm_peak = (uint16_t)magnitude;
-		if (rx->have_previous) {
-			// 8 to 9.6 kHz: output positions advance by five sixths of an input sample.
-			while (rx->phase < 6u) {
-				int audio = rx->previous + ((int)next - rx->previous) * rx->phase / 6;
-				symbol_sample(rx, (int16_t)audio);
-				rx->phase += 5u;
-			}
-			rx->phase -= 6u;
+		// AM taps can carry a baseline offset. Remove it below the tone band.
+		rx->dc += ((int32_t)next * 256 - rx->dc) / 32;
+		rx->history[rx->history_pos] = (int32_t)next - rx->dc / 256;
+		rx->history_pos = (rx->history_pos + 1u) & 7u;
+		if (rx->history_count < 8u && ++rx->history_count < 8u)
+			continue;
+		while (rx->phase < 12u) {
+			int32_t audio = 0;
+			for (unsigned i = 0; i < 8; i++)
+				audio += rx->history[(rx->history_pos + i) & 7u] * interp[rx->phase][i];
+			symbol_sample(rx, audio / 16384);
+			rx->phase += 5u;
 		}
-		rx->previous = next;
-		rx->have_previous = true;
+		rx->phase -= 12u;
 	}
 }
 

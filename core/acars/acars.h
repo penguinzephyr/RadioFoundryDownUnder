@@ -36,14 +36,15 @@ typedef struct {
 } acars_stats_t;
 
 typedef struct {
-	acars_lane_t lane[4];
+	acars_lane_t lane[8];
 	acars_message_t inbox[ACARS_INBOX_SIZE];
 	acars_stats_t stats;
 	uint32_t last_at;
 	uint16_t next_id, last_crc;
 	uint8_t count, unread, next, phase, sample_pos, sample_count;
-	int16_t previous, audio[4];
-	bool have_previous;
+	int16_t audio[8];
+	int32_t dc, history[8];
+	uint8_t history_pos, history_count;
 } acars_rx_t;
 
 // Reset symbol timing and framing after tuning, keeping previously decoded messages.
