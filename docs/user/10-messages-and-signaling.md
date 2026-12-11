@@ -215,6 +215,12 @@ and the lowest power.
 Choose **Send page**, check the settings, then choose **Transmit**. The radio returns to its selected channel after the
 page. **Transmitted** means the modem finished the burst. There is no delivery acknowledgment.
 
+## Receiver handoff
+
+Pager RX, P25 Site Finder, Waterfall, and ACARS RX can start from a conventional digital channel. They pause its
+reception and restore it when you exit. An idle DMR repeater role resumes when the tool releases the receiver.
+Wait for an active transmission to end before starting a tool.
+
 ## P25 Site Finder
 
 On builds with the optional P25 discovery feature, open **Custom Tools > P25 Site Finder** from a normal FM, DMR or

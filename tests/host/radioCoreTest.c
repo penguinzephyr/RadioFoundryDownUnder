@@ -12911,6 +12911,8 @@ static void test_discovery(void)
 {
 	setup_codeplug();
 	start();
+	req(RREQ_ZONE_POS, 3);
+	CHECK(sm.dmr_running && hw_mode == RADIO_MODE_DMR);
 	uint32_t original = sm.view.ch.rx_hz;
 	int txs = hw.tx_calls;
 	memset(&site, 0, sizeof site);
@@ -12922,7 +12924,9 @@ static void test_discovery(void)
 	site.grant_tg = 201;
 	site.grant_ch = 0x1002;
 	radio_req_t r = { .type = RREQ_P25_DISCOVERY, .arg = 419718750, .arg2 = 419731250 };
+	const int modes = hw.set_mode_calls;
 	radio_sm_request(&sm, &r, now);
+	CHECK(!sm.dmr_running && hw.set_mode_calls == modes + 2 && hw_mode == RADIO_MODE_DMR);
 	CHECK(sm.discovery_held && hw.rx_hz == 419718750u);
 	req(RREQ_PTT, 1);
 	req(RREQ_AIR_BENCH, 1);
@@ -12955,6 +12959,7 @@ static void test_discovery(void)
 	CHECK(sm.discovery_held && hw.tx_calls == txs);
 	req(RREQ_PTT, 0);
 	CHECK(!sm.discovery_held && hw.rx_hz == original && hw.tx_calls == txs);
+	CHECK(sm.dmr_running && hw_mode == RADIO_MODE_DMR);
 	p25_discovery_status(&st);
 	CHECK(!st.held && st.count == 1);
 	site.on = false;
@@ -12981,10 +12986,14 @@ static void test_pager(void)
 {
 	setup_codeplug();
 	start();
+	req(RREQ_ZONE_POS, 3);
+	CHECK(sm.dmr_running && hw_mode == RADIO_MODE_DMR);
 	uint32_t original = sm.view.ch.rx_hz;
 	int txs = hw.tx_calls;
 	radio_req_t r = { .type = RREQ_PAGER, .arg = PAGER_DEFAULT_HZ, .arg2 = 1200 };
+	const int modes = hw.set_mode_calls;
 	radio_sm_request(&sm, &r, now);
+	CHECK(!sm.dmr_running && hw.set_mode_calls == modes + 2 && hw_mode == RADIO_MODE_DMR);
 	CHECK(sm.pager_held && fake_tap_active && hw.rx_hz == PAGER_DEFAULT_HZ);
 	req(RREQ_PTT, 1);
 	radio_sm_tick(&sm, now + 10);
@@ -12995,7 +13004,20 @@ static void test_pager(void)
 	req(RREQ_PTT, 0);
 	req(RREQ_PAGER, 0);
 	CHECK(!sm.pager_held && !fake_tap_active && hw.rx_hz == original);
+	CHECK(sm.dmr_running && hw_mode == RADIO_MODE_DMR);
 	CHECK(hw.tx_calls == txs);
+
+#if CONFIG_SFR
+	chans[4].sfr_flag1 = SFR_CHANNEL_FLAG1_ENABLED;
+	chans[4].sfr_a = SFR_ROLE_RPT_STANDARD;
+	reload_channel();
+	CHECK(sm.sfr_rpt && sm.dmr_keyed && !sm.view.dmr.sfr_keyed);
+	txs = hw.tx_calls;
+	radio_sm_request(&sm, &r, now);
+	CHECK(sm.pager_held && !sm.sfr_rpt && !sm.dmr_keyed && hw.tx_calls == txs);
+	req(RREQ_PAGER, 0);
+	CHECK(!sm.pager_held && sm.sfr_rpt && sm.dmr_keyed && hw.rx_hz == original);
+#endif
 }
 #endif
 #if CONFIG_WATERFALL
@@ -13003,11 +13025,14 @@ static void test_waterfall(void)
 {
 	setup_codeplug();
 	start();
+	req(RREQ_ZONE_POS, 3);
+	CHECK(sm.dmr_running && hw_mode == RADIO_MODE_DMR);
 	const uint32_t center = 446100000u, step = WATERFALL_STEP_DEFAULT;
 	const uint32_t original = sm.view.ch.rx_hz;
 	const int txs = hw.tx_calls;
 	radio_req_t sweep = { .type = RREQ_WATERFALL, .arg = (int32_t)center, .arg2 = step };
 	radio_sm_request(&sm, &sweep, now);
+	CHECK(!sm.dmr_running && hw_mode == RADIO_MODE_FM);
 	CHECK(sm.waterfall_held && sm.view.waterfall.state == WATERFALL_SWEEPING);
 	CHECK(hw.rx_hz == center - 24u * step && sm.view.ch.rx_hz == original);
 	hw.st.rssi_dbm = -99;
@@ -13030,6 +13055,7 @@ static void test_waterfall(void)
 	CHECK(sm.waterfall_held && sm.view.waterfall.state == WATERFALL_IDLE && hw.tx_calls == txs);
 	req(RREQ_PTT, 0);
 	CHECK(!sm.waterfall_held && hw.rx_hz == original && hw.tx_calls == txs);
+	CHECK(sm.dmr_running && hw_mode == RADIO_MODE_DMR);
 
 	sweep.arg = 174000000;
 	radio_sm_request(&sm, &sweep, now);
@@ -13052,10 +13078,13 @@ static void test_acars_receiver(void)
 	setup_codeplug();
 	fake_radio.rx_am = fake_rx_am;
 	start();
+	req(RREQ_ZONE_POS, 3);
+	CHECK(sm.dmr_running && hw_mode == RADIO_MODE_DMR);
 	uint32_t original = sm.view.ch.rx_hz;
 	int tx_calls = hw.tx_calls;
 	fake_acars_reads = 0;
 	req(RREQ_ACARS, ACARS_DEFAULT_HZ);
+	CHECK(!sm.dmr_running && hw_mode == RADIO_MODE_FM);
 	CHECK(sm.acars_held && fake_acars_listening && hw.rx_hz == ACARS_DEFAULT_HZ && hw_mode == RADIO_MODE_FM);
 	sm.view.squelch = 9;
 	hw.st.noise = 120;	// speaker squelch closed
@@ -13077,6 +13106,7 @@ static void test_acars_receiver(void)
 	CHECK(sm.acars_held && !fake_acars_listening && hw.tx_calls == tx_calls);
 	req(RREQ_PTT, 0);
 	CHECK(!sm.acars_held && hw.rx_hz == original && hw.tx_calls == tx_calls);
+	CHECK(sm.dmr_running && hw_mode == RADIO_MODE_DMR);
 	req(RREQ_ACARS, 155000000);
 	CHECK(sm.view.acars_state == ACARS_FAILED && !sm.acars_held && hw.rx_hz == original);
 	fake_radio.rx_am = NULL;

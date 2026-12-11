@@ -8004,6 +8004,46 @@ static void hotspot_leave(radio_sm_t *sm, uint32_t now_ms)
 }
 #endif
 
+#if CONFIG_AIR_RAW || CONFIG_POCSAG || CONFIG_P25_DISCOVERY || CONFIG_WATERFALL || CONFIG_ACARS
+static bool tools_tx_busy(const radio_sm_t *sm)
+{
+	if (sm->ptt || sm->view.state == RS_TX)
+		return true;
+#if CONFIG_AIR
+	if (sm->air_keyed)
+		return true;
+#endif
+#if CONFIG_SFR_CWID
+	if (sm->cw_phase != CW_OFF)
+		return true;
+#endif
+#if CONFIG_SFR
+	if (sm->sfr_rpt) {
+		// The board is armed even when the repeater has no outbound burst.
+		radio_sfr_view_t v;
+		radio_sfr_get_view(&v);
+		return v.keyed;
+	}
+#endif
+#if CONFIG_DMR
+	return sm->dmr_keyed;
+#else
+	return false;
+#endif
+}
+#endif
+
+#if CONFIG_AIR_RAW || CONFIG_POCSAG || CONFIG_P25_DISCOVERY
+static void tools_raw_mode(radio_sm_t *sm)
+{
+	// The board may treat set_mode(DMR) as a no-op. Release the digital channel's modem state before raw capture.
+	if (sm->board_mode == RADIO_MODE_DMR)
+		board.radio->set_mode(RADIO_MODE_FM);
+	board.radio->set_mode(RADIO_MODE_DMR);
+	sm->board_mode = RADIO_MODE_DMR;
+}
+#endif
+
 #if CONFIG_AIR_RAW
 // --- The debug link's air interface bench (debuglink_air.h): it takes the modem as a hotspot does, and keys only
 // through here ---
@@ -8025,14 +8065,7 @@ static void bench_unkey(radio_sm_t *sm)
 static bool bench_enter(radio_sm_t *sm, uint32_t hz, bool paging, uint32_t now_ms)
 {
 	static const subtone_t none = { TONE_NONE, 0 };
-	bool keyed = false;
-#if CONFIG_AIR
-	keyed = sm->air_keyed;
-#endif
-#if CONFIG_DMR
-	keyed |= sm->dmr_keyed;
-#endif
-	if (sm->air_bench || sm->hotspot || sm->ptt || sm->view.state == RS_TX || keyed) {
+	if (sm->air_bench || sm->hotspot || tools_tx_busy(sm)) {
 		return false;
 	}
 #if CONFIG_SFR_CWID
@@ -8056,10 +8089,7 @@ static bool bench_enter(radio_sm_t *sm, uint32_t hz, bool paging, uint32_t now_m
 	if (sm->board_mode == RADIO_MODE_DMR) {
 		dmr_end(sm);	// the call stack and P25 let go of the modem
 	}
-	if (sm->board_mode != RADIO_MODE_DMR) {
-		sm->board_mode = RADIO_MODE_DMR;
-		board.radio->set_mode(RADIO_MODE_DMR);
-	}
+	tools_raw_mode(sm);
 	bool tuned = hz != 0 && board_in_band(hz, false) && board.radio->rx(hz, RADIO_BW_12K5, &none);
 	sm->air_bench = true;
 	sm->view.state = RS_IDLE;
@@ -10083,7 +10113,7 @@ static void bench_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_m
 }
 #endif
 
-#if CONFIG_P25_DISCOVERY || CONFIG_WATERFALL || CONFIG_ACARS
+#if CONFIG_POCSAG || CONFIG_P25_DISCOVERY || CONFIG_WATERFALL || CONFIG_ACARS
 // Hand the receiver to a passive session without changing the selected channel.
 static void passive_receive(radio_sm_t *sm, radio_mode_t mode, uint32_t now_ms)
 {
@@ -10101,8 +10131,15 @@ static void passive_receive(radio_sm_t *sm, radio_mode_t mode, uint32_t now_ms)
 	sm->view.bcast = sm->view.bcast_fault = false;
 #endif
 	dmr_end(sm);
-	sm->board_mode = mode;
-	board.radio->set_mode(mode);
+#if CONFIG_POCSAG || CONFIG_P25_DISCOVERY
+	if (mode == RADIO_MODE_DMR)
+		tools_raw_mode(sm);
+	else
+#endif
+	{
+		board.radio->set_mode(mode);
+		sm->board_mode = mode;
+	}
 	sm->view.state = RS_IDLE;
 	sm->view.monitor = false;
 	outputs(sm);
@@ -10130,11 +10167,8 @@ static void discovery_leave(radio_sm_t *sm, uint32_t now)
 
 static void discovery_enter(radio_sm_t *sm, uint32_t start, uint32_t end, uint32_t now)
 {
-	if (sm->discovery_held || sm->hotspot || BENCH_HELD(sm) || sm->ptt || sm->view.state == RS_TX ||
-	#if CONFIG_DMR
-	    sm->dmr_keyed ||
-#endif
-	    sm->air_keyed || codeplug_kind_trunked(sm->view.ch.kind) ||
+	if (sm->discovery_held || sm->hotspot || BENCH_HELD(sm) || tools_tx_busy(sm) ||
+	    codeplug_kind_trunked(sm->view.ch.kind) ||
 #if CONFIG_POCSAG
 	    sm->pager_held ||
 #endif
@@ -10200,39 +10234,22 @@ static void pager_leave(radio_sm_t *sm, uint32_t now_ms)
 static void pager_enter(radio_sm_t *sm, uint32_t hz, uint32_t baud, uint32_t now_ms)
 {
 	static const subtone_t none = { TONE_NONE, 0 };
-	if (sm->pager_stopping || sm->hotspot || BENCH_HELD(sm) || sm->ptt || sm->view.state == RS_TX || sm->dmr_keyed ||
+	if (sm->pager_stopping || sm->hotspot || BENCH_HELD(sm) || tools_tx_busy(sm) ||
 	    !board.baseband || !board_in_band(hz, false) || radio_listen_band(hz) ||
 	    (baud != 512 && baud != 1200 && baud != 2400)) {
 		pager_fail();
 		changed(sm);
 		return;
 	}
-	if (sm->pager_held)
-		pager_stop();
-	else {
-		aprs_rf_abort(sm, now_ms);
-		roam_cancel(sm, now_ms);
-		scan_stop(sm, false, now_ms);
-		end_reception(sm, now_ms);
-#if CONFIG_APRS_RX
-		aprs_rx_release();
-#endif
-#if CONFIG_SFR_CWID
-		cw_cancel(sm);
-#endif
-#if CONFIG_BCAST_FM
-		bcast_power(sm, false);
-		sm->view.bcast = sm->view.bcast_fault = false;
-#endif
-		dmr_end(sm);
-	}
-	// Own the modem before tuning: all keying is inhibited until the previous channel is restored.
+	// Own the modem before tuning so other requests cannot use it until the channel is restored.
+	bool retune = sm->pager_held;
 	sm->pager_held = true;
-	sm->board_mode = RADIO_MODE_DMR;
-	board.radio->set_mode(RADIO_MODE_DMR);
-	sm->view.state = RS_IDLE;
-	sm->view.monitor = false;
-	outputs(sm);
+	if (retune) {
+		pager_stop();
+	} else {
+		scan_stop(sm, false, now_ms);
+		passive_receive(sm, RADIO_MODE_DMR, now_ms);
+	}
 	if (!board.radio->rx(hz, RADIO_BW_12K5, &none) || !pager_start(board.baseband, hz, baud)) {
 		pager_fail();
 		pager_leave(sm, now_ms);
@@ -10284,11 +10301,8 @@ static void waterfall_enter(radio_sm_t *sm, uint32_t center, uint32_t step, uint
 	uint32_t first;
 	if (sm->waterfall_held)
 		return;
-	if (sm->hotspot || BENCH_HELD(sm) || sm->ptt || sm->view.state == RS_TX || sm->air_keyed ||
+	if (sm->hotspot || BENCH_HELD(sm) || tools_tx_busy(sm) ||
 	    !board.radio->status || codeplug_kind_trunked(sm->view.ch.kind) || sm->view.scan ||
-#if CONFIG_DMR
-	    sm->dmr_keyed ||
-#endif
 #if CONFIG_POCSAG
 	    sm->pager_held ||
 #endif
@@ -10387,11 +10401,8 @@ static void acars_leave(radio_sm_t *sm, acars_state_t state, uint32_t now_ms)
 static void acars_enter(radio_sm_t *sm, uint32_t hz, uint32_t now_ms)
 {
 	if (!radio_acars_available() || !radio_am_band(hz) || !board_in_band(hz, false) ||
-	    sm->hotspot || BENCH_HELD(sm) || sm->ptt || sm->view.state == RS_TX ||
-	    sm->air_keyed || codeplug_kind_trunked(sm->view.ch.kind) || sm->view.scan ||
-#if CONFIG_DMR
-	    sm->dmr_keyed ||
-#endif
+	    sm->hotspot || BENCH_HELD(sm) || tools_tx_busy(sm) ||
+	    codeplug_kind_trunked(sm->view.ch.kind) || sm->view.scan ||
 #if CONFIG_POCSAG
 	    sm->pager_held ||
 #endif

@@ -10,7 +10,8 @@ ID, registration, affiliation, voice grant following or transmit operation is us
 Custom Tools > P25 Site Finder accepts start and end frequencies (defaults 400 and 430 MHz), on a 6.25 kHz grid relative
 to the start. The end must align with the step. The radio checks the supported receive band at each tune. Start
 is refused while paging, scanning, transmitting, in hotspot/bench mode, tracking satellites or on a trunked channel.
-The latter avoids restoring a potentially affiliating channel. The radio task owns the RF receiver until explicit
+Starting from a conventional digital channel releases its modem session before opening the scan receiver.
+An idle DMR repeater role is suspended for the scan and restarted on exit. A trunking restriction avoids restoring a potentially affiliating channel. The radio task owns the RF receiver until explicit
 exit, including after completing the sweep; ordinary RF requests are ignored and the central transmit gate is
 closed. Leaving the screen or selecting the scan row again restores the previous ordinary channel, after PTT is
 released if held. The receive session uses a provider adapter with no TX operation pointers and no TX fit flag.
