@@ -305,7 +305,7 @@ has passed the build and host tests and still needs on-radio testing.
 
 The local Down Under flasher preview can use GitHub Actions to build a DM-32UV image from a selected
 published release. The version picker continues to offer the published binary. Select **Custom** below
-the version picker to choose Down Under Custom Tools and YSF, then select **Build Firmware**. Network
+the version picker to choose Down Under Custom Tools, P25T Home layouts, and YSF, then select **Build Firmware**. Network
 services such as SNMP, live web control, and TFTP use the selected release's defaults. Spanish display
 language is disabled. The build checks the selected
 configuration, flash and RAM limits, and task stacks. The flasher verifies the result before continuing.

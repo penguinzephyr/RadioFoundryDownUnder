@@ -14,7 +14,7 @@ from pathlib import Path
 FEATURES = {
     "POCSAG": True, "PAGER_TRIGGER": True, "PAGER_TX": True, "P25_DISCOVERY": True,
     "WATERFALL": True, "ACARS": True, "SYSTEM_STATS": True, "SMARTSCAN": True,
-    "YSF": False,
+    "P25_HOME_LAYOUTS": True, "YSF": False,
 }
 TAG = re.compile(r"v[0-9]+\.[0-9]+(?:\.[0-9]+)?(?:-dev\.?[1-9][0-9]*)?")
 
