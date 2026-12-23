@@ -300,3 +300,26 @@ In the VFO, press **`*`**, **4** to cycle to **YSF**, then tune a known C4FM cha
 **YSF callsign** under **Settings → DMR ID and name** and use a channel you are authorized to transmit on.
 The [YSF guide](docs/user/07-channels-zones-vfo.md#ysf-in-the-vfo) covers DN, VW, and DG-ID. This profile
 has passed the build and host tests and still needs on-radio testing.
+
+### Experimental custom-build preview
+
+The local Down Under flasher preview can use GitHub Actions to build a DM-32UV image from a selected
+published release. The version picker continues to offer the published binary. Select **Custom** below
+the version picker to choose features, then select **Build Firmware**. The build checks the selected
+configuration, flash and RAM limits, and task stacks. The flasher verifies the result before continuing.
+
+From the experimental branch, use a GitHub CLI login with permission to dispatch workflows in the fork.
+Build a local site and populate the regular version picker with the published release catalog.
+
+```sh
+python3 site/build.py --strict --out build/custom-flasher-preview \
+    --repo-url https://github.com/penguinzephyr/RadioFoundryDownUnder --ref codex/downunder-custom-builds
+python3 site/downunder-releases.py build/custom-flasher-preview penguinzephyr/RadioFoundryDownUnder rfoundry_dm32.bin
+python3 tools/downunder_build_preview.py build/custom-flasher-preview --port 8765
+```
+
+Open [the local flasher](http://127.0.0.1:8765/flash/), choose **Update**, and connect a DM-32UV.
+The preview server listens on loopback and uses the operator's existing CLI login. GitHub Actions runs
+the build on the experimental branch and checks out the selected release tag for the firmware source.
+A successful build is a short-lived Actions artifact. This mode needs a separate authenticated service
+before it can be offered to users of the public GitHub Pages site.

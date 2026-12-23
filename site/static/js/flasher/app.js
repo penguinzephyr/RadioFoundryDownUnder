@@ -211,8 +211,8 @@ function versionBanner() {
 		h("p", {}, h("a", { href: "#", onclick: (e) => { e.preventDefault(); dropVersion(); } }, t("flash.version.use_release"))));
 }
 
-async function api(method, path, body) {
-	const r = await fetch(new URL(path, API), body ? { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { method });
+async function api(method, path, body, base = API) {
+	const r = await fetch(new URL(path, base), body ? { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { method });
 	const j = await r.json().catch(() => ({}));
 	if (!r.ok) throw new ApiError(typeof j.detail === "string" ? j.detail : `HTTP ${r.status}`);
 	return j;
@@ -1104,10 +1104,13 @@ function downUnderUpdate(out, status) {
 	const board = S.board;
 	const probe = S.now.probe;
 	const current = () => S.now?.probe === probe && S.board === board && S.task === "update";
+	const customAPI = location.hostname === "127.0.0.1" ? new URL("/custom-build/", location.href) : null;
 	const draw = () => {
 		const list = data.downUnderReleases;
 		const entry = list?.releases.find((r) => r.version === (S.downUnderVersion || list.latest));
 		const busy = !!S.downUnderDownloading;
+		const profile = data.downUnderCustomProfile;
+		const custom = S.downUnderCustom;
 		const picker = list?.releases.length ? h("label", {},
 			t("flash.update.release_version"), " ",
 			h("select", { disabled: busy, onchange: (e) => {
@@ -1127,8 +1130,26 @@ function downUnderUpdate(out, status) {
 			status.replaceChildren();
 			draw();
 			try {
-				const firmware = await loadDownUnderRelease(ROOT, entry, fb(), board);
-				if (current()) S.firmware = firmware;
+				if (custom) {
+					const features = Object.keys(S.downUnderFeatures).filter((name) => S.downUnderFeatures[name]).sort();
+					const said = (state) => {
+						if (!current() || !out.isConnected) return false;
+						status.replaceChildren(h("p", { role: "status" },
+							t(state.status === "queued" ? "flash.build.sending" : "flash.build.building")));
+						return true;
+					};
+					const firmware = await buildImage({
+						board: board.id, flashBoard: board.id, ref: entry.version, features, options: {},
+					}, said, customAPI);
+					if (!firmware || !current()) return;
+					if (firmware.manifest.version !== entry.version ||
+					    firmware.manifest.features !== features.join(",") || firmware.manifest.codec?.included)
+						throw new Error(t("flash.update.release_unavailable"));
+					S.firmware = { ...firmware, source: t("flash.build.built", { version: entry.version }), origin: "custom" };
+				} else {
+					const firmware = await loadDownUnderRelease(ROOT, entry, fb(), board);
+					if (current()) S.firmware = firmware;
+				}
 			} catch (e) {
 				if (current()) status.replaceChildren(notice(e.message ? errorText(e) : t("flash.update.release_unavailable"), "bad"));
 			} finally {
@@ -1139,7 +1160,7 @@ function downUnderUpdate(out, status) {
 			}
 			if (current() && out.isConnected && S.firmware) next();
 		};
-		S.forward(button(busy ? [spinner(), t("flash.update.release_loading")] : t("flash.update.go"), go,
+		S.forward(button(busy ? [spinner(), t(custom ? "flash.nav.building" : "flash.update.release_loading")] : t(custom ? "flash.nav.build" : "flash.update.go"), go,
 			{ primary: true, disabled: busy || (!entry && !S.firmware) }));
 		out.replaceChildren(panel(t("flash.update.title"),
 			h("dl", { class: "kv-list" },
@@ -1147,6 +1168,22 @@ function downUnderUpdate(out, status) {
 				h("dt", {}, t("flash.update.version")), h("dd", {}, firmwareName(probe.version))),
 			h("p", {}, t("flash.update.release_help")),
 			picker || h("p", { role: "status" }, t(list ? "flash.update.release_unavailable" : "flash.update.release_loading")),
+			profile ? h("label", { class: "toggle" },
+				h("input", { type: "checkbox", checked: !!custom, disabled: busy, onchange: (e) => {
+					S.downUnderCustom = e.target.checked;
+					S.downUnderFeatures ||= { ...profile };
+					S.firmware = null;
+					status.replaceChildren();
+					draw();
+				} }), t("flash.build.custom")) : null,
+			custom && profile ? h("fieldset", {},
+				h("legend", {}, t("flash.build.features_title")),
+				...Object.keys(profile).map((name) => h("label", { class: "toggle" },
+					h("input", { type: "checkbox", checked: S.downUnderFeatures[name], disabled: busy, onchange: (e) => {
+						S.downUnderFeatures[name] = e.target.checked;
+						S.firmware = null;
+						status.replaceChildren();
+					} }), data.features.find((f) => f.name === name)?.title || name))) : null,
 			S.firmware ? imageReady() : null,
 			h("label", { class: "toggle" },
 				h("input", { type: "checkbox", checked: !!S.updateBackup, disabled: busy, onchange: (e) => {
@@ -1159,6 +1196,14 @@ function downUnderUpdate(out, status) {
 			status));
 	};
 	draw();
+	if (customAPI && !data.downUnderProfileRequest) {
+		data.downUnderProfileRequest = api("GET", "features", undefined, customAPI)
+			.then((profile) => {
+				if (Object.keys(profile).length && Object.values(profile).every((value) => typeof value === "boolean"))
+					data.downUnderCustomProfile = profile;
+			}).catch(() => {});
+	}
+	data.downUnderProfileRequest?.then(() => { if (current() && out.isConnected) draw(); });
 	if (!data.downUnderReleases) {
 		data.downUnderRequest ||= fetch(url, { signal: AbortSignal.timeout(10000) }).then(async (reply) => {
 			if (!reply.ok) throw new Error();
@@ -1700,13 +1745,13 @@ const selectionKey = (sel) => `${VERSION_REF || ""}:${sel.radio.id}:${JSON.strin
 
 // One image from the build API: asked for, waited for (said(status) while it is queued or built; false ends the wait)
 // and checked against its manifest. {manifest, image, build}, or null when the wait ended
-async function buildImage({ board, flashBoard, ref, features, options, id }, said) {
+async function buildImage({ board, flashBoard, ref, features, options, id }, said, base = API) {
 	let b = await api("POST", "builds", { board, ref, features, options, tool: "web", tool_version: S.data.site.version || "", task: "install", id,
-		...(id ? { languages: browserLanguages() } : {}) });
+		...(id ? { languages: browserLanguages() } : {}) }, base);
 	while (b.status === "queued" || b.status === "running") {
 		if (!said(b)) return null;
 		await new Promise((ok) => setTimeout(ok, 3000));
-		b = await api("GET", `builds/${b.id}`);
+		b = await api("GET", `builds/${b.id}`, undefined, base);
 	}
 	if (b.status !== "done") {
 		const why = b.error || b.status;
@@ -1715,8 +1760,8 @@ async function buildImage({ board, flashBoard, ref, features, options, id }, sai
 		// a feature or option the built version doesn't have: explained by errorText, not as a failed compile
 		throw /^unknown (feature|option)/i.test(why) ? new ApiError(why) : new Error(t("flash.build.failed", { error: why }));
 	}
-	const [m, img] = await Promise.all([fetch(new URL(b.manifest, API)).then((r) => r.json()),
-		fetch(new URL(b.image, API)).then((r) => r.arrayBuffer()).then((x) => new Uint8Array(x))]);
+	const [m, img] = await Promise.all([fetch(new URL(b.manifest, base)).then((r) => r.json()),
+		fetch(new URL(b.image, base)).then((r) => r.arrayBuffer()).then((x) => new Uint8Array(x))]);
 	await verify(m, img, fb(), flashBoard);
 	for (const [name, value] of Object.entries(options))
 		if (m.build_options?.[name] !== value) throw new Error(t("flash.build.wrong_options", { name, value }));
