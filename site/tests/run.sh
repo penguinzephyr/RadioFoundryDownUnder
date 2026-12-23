@@ -15,5 +15,6 @@ python3 site/tests/devserver_test.py
 python3 site/tests/features_test.py
 python3 site/tests/toolzip_test.py
 python3 site/tests/firmware_links_test.py
+python3 site/tests/downunder_custom_build_test.py
 RFOUNDRY_SITE_FIXTURES="$OUT" python3 site/tests/flash_cta_test.py
 RFOUNDRY_SITE_FIXTURES="$OUT" node --test site/tests/*.test.mjs
