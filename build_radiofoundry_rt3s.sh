@@ -13,7 +13,7 @@ export RFOUNDRY_ENGINE=docker
 BOARD="mduv380"
 IMAGE="ghcr.io/radiofoundry/rfoundry-arm-gcc15:latest${SUFFIX}"
 BUILD_OPTIONS=(
-    BOARD="$BOARD"
+    BOARD="$BOARD" CONFIG_LANG_ES=n
     CONFIG_P25=y CONFIG_P25_TRUNK=y CONFIG_P25_DISCOVERY=n
     CONFIG_POCSAG=n CONFIG_PAGER_TRIGGER=n
     # These enable CONFIG_AIR_RAW, which pager transmission requires.

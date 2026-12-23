@@ -251,12 +251,12 @@ Stable version tags on `downunder` trigger two DM-32UV builds and a 5 W Retevis 
 | Release asset | Profile |
 | --- | --- |
 | `rfoundry_dm32.bin` | Regular firmware with all eight Custom Tools, including experimental ACARS RX. |
-| `rfoundry_dm32_ysf.bin` | YSF (System Fusion/C4FM) firmware with ACARS RX and the Spanish display language disabled. Waterfall, TFTP, SNMP, and live web control are enabled. |
+| `rfoundry_dm32_ysf.bin` | YSF (System Fusion/C4FM) firmware with ACARS RX disabled. Waterfall, TFTP, SNMP, and live web control are enabled. |
 | `rfoundry_rt3s.bin` | 5 W Retevis RT3S firmware with Pager RX, P25T, and YSF. Pager TX and POCSAG Trigger are disabled. |
 
 The Web Flasher's **Target firmware version** picker uses the regular image. To install the YSF image, download
 `rfoundry_dm32_ysf.bin` from GitHub Releases and select the local firmware file in the flasher.
-All three images are listed in the release's `SHA256SUMS`.
+Spanish display language is disabled in all three firmware profiles. All three images are listed in the release's `SHA256SUMS`.
 Development tags publish prereleases. The fork distributes firmware through GitHub Releases.
 Open the [Down Under Web Flasher](https://penguinzephyr.github.io/RadioFoundryDownUnder/flash/) and choose **Update**
 to update a radio already running RadioFoundry. Connect the radio, then use **Target firmware version** to keep the
@@ -305,7 +305,9 @@ has passed the build and host tests and still needs on-radio testing.
 
 The local Down Under flasher preview can use GitHub Actions to build a DM-32UV image from a selected
 published release. The version picker continues to offer the published binary. Select **Custom** below
-the version picker to choose features, then select **Build Firmware**. The build checks the selected
+the version picker to choose Down Under Custom Tools and YSF, then select **Build Firmware**. Network
+services such as SNMP, live web control, and TFTP use the selected release's defaults. Spanish display
+language is disabled. The build checks the selected
 configuration, flash and RAM limits, and task stacks. The flasher verifies the result before continuing.
 
 From the experimental branch, use a GitHub CLI login with permission to dispatch workflows in the fork.

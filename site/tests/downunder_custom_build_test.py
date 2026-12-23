@@ -16,6 +16,11 @@ class CustomBuildTest(unittest.TestCase):
         self.assertEqual(validate("v0.5.12-dev2", []), [])
         self.assertEqual(validate("v0.5.12-dev.2", list(FEATURES)), sorted(FEATURES))
 
+    def test_profile_leaves_platform_services_at_their_defaults(self):
+        for name in ("LANG_ES", "SNMP", "NET_WEBCTL", "TFTP"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                validate("v0.5.11", [name])
+
     def test_rejects_refs_outside_release_tags(self):
         for ref in ("downunder", "HEAD", "refs/tags/v0.5.11", "v0.5.11\n", None):
             with self.subTest(ref=ref), self.assertRaises(ValueError):

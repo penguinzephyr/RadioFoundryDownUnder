@@ -14,7 +14,7 @@ from pathlib import Path
 FEATURES = {
     "POCSAG": True, "PAGER_TRIGGER": True, "PAGER_TX": True, "P25_DISCOVERY": True,
     "WATERFALL": True, "ACARS": True, "SYSTEM_STATS": True, "SMARTSCAN": True,
-    "LANG_ES": True, "YSF": False, "SNMP": True, "NET_WEBCTL": True, "TFTP": True,
+    "YSF": False,
 }
 TAG = re.compile(r"v[0-9]+\.[0-9]+(?:\.[0-9]+)?(?:-dev\.?[1-9][0-9]*)?")
 
@@ -44,10 +44,12 @@ def main():
         raise ValueError("Source checkout does not match the selected tag.")
 
     prefix = shlex.split(args.run) + ["make", "BOARD=dm32", "RELEASE=", "BUILD=build/downunder-custom",
-                                    "CONFIG_BENCH_DIAG=y", "CONFIG_DEBUGLINK=y"]
+                                    "CONFIG_BENCH_DIAG=y", "CONFIG_DEBUGLINK=y", "CONFIG_LANG_ES=n"]
     flags = [f"CONFIG_{name}={'y' if name in selected else 'n'}" for name in FEATURES]
     config = subprocess.check_output(prefix + flags + ["print-config"], text=True)
     effective = dict(line.split("=", 1) for line in config.splitlines() if "=" in line)
+    if effective.get("LANG_ES") != "n":
+        raise ValueError("The selected release cannot disable Spanish display language.")
     for name in FEATURES:
         if effective.get(name) != ("y" if name in selected else "n"):
             raise ValueError(f"The selected release cannot build the requested {name} setting.")
