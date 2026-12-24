@@ -18,7 +18,7 @@ HTML_PATH = Path(__file__).with_name("p25t_dashboard.html")
 P25_KEYS = (
     "state", "on", "cc", "cc_hz", "voice_hz", "rfss", "site", "wacn", "sysid", "nac",
     "blocks", "crc_fail", "crc_taken", "cc_lost", "hunts", "fallback", "wrong_sys",
-    "retunes", "untuned", "skips",
+    "retunes", "untuned", "skips", "tg", "src", "dst", "unit_call", "enc",
 )
 COUNTER_KEYS = (
     "blocks", "crc_fail", "crc_taken", "cc_lost", "hunts", "fallback", "wrong_sys",
@@ -61,13 +61,73 @@ def history_sample(state, now):
     return sample
 
 
+def new_traffic_call(state, now):
+    unit_call = state.get("unit_call")
+    if unit_call == 0:
+        target_type, target = "group", state.get("tg")
+    elif unit_call == 1:
+        target_type, target = "unit", state.get("dst")
+    else:
+        target_type, target = "unknown", None
+    return {
+        "start": now,
+        "end": None,
+        "duration": 0.0,
+        "active": True,
+        "target_type": target_type,
+        "target": target,
+        "tg": state.get("tg"),
+        "src": state.get("src"),
+        "dst": state.get("dst"),
+        "unit_call": unit_call,
+        "voice_hz": state.get("voice_hz"),
+        "rfss": state.get("rfss"),
+        "site": state.get("site"),
+        "enc": state.get("enc"),
+    }
+
+
+def update_traffic_call(call, state, now):
+    unit_call = state.get("unit_call")
+    if unit_call == 0:
+        target_type, target = "group", state.get("tg")
+    elif unit_call == 1:
+        target_type, target = "unit", state.get("dst")
+    else:
+        target_type, target = "unknown", None
+    call.update(
+        target_type=target_type,
+        target=target,
+        tg=state.get("tg"),
+        src=state.get("src"),
+        dst=state.get("dst"),
+        unit_call=unit_call,
+        voice_hz=state.get("voice_hz"),
+        rfss=state.get("rfss"),
+        site=state.get("site"),
+        enc=state.get("enc"),
+        duration=max(0.0, now - call["start"]),
+    )
+
+
+def traffic_identity(call):
+    return call["target_type"], call["target"], call["voice_hz"]
+
+
 class DashboardModel:
-    def __init__(self, port=None, interval=1.0, history_limit=120, event_limit=80, clock=time.time):
+    def __init__(self, port=None, interval=1.0, history_limit=120, event_limit=80,
+                 clock=time.time, traffic_history_limit=100):
         self.port = port
         self.interval = interval
         self.clock = clock
         self._history = deque(maxlen=history_limit)
         self._events = deque(maxlen=event_limit)
+        self._traffic_histories = {
+            "live": deque(maxlen=traffic_history_limit),
+            "demo": deque(maxlen=traffic_history_limit),
+        }
+        self._active_call = None
+        self._traffic_mode = "live"
         self._lock = threading.RLock()
         self._mode = "disconnected"
         self._current = empty_state()
@@ -75,6 +135,29 @@ class DashboardModel:
         self._updated = None
         self._last_error = None
         self._version = {}
+
+    def _finish_traffic(self, now):
+        if self._active_call is None:
+            return
+        self._active_call.update(
+            active=False,
+            end=now,
+            duration=max(0.0, now - self._active_call["start"]),
+        )
+        self._active_call = None
+
+    def _update_traffic(self, state, now):
+        if state.get("state") != 3:
+            self._finish_traffic(now)
+            return
+        if self._active_call is not None:
+            candidate = new_traffic_call(state, now)
+            if traffic_identity(self._active_call) == traffic_identity(candidate):
+                update_traffic_call(self._active_call, state, now)
+                return
+        self._finish_traffic(now)
+        self._active_call = new_traffic_call(state, now)
+        self._traffic_histories[self._traffic_mode].appendleft(self._active_call)
 
     def _event(self, message, now):
         self._events.append({"t": now, "message": message})
@@ -86,6 +169,9 @@ class DashboardModel:
         prefix = "DEMO " if demo else ""
         with self._lock:
             changed_mode = self._mode != mode
+            if changed_mode:
+                self._finish_traffic(now)
+                self._traffic_mode = mode
             previous = None if changed_mode else self._previous
             if previous is not None:
                 if previous.get("state") != state.get("state"):
@@ -105,9 +191,12 @@ class DashboardModel:
             self._last_error = None
             self._version = dict(version or {})
             self._history.append(history_sample(state, now))
+            self._update_traffic(state, now)
 
     def disconnect(self, error):
         with self._lock:
+            now = self.clock()
+            self._finish_traffic(now)
             changed = self._mode != "disconnected" or self._last_error != error
             self._mode = "disconnected"
             self._current = empty_state()
@@ -115,7 +204,7 @@ class DashboardModel:
             self._updated = None
             self._last_error = error
             if changed:
-                self._event("Disconnected: " + str(error), self.clock())
+                self._event("Disconnected: " + str(error), now)
 
     def snapshot(self):
         with self._lock:
@@ -127,6 +216,8 @@ class DashboardModel:
                 "last_error": self._last_error,
                 "interval": self.interval,
                 "state": dict(self._current),
+                "traffic": dict(self._active_call) if self._active_call is not None else None,
+                "traffic_history": [dict(item) for item in self._traffic_histories[self._traffic_mode]],
                 "history": [dict(item) for item in self._history],
                 "events": [dict(item) for item in reversed(self._events)],
                 "version": dict(self._version),
@@ -137,11 +228,19 @@ def demo_views(tick):
     tick = max(1, int(tick))
     blocks = 100 + tick // 2
     failed = tick // 17
+    call_index = tick // 9
+    unit_call = int(call_index % 4 == 3)
     state = 3 if tick % 9 == 0 else 1 if tick % 9 == 1 else 2
+    voice_hz = 855512500 + (call_index % 2) * 12500
+    if call_index % 3 == 2:
+        voice_hz += 12500
     values = {
         "state": state, "on": 1, "cc": 0, "cc_hz": 851033125,
-        "voice_hz": 855512500 if state == 3 else 0, "rfss": 2, "site": 4,
+        "voice_hz": voice_hz if state == 3 else 0, "rfss": 2, "site": 4,
         "wacn": 0xABCDE, "sysid": 0x2A5, "nac": 0x293,
+        "tg": 0 if unit_call else 200 + call_index % 3,
+        "src": 1000 + call_index, "dst": 7000000 + call_index if unit_call else 0,
+        "unit_call": unit_call, "enc": int(call_index % 3 == 2),
         "blocks": blocks, "crc_fail": failed, "crc_taken": tick // 23,
         "cc_lost": tick // 13, "hunts": tick // 11, "fallback": int(tick % 31 == 0),
         "wrong_sys": 0, "retunes": tick // 19, "untuned": 0, "skips": tick // 29,

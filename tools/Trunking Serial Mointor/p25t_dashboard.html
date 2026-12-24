@@ -9,6 +9,7 @@
 <style>
 :root{color-scheme:dark;--bg:#0b1118;--panel:#121c27;--line:#2a3b4c;--text:#edf5fb;--muted:#9fb2c3;--cyan:#55d6e8;--green:#68e0a5;--amber:#ffd166;--red:#ff7b86}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:1500px;margin:auto;padding:16px}header{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:12px}h1{font-size:22px;margin:0 0 3px;letter-spacing:.02em}.subtitle,.meta{color:var(--muted)}.badge{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:6px 11px;font-weight:700;white-space:nowrap}.badge.live{color:var(--green);border-color:var(--green)}.badge.demo{color:var(--amber);border-color:var(--amber)}.badge.disconnected{color:var(--red);border-color:var(--red)}#notice{margin:12px 0 0;padding:9px 12px;border-left:4px solid var(--amber);background:#2a2518;color:#ffe6a3}#error{margin:10px 0 0;color:var(--red)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px;margin-top:12px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;min-width:0}.panel h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin:0 0 9px}.state{font-size:25px;font-weight:750;color:var(--cyan);margin:0}.readout{font-size:22px;font-weight:700;margin:0;overflow-wrap:anywhere}.ids{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ids div{min-width:0}dt{color:var(--muted);font-size:12px}dd{margin:2px 0 0;font-variant-numeric:tabular-nums;font-weight:650;overflow-wrap:anywhere}.wide{grid-column:span 2}.counters{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:9px}.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:10px;margin-top:10px}.chart{margin:0}.chart svg{display:block;width:100%;height:auto;background:#0d151e;border-radius:5px}.chart .gridline{stroke:#263746;stroke-width:1}.chart .axis{fill:var(--muted);font-size:11px}.chart .line{fill:none;stroke:var(--cyan);stroke-width:2;vector-effect:non-scaling-stroke}.chart.health .line{stroke:var(--green)}.chart .empty{fill:var(--muted);font-size:13px}.chart figcaption{color:var(--muted);font-size:12px;margin-top:5px}ol{list-style:none;padding:0;margin:0;max-height:310px;overflow:auto}li{display:grid;grid-template-columns:105px 1fr;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}time{color:var(--muted);font-variant-numeric:tabular-nums}.footer{margin-top:12px;color:var(--muted);font-size:12px}[hidden]{display:none!important}@media(max-width:600px){main{padding:10px}header{display:block}.badge{margin-top:10px}.wide{grid-column:span 1}.charts{grid-template-columns:1fr}li{grid-template-columns:90px 1fr}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+.traffic-panel{margin-top:10px}.traffic-fields{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.table-wrap{overflow-x:auto;max-width:100%}table{width:100%;border-collapse:collapse;min-width:900px}caption{text-align:left;color:var(--muted);margin-bottom:7px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted);font-size:12px}td{font-variant-numeric:tabular-nums}tr.active td{color:var(--cyan)}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}@media(max-width:600px){main{padding:10px}.traffic-fields{grid-template-columns:repeat(2,minmax(0,1fr))}th,td{padding:6px}}
 </style>
 </head>
 <body data-mode="disconnected">
@@ -29,6 +30,21 @@
 <div><dt>NAC</dt><dd data-field="nac" data-format="nac">—</dd></div><div><dt>CRC health</dt><dd data-field="crc_health" data-format="percent">—</dd></div>
 </dl></div>
 </section>
+<section class="panel traffic-panel" aria-labelledby="traffic-title">
+<h2 id="traffic-title">Live traffic</h2>
+<p id="traffic-status" class="state" role="status" aria-live="polite">No active voice call</p>
+<dl class="ids traffic-fields">
+<div><dt>Target</dt><dd id="traffic-target">Not heard</dd></div><div><dt>Source</dt><dd id="traffic-source">Not heard</dd></div>
+<div><dt>Voice frequency</dt><dd id="traffic-voice">Not tuned</dd></div><div><dt>Site</dt><dd id="traffic-site">Not heard</dd></div>
+<div><dt>Encrypted</dt><dd id="traffic-enc">Unknown</dd></div>
+</dl>
+</section>
+<section class="panel traffic-panel" aria-labelledby="traffic-history-title">
+<h2 id="traffic-history-title">Talkgroup history</h2>
+<div class="table-wrap" role="region" aria-label="Talkgroup call history" tabindex="0">
+<table id="trafficHistory"><caption class="sr-only">Recent P25T voice calls, newest first. The active call is included.</caption><thead><tr><th scope="col">Start</th><th scope="col">End</th><th scope="col">Duration</th><th scope="col">Target</th><th scope="col">Source</th><th scope="col">Voice channel</th><th scope="col">Site</th><th scope="col">Encrypted</th></tr></thead><tbody><tr><td colspan="8">No calls heard</td></tr></tbody></table>
+</div>
+</section>
 <section class="panel" aria-labelledby="counters-title" style="margin-top:10px"><h2 id="counters-title">Control-channel blocks and counters</h2><dl class="counters">
 <div><dt>Blocks</dt><dd data-field="blocks">—</dd></div><div><dt>CRC failed</dt><dd data-field="crc_fail">—</dd></div><div><dt>Taken with bad CRC</dt><dd data-field="crc_taken">—</dd></div><div><dt>CC lost</dt><dd data-field="cc_lost">—</dd></div><div><dt>Hunts</dt><dd data-field="hunts">—</dd></div><div><dt>Fallback</dt><dd data-field="fallback">—</dd></div><div><dt>Wrong system</dt><dd data-field="wrong_sys">—</dd></div><div><dt>Retunes</dt><dd data-field="retunes">—</dd></div><div><dt>Untuned</dt><dd data-field="untuned">—</dd></div><div><dt>Skips</dt><dd data-field="skips">—</dd></div>
 </dl></section>
@@ -37,7 +53,7 @@
 <figure class="panel chart health"><h2>Block health history</h2><svg id="healthGraph" viewBox="0 0 640 180" role="img" aria-labelledby="healthTitle healthDesc"><title id="healthTitle">Rolling control-channel block health</title><desc id="healthDesc">Percentage of blocks without a CRC failure.</desc><path class="gridline" d="M42 14H598M42 84H598M42 154H598"/><text class="axis y-max" x="12" y="18">100%</text><text class="axis y-min" x="28" y="158">0%</text><text class="axis" x="42" y="174">Oldest</text><text class="axis" x="558" y="174">Latest</text><path class="line" d=""/><text class="empty" x="200" y="90">No block samples</text></svg><figcaption class="summary">No samples</figcaption></figure>
 </section>
 <section class="panel" aria-labelledby="events-title" style="margin-top:10px"><h2 id="events-title">Event timeline</h2><ol id="events"><li><span>No events</span></li></ol></section>
-<div class="footer">Updated: <span id="updated">—</span> · Read-only monitor. Missing values are shown as —.</div>
+<div class="footer">Updated: <span id="updated">—</span> · Read-only monitor. Missing values are shown as —, Not heard, or Unknown.</div>
 </main>
 <script>
 "use strict";
@@ -61,6 +77,45 @@ function formatField(el,v,s){
  if(kind==="rssi"){const n=Number(v);return Number.isFinite(n)?n+" dBm":"—";}
  if(kind==="percent"){const n=Number(v);return Number.isFinite(n)?n.toFixed(1)+"%":"—";}
  return String(v);
+}
+function formatTarget(call){
+ if(!call)return "Not heard";
+ if(call.target_type==="group")return present(call.target)&&Number(call.target)!==0?"Talkgroup "+call.target:"Talkgroup not heard";
+ if(call.target_type==="unit")return present(call.target)&&Number(call.target)!==0?"Unit "+call.target:"Unit not heard";
+ return "Unknown target";
+}
+function formatSource(src){return !present(src)||Number(src)===0?"Not heard":String(src);}
+function formatVoice(hz){const n=Number(hz);return !present(hz)||!Number.isFinite(n)||!n?"Not tuned":(n/1e6).toFixed(5)+" MHz";}
+function formatSite(call){
+ if(!call)return "Not heard";
+ const site=present(call.site)&&Number(call.site)!==255?"Site "+call.site:"Site not heard";
+ const rfss=present(call.rfss)&&Number(call.rfss)!==255?" · RFSS "+call.rfss:"";
+ return site+rfss;
+}
+function formatEncrypted(enc){return !present(enc)?"Unknown":Number(enc)===1?"Yes":Number(enc)===0?"No":"Unknown";}
+function formatTime(t){return present(t)&&Number.isFinite(Number(t))?new Date(Number(t)*1000).toLocaleString():"—";}
+function formatDuration(seconds){
+ const n=Number(seconds);if(!present(seconds)||!Number.isFinite(n))return "Unknown";
+ const total=Math.max(0,Math.floor(n)),hours=Math.floor(total/3600),minutes=Math.floor(total%3600/60),secs=total%60;
+ return (hours?hours+":"+String(minutes).padStart(2,"0"):String(minutes))+":"+String(secs).padStart(2,"0");
+}
+function renderTraffic(call){
+ const status=document.getElementById("traffic-status");
+ status.textContent=call?"Active voice call":"No active voice call";
+ document.getElementById("traffic-target").textContent=formatTarget(call);
+ document.getElementById("traffic-source").textContent=call?formatSource(call.src):"Not heard";
+ document.getElementById("traffic-voice").textContent=call?formatVoice(call.voice_hz):"Not tuned";
+ document.getElementById("traffic-site").textContent=formatSite(call);
+ document.getElementById("traffic-enc").textContent=call?formatEncrypted(call.enc):"Unknown";
+}
+function renderTrafficHistory(entries){
+ const body=document.querySelector("#trafficHistory tbody");body.replaceChildren();
+ if(!entries.length){const row=document.createElement("tr"),cell=document.createElement("td");cell.colSpan=8;cell.textContent="No calls heard";row.append(cell);body.append(row);return;}
+ entries.forEach(call=>{
+  const row=document.createElement("tr");if(call.active)row.className="active";
+  const values=[formatTime(call.start),call.active?"Active":formatTime(call.end),formatDuration(call.duration),formatTarget(call),formatSource(call.src),formatVoice(call.voice_hz),formatSite(call),formatEncrypted(call.enc)];
+  values.forEach(value=>{const cell=document.createElement("td");cell.textContent=value;row.append(cell);});body.append(row);
+ });
 }
 function drawGraph(id,points,health){
  const svg=document.getElementById(id),path=svg.querySelector(".line"),empty=svg.querySelector(".empty"),summary=svg.parentElement.querySelector(".summary");
@@ -89,16 +144,30 @@ function render(data){
  document.getElementById("source").textContent=mode==="live"?"Debug link"+(data.port?" · "+data.port:""):mode==="demo"?"Synthetic test stream · not radio data":"No live radio data";
  const error=document.getElementById("error");error.hidden=!(data.last_error||mode==="disconnected");error.textContent=data.last_error||(mode==="disconnected"?"No radio data; debug link is disconnected.":"");
  fields.forEach(el=>{let v=s[el.dataset.field];if(el.dataset.field==="crc_health"&&!present(v)&&present(s.blocks)&&present(s.crc_fail)&&Number(s.blocks)>0)v=100*(Number(s.blocks)-Number(s.crc_fail))/Number(s.blocks);el.textContent=formatField(el,v,s);});
+ renderTraffic(active?data.traffic:null);
  document.getElementById("updated").textContent=active&&present(data.updated)?new Date(data.updated*1000).toLocaleString():"—";
  const history=active&&Array.isArray(data.history)?data.history:[];
+ renderTrafficHistory(Array.isArray(data.traffic_history)?data.traffic_history:[]);
  drawGraph("rssiGraph",history.map(p=>({t:p.t,y:p.rssi_dbm})),false);
  drawGraph("healthGraph",history.map(p=>({t:p.t,y:p.crc_health})),true);
  renderEvents(Array.isArray(data.events)?data.events:[]);
 }
 function demoStream(){
- let tick=0,previous=null,history=[],events=[{t:Date.now()/1000,message:"DEMO synthetic stream started; not radio data"}];
- function sample(){tick++;const blocks=100+Math.floor(tick/2),failed=Math.floor(tick/17),taken=Math.floor(tick/23),state=tick%9===0?3:tick%9===1?1:2;return{state,on:1,cc:0,cc_hz:851033125,voice_hz:state===3?855512500:0,rfss:2,site:4,wacn:0xABCDE,sysid:0x2A5,nac:0x293,rssi_dbm:-72-(tick%7),blocks,crc_fail:failed,crc_taken:taken,crc_health:100*(blocks-failed)/blocks,cc_lost:Math.floor(tick/13),hunts:Math.floor(tick/11),fallback:tick%31===0?1:0,wrong_sys:0,retunes:Math.floor(tick/19),untuned:0,skips:Math.floor(tick/29)};}
- function update(){const s=sample(),now=Date.now()/1000;s.updated=now;if(previous){if(previous.state!==s.state)events.unshift({t:now,message:"DEMO state: "+states[previous.state]+" → "+states[s.state]});const changed=["blocks","crc_fail","crc_taken","cc_lost","hunts","fallback","wrong_sys","retunes","untuned","skips"].filter(k=>previous[k]!==s[k]);if(changed.length)events.unshift({t:now,message:"DEMO counters: "+changed.map(k=>k+" "+previous[k]+" → "+s[k]).join(", ")});}previous=s;history.push({t:now,rssi_dbm:s.rssi_dbm,blocks:s.blocks,crc_fail:s.crc_fail,crc_taken:s.crc_taken,crc_health:s.crc_health});history=history.slice(-120);events=events.slice(0,80);render({mode:"demo",state:s,history,events,updated:now,interval:1});}
+ let tick=0,previous=null,history=[],traffic=null,trafficIdentity=null,trafficHistory=[],events=[{t:Date.now()/1000,message:"DEMO synthetic stream started; not radio data"}];
+ function sample(){
+  tick++;const callIndex=Math.floor(tick/9),unitCall=callIndex%4===3?1:0,state=tick%9===0?3:tick%9===1?1:2;
+  let voiceHz=855512500+(callIndex%2)*12500;if(callIndex%3===2)voiceHz+=12500;
+  const blocks=100+Math.floor(tick/2),failed=Math.floor(tick/17),taken=Math.floor(tick/23);
+  return{state,on:1,cc:0,cc_hz:851033125,voice_hz:state===3?voiceHz:0,rfss:2,site:4,wacn:0xABCDE,sysid:0x2A5,nac:0x293,tg:unitCall?0:200+callIndex%3,src:1000+callIndex,dst:unitCall?7000000+callIndex:0,unit_call:unitCall,enc:callIndex%3===2?1:0,rssi_dbm:-72-(tick%7),blocks,crc_fail:failed,crc_taken:taken,crc_health:100*(blocks-failed)/blocks,cc_lost:Math.floor(tick/13),hunts:Math.floor(tick/11),fallback:tick%31===0?1:0,wrong_sys:0,retunes:Math.floor(tick/19),untuned:0,skips:Math.floor(tick/29)};
+ }
+ function finishTraffic(now){if(!traffic)return;traffic.active=false;traffic.end=now;traffic.duration=Math.max(0,now-traffic.start);traffic=null;trafficIdentity=null;}
+ function updateTraffic(s,now){
+  if(s.state!==3){finishTraffic(now);return;}
+  const targetType=s.unit_call===0?"group":s.unit_call===1?"unit":"unknown",target=targetType==="group"?s.tg:targetType==="unit"?s.dst:null,identity=JSON.stringify([targetType,target,s.voice_hz]);
+  if(!traffic||trafficIdentity!==identity){finishTraffic(now);traffic={start:now,end:null,duration:0,active:true,target_type:targetType,target,tg:s.tg,src:s.src,dst:s.dst,unit_call:s.unit_call,voice_hz:s.voice_hz,rfss:s.rfss,site:s.site,enc:s.enc};trafficIdentity=identity;trafficHistory.unshift(traffic);trafficHistory=trafficHistory.slice(0,100);return;}
+  Object.assign(traffic,{target_type:targetType,target,tg:s.tg,src:s.src,dst:s.dst,unit_call:s.unit_call,voice_hz:s.voice_hz,rfss:s.rfss,site:s.site,enc:s.enc,duration:Math.max(0,now-traffic.start)});
+ }
+ function update(){const s=sample(),now=Date.now()/1000;s.updated=now;if(previous){if(previous.state!==s.state)events.unshift({t:now,message:"DEMO state: "+states[previous.state]+" → "+states[s.state]});const changed=["blocks","crc_fail","crc_taken","cc_lost","hunts","fallback","wrong_sys","retunes","untuned","skips"].filter(k=>previous[k]!==s[k]);if(changed.length)events.unshift({t:now,message:"DEMO counters: "+changed.map(k=>k+" "+previous[k]+" → "+s[k]).join(", ")});}previous=s;history.push({t:now,rssi_dbm:s.rssi_dbm,blocks:s.blocks,crc_fail:s.crc_fail,crc_taken:s.crc_taken,crc_health:s.crc_health});history=history.slice(-120);events=events.slice(0,80);updateTraffic(s,now);render({mode:"demo",state:s,traffic,traffic_history:trafficHistory,history,events,updated:now,interval:1});}
  update();setInterval(update,1000);
 }
 async function pollBridge(){let delay=1000;try{const response=await fetch("/api/state",{cache:"no-store"});if(!response.ok)throw new Error("HTTP "+response.status);const data=await response.json();render(data);delay=Math.max(250,Number(data.interval||1)*1000);}catch(e){render({mode:"disconnected",last_error:"Dashboard bridge unavailable: "+e.message});}pollTimer=setTimeout(pollBridge,delay);}

@@ -51,6 +51,24 @@ Open http://127.0.0.1:8765/. If `--port` is omitted, `rfoundry_debug.py` uses it
 `RFOUNDRY_PORT` setting. The monitor only requests version and paged views with the `p25t.` prefix from `p25_trunk`
 and the `rssi` prefix from `core`.
 
+## Traffic and call history
+
+The normalized state includes the real debug-link fields `p25t.tg`, `p25t.src`, `p25t.dst`, `p25t.unit_call`, and
+`p25t.enc`. The **Live traffic** panel shows the current voice call's group talkgroup or unit destination, source,
+voice frequency, site, and encrypted status. A unit call uses `dst`; a group call uses `tg`. Missing, zero, or
+not-heard values are labelled instead of being filled with invented values.
+
+`/api/state` includes `traffic` (the active call, or `null`) and `traffic_history` (newest first, including the active
+call). The host keeps up to 100 call segments in each of the live and demo modes. A segment starts when voice starts,
+when its target or voice channel changes, or when a new call starts after leaving voice. Polling an unchanged active
+call updates its duration without adding duplicates. Voice exit, a target/channel change, a mode change, or a link
+disconnect finalizes the segment with its end time and duration. History entries contain start, end, duration, target,
+source, voice channel, site, and encrypted status. The direct-file demo generates explicitly synthetic calls and keeps
+the same UI and history behavior.
+
+This dashboard is a read-only debug-link monitor and **does not provide audio**. Listening to call audio requires a
+separate USRP/PPP audio path; no audio firmware is changed by this tool.
+
 ## Tests
 
 Run the focused tests from this directory. They use fake links and a loopback HTTP server, not radio hardware:
