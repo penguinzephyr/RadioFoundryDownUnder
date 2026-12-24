@@ -87,6 +87,26 @@ or disconnected data explicitly. Hover or keyboard-focus an important field or c
 This dashboard is a read-only debug-link monitor and **does not provide audio**. Listening to call audio requires a
 separate USRP/PPP audio path; no audio firmware is changed by this tool.
 
+## Roam Bench
+
+The **Roam Bench** panel is available through the local HTTP bridge in both live and labelled demo modes. Start,
+stop, clear, and CSV export affect only the host's local bench state. The bridge remains bound to `127.0.0.1`; these
+controls do not send debug-link or radio commands. Each mode has its own bounded capture of up to 600 timestamped
+samples. Samples include RSSI, follower and call state, site identity, control/voice channels, and counters. The
+summary reports site changes and minimum/maximum nonzero RSSI.
+
+Use **Start capture**, **Stop capture**, **Clear capture**, and **CSV download** in the panel. The same operations are
+available at `POST /api/bench/start`, `POST /api/bench/stop`, `POST /api/bench/clear`, and
+`GET /api/bench/capture.csv`. `/api/state` exposes the current mode's capture as `roam_bench`, including its samples,
+summary, duration, and latest scenario result. A CSV request may use `?mode=live` or `?mode=demo` to select a mode.
+
+The scenario selector runs a host-side model with explicit synthetic threshold and hysteresis inputs. It models
+nonzero RSSI averaging, two-second weak persistence, 500 ms sample freshness, recovery and candidate margin,
+verified candidate identity, and voice/PTT/pending-request suppression. Select a scenario and choose **Run scenario**
+to see expected and observed results and PASS/FAIL. **HOST MODEL / SYNTHETIC results do not validate live RF roaming
+or radio behavior.** Opening the HTML directly with `file:` disables bench controls and shows a bridge-required
+notice; it does not invent a live capture.
+
 ## Tests
 
 Run the focused tests from this directory. They use fake links and a loopback HTTP server, not radio hardware:

@@ -9,7 +9,7 @@
 <style>
 :root{color-scheme:dark;--bg:#0b1118;--panel:#121c27;--line:#2a3b4c;--text:#edf5fb;--muted:#9fb2c3;--cyan:#55d6e8;--green:#68e0a5;--amber:#ffd166;--red:#ff7b86}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:1500px;margin:auto;padding:16px}header{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:12px}h1{font-size:22px;margin:0 0 3px;letter-spacing:.02em}.subtitle,.meta{color:var(--muted)}.badge{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:6px 11px;font-weight:700;white-space:nowrap}.badge.live{color:var(--green);border-color:var(--green)}.badge.demo{color:var(--amber);border-color:var(--amber)}.badge.disconnected{color:var(--red);border-color:var(--red)}#notice{margin:12px 0 0;padding:9px 12px;border-left:4px solid var(--amber);background:#2a2518;color:#ffe6a3}#error{margin:10px 0 0;color:var(--red)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px;margin-top:12px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;min-width:0}.panel h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin:0 0 9px}.state{font-size:25px;font-weight:750;color:var(--cyan);margin:0}.readout{font-size:22px;font-weight:700;margin:0;overflow-wrap:anywhere}.ids{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ids div{min-width:0}dt{color:var(--muted);font-size:12px}dd{margin:2px 0 0;font-variant-numeric:tabular-nums;font-weight:650;overflow-wrap:anywhere}.wide{grid-column:span 2}.counters{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:9px}.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:10px;margin-top:10px}.chart{margin:0}.chart svg{display:block;width:100%;height:auto;background:#0d151e;border-radius:5px}.chart .gridline{stroke:#263746;stroke-width:1}.chart .axis{fill:var(--muted);font-size:11px}.chart .line{fill:none;stroke:var(--cyan);stroke-width:2;vector-effect:non-scaling-stroke}.chart.health .line{stroke:var(--green)}.chart .empty{fill:var(--muted);font-size:13px}.chart figcaption{color:var(--muted);font-size:12px;margin-top:5px}ol{list-style:none;padding:0;margin:0;max-height:310px;overflow:auto}li{display:grid;grid-template-columns:105px 1fr;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}time{color:var(--muted);font-variant-numeric:tabular-nums}.footer{margin-top:12px;color:var(--muted);font-size:12px}[hidden]{display:none!important}@media(max-width:600px){main{padding:10px}header{display:block}.badge{margin-top:10px}.wide{grid-column:span 1}.charts{grid-template-columns:1fr}li{grid-template-columns:90px 1fr}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
-.traffic-panel{margin-top:10px}.traffic-fields{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.table-wrap{overflow-x:auto;max-width:100%}table{width:100%;border-collapse:collapse;min-width:900px}caption{text-align:left;color:var(--muted);margin-bottom:7px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted);font-size:12px}td{font-variant-numeric:tabular-nums}tr.active td{color:var(--cyan)}[data-help]{position:relative;cursor:help}[data-help]:focus{outline:2px solid var(--cyan);outline-offset:2px}.help-tooltip{position:fixed;z-index:20;max-width:320px;padding:8px 10px;border:1px solid var(--cyan);border-radius:6px;background:#0b1118;color:var(--text);box-shadow:0 4px 16px #0008;pointer-events:none}.help-tooltip[hidden]{display:none}.raw-panel{margin-top:10px}.raw-panel summary{cursor:pointer;font-weight:700;color:var(--cyan)}.raw-panel .table-wrap{margin-top:9px}.raw-panel table{min-width:680px}.site-panel{margin-top:10px}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}@media(max-width:600px){main{padding:10px}.traffic-fields{grid-template-columns:repeat(2,minmax(0,1fr))}th,td{padding:6px}}
+.traffic-panel{margin-top:10px}.traffic-fields{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.table-wrap{overflow-x:auto;max-width:100%}table{width:100%;border-collapse:collapse;min-width:900px}caption{text-align:left;color:var(--muted);margin-bottom:7px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted);font-size:12px}td{font-variant-numeric:tabular-nums}tr.active td{color:var(--cyan)}[data-help]{position:relative;cursor:help}[data-help]:focus{outline:2px solid var(--cyan);outline-offset:2px}.help-tooltip{position:fixed;z-index:20;max-width:320px;padding:8px 10px;border:1px solid var(--cyan);border-radius:6px;background:#0b1118;color:var(--text);box-shadow:0 4px 16px #0008;pointer-events:none}.help-tooltip[hidden]{display:none}.raw-panel{margin-top:10px}.raw-panel summary{cursor:pointer;font-weight:700;color:var(--cyan)}.raw-panel .table-wrap{margin-top:9px}.raw-panel table{min-width:680px}.site-panel{margin-top:10px}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}.bench-panel{margin-top:10px}.bench-warning{padding:8px 10px;border-left:4px solid var(--amber);background:#2a2518;color:#ffe6a3}.bench-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}.bench-controls button,.bench-controls a,.bench-controls select,.bench-controls input{font:inherit}.bench-controls button,.bench-controls a{display:inline-block;border:1px solid var(--cyan);border-radius:5px;background:#17303d;color:var(--text);padding:7px 10px;cursor:pointer;text-decoration:none}.bench-controls button:disabled,.bench-controls a[aria-disabled="true"]{opacity:.5;cursor:not-allowed}.bench-controls label{color:var(--muted)}.bench-summary{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}.bench-result{margin-top:10px;padding:9px 10px;border:1px solid var(--line);border-radius:5px;white-space:pre-wrap}.bench-result.pass{border-color:var(--green);color:var(--green)}.bench-result.fail{border-color:var(--red);color:var(--red)}@media(max-width:600px){main{padding:10px}.traffic-fields{grid-template-columns:repeat(2,minmax(0,1fr))}th,td{padding:6px}}
 </style>
 </head>
 <body data-mode="disconnected">
@@ -38,6 +38,41 @@
 <div><dt>Voice frequency</dt><dd id="traffic-voice">Not tuned</dd></div><div><dt>Site</dt><dd id="traffic-site">Not heard</dd></div>
 <div><dt>Encrypted</dt><dd id="traffic-enc">Unknown</dd></div>
 </dl>
+</section>
+<section class="panel bench-panel" aria-labelledby="bench-title">
+<h2 id="bench-title">Roam Bench</h2>
+<p class="bench-warning"><strong>HOST MODEL / SYNTHETIC</strong> — scenario results are not live radio validation and do not validate RF roaming.</p>
+<p id="bench-bridge-notice" class="meta" hidden>Bridge required: open the dashboard through the local HTTP server to use capture, CSV, and scenario controls. Direct-file demo mode does not capture radio data.</p>
+<div class="bench-controls" aria-label="Local bench controls">
+<button id="bench-start" type="button">Start capture</button>
+<button id="bench-stop" type="button">Stop capture</button>
+<button id="bench-clear" type="button">Clear capture</button>
+<a id="bench-csv" href="/api/bench/capture.csv" download="p25t-roam-bench.csv">CSV download</a>
+</div>
+<p id="bench-status" role="status" aria-live="polite">Capture stopped · 0 samples</p>
+<dl class="ids bench-summary">
+<div><dt>Capture duration</dt><dd id="bench-duration">0:00</dd></div>
+<div><dt>Site changes</dt><dd id="bench-site-changes">0</dd></div>
+<div><dt>Minimum RSSI</dt><dd id="bench-min-rssi">—</dd></div>
+<div><dt>Maximum RSSI</dt><dd id="bench-max-rssi">—</dd></div>
+</dl>
+<div class="bench-controls">
+<label for="bench-scenario">Synthetic scenario</label>
+<select id="bench-scenario">
+<option value="weak_fresh">Weak anchor with fresh RSSI</option>
+<option value="stale_weak">Stale weak RSSI</option>
+<option value="insufficient_margin">Insufficient candidate margin</option>
+<option value="voice_active">Voice active</option>
+<option value="ptt_active">PTT active</option>
+<option value="unverified_candidate">Unverified candidate identity</option>
+</select>
+<label for="bench-threshold">Threshold (dBm)</label>
+<input id="bench-threshold" name="threshold_dbm" type="number" value="-105" step="any">
+<label for="bench-hysteresis">Hysteresis (dB)</label>
+<input id="bench-hysteresis" name="hysteresis_db" type="number" value="6" step="any">
+<button id="bench-run" type="button">Run scenario</button>
+</div>
+<div id="bench-result" class="bench-result" role="status" aria-live="polite">No scenario run. HOST MODEL / SYNTHETIC only.</div>
 </section>
 <section class="panel traffic-panel" aria-labelledby="traffic-history-title">
 <h2 id="traffic-history-title">Talkgroup history</h2>
@@ -72,6 +107,7 @@
 <script>
 "use strict";
 const states={0:"Off",1:"Hunting",2:"Control channel",3:"Voice channel"};
+const ROAM_SYNTHETIC_LABEL="HOST MODEL / SYNTHETIC - not live radio validation";
 const fields=[...document.querySelectorAll("[data-field]")];
 const p25Fields=["state","on","cc","cc_hz","voice_hz","rfss","site","wacn","sysid","nac","blocks","crc_fail","crc_taken","cc_lost","hunts","fallback","wrong_sys","retunes","untuned","skips","tg","src","dst","unit_call","enc"];
 const siteFields=["rfss","site","wacn","sysid","nac","cc","cc_hz"];
@@ -170,6 +206,42 @@ function renderSiteHistory(entries){
   values.forEach(value=>{const cell=document.createElement("td");cell.textContent=value;row.append(cell);});body.append(row);
  });
 }
+function renderBench(bench,mode){
+ const directFile=location.protocol==="file:",unavailable=directFile||!bench||mode==="disconnected"||bench.bridge_required===true;
+ const b=bench||{active:false,count:0,duration:0,samples:[],summary:{},scenarios:[],last_result:null};
+ const summary=b.summary||{};
+ document.getElementById("bench-bridge-notice").hidden=!unavailable;
+ document.getElementById("bench-status").textContent=unavailable?"Bridge required; live/demo capture is unavailable in this view.":(b.active?"Capturing":"Capture stopped")+" · "+(b.count||0)+" samples · "+(b.mode||mode||"live")+" mode";
+ document.getElementById("bench-duration").textContent=formatDuration(b.duration||0);
+ document.getElementById("bench-site-changes").textContent=present(summary.site_changes)?summary.site_changes:"0";
+ document.getElementById("bench-min-rssi").textContent=present(summary.min_rssi_dbm)?summary.min_rssi_dbm+" dBm":"—";
+ document.getElementById("bench-max-rssi").textContent=present(summary.max_rssi_dbm)?summary.max_rssi_dbm+" dBm":"—";
+ ["bench-start","bench-stop","bench-clear","bench-run","bench-scenario","bench-threshold","bench-hysteresis"].forEach(id=>{document.getElementById(id).disabled=unavailable;});
+ const csv=document.getElementById("bench-csv");
+ if(unavailable){csv.removeAttribute("href");csv.setAttribute("aria-disabled","true");}else{csv.setAttribute("href","/api/bench/capture.csv");csv.removeAttribute("aria-disabled");}
+ const select=document.getElementById("bench-scenario"),selected=select.value;
+ if(Array.isArray(b.scenarios)&&b.scenarios.length){const current=select.value;select.replaceChildren();b.scenarios.forEach(item=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.label;select.append(option);});if([...select.options].some(option=>option.value===current))select.value=current;else if([...select.options].some(option=>option.value===selected))select.value=selected;}
+ const result=document.getElementById("bench-result"),last=b.last_result;
+ result.className="bench-result";
+ if(last){result.classList.add(last.passed?"pass":"fail");result.textContent=ROAM_SYNTHETIC_LABEL+"\n"+last.scenario_label+": "+last.observed+" · "+(last.passed?"PASS":"FAIL")+"\nExpected: "+last.expected+"\nObserved: "+last.observed+"\n"+last.reason+"\nThreshold: "+last.threshold_dbm+" dBm; hysteresis: "+last.hysteresis_db+" dB; weak persistence: "+last.weak_persistence_s+" s; freshness: "+last.freshness_s+" s";}
+ else result.textContent="No scenario run. HOST MODEL / SYNTHETIC only.";
+}
+async function benchPost(action,body){
+ const result=document.getElementById("bench-result");result.className="bench-result";result.textContent="Running local bench request…";
+ try{
+  const response=await fetch("/api/bench/"+action,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body||{})});
+  if(!response.ok)throw new Error("HTTP "+response.status);
+  const payload=await response.json();
+  const stateResponse=await fetch("/api/state",{cache:"no-store"});if(!stateResponse.ok)throw new Error("HTTP "+stateResponse.status);
+  render(await stateResponse.json());
+ }catch(error){result.className="bench-result fail";result.textContent="Local bench request failed: "+error.message;}
+}
+function setupBench(){
+ document.getElementById("bench-start").addEventListener("click",()=>benchPost("start"));
+ document.getElementById("bench-stop").addEventListener("click",()=>benchPost("stop"));
+ document.getElementById("bench-clear").addEventListener("click",()=>benchPost("clear"));
+ document.getElementById("bench-run").addEventListener("click",()=>benchPost("scenario",{scenario:document.getElementById("bench-scenario").value,threshold_dbm:document.getElementById("bench-threshold").valueAsNumber,hysteresis_db:document.getElementById("bench-hysteresis").valueAsNumber}));
+}
 function drawGraph(id,points,health){
  const svg=document.getElementById(id),path=svg.querySelector(".line"),empty=svg.querySelector(".empty"),summary=svg.parentElement.querySelector(".summary");
  const valid=points.filter(p=>number(p.y)!==null),values=valid.map(p=>Number(p.y));
@@ -230,8 +302,10 @@ function render(data){
  document.getElementById("source").textContent=mode==="live"?"Debug link"+(data.port?" · "+data.port:""):mode==="demo"?"Synthetic test stream · not radio data":"No live radio data";
  const error=document.getElementById("error");error.hidden=!(data.last_error||mode==="disconnected");error.textContent=data.last_error||(mode==="disconnected"?"No radio data; debug link is disconnected.":"");
  fields.forEach(el=>{let v=s[el.dataset.field];if(el.dataset.field==="crc_health"&&!present(v)&&present(s.blocks)&&present(s.crc_fail)&&Number(s.blocks)>0)v=100*(Number(s.blocks)-Number(s.crc_fail))/Number(s.blocks);el.textContent=formatField(el,v,s);});
- renderTraffic(active?data.traffic:null);
- document.getElementById("updated").textContent=active&&present(data.updated)?new Date(data.updated*1000).toLocaleString():"—";
+  renderTraffic(active?data.traffic:null);
+  renderBench(active?data.roam_bench:null,mode);
+  document.getElementById("updated").textContent=active&&present(data.updated)?new Date(data.updated*1000).toLocaleString():"—";
+
  const history=active&&Array.isArray(data.history)?data.history:[];
  renderTrafficHistory(Array.isArray(data.traffic_history)?data.traffic_history:[]);
  renderSiteHistory(Array.isArray(data.site_history)?data.site_history:[]);
@@ -269,6 +343,7 @@ function demoStream(){
 }
 async function pollBridge(){let delay=1000;try{const response=await fetch("/api/state",{cache:"no-store"});if(!response.ok)throw new Error("HTTP "+response.status);const data=await response.json();render(data);delay=Math.max(250,Number(data.interval||1)*1000);}catch(e){render({mode:"disconnected",last_error:"Dashboard bridge unavailable: "+e.message});}pollTimer=setTimeout(pollBridge,delay);}
 setupHelp();
+setupBench();
 if(location.protocol==="file:")demoStream();else pollBridge();
 </script>
 </body>

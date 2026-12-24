@@ -1,12 +1,15 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The RadioFoundry Authors
 """Radio-free tests for the P25T dashboard bridge."""
+import csv
+import io
 import json
 import sys
 import threading
 import unittest
+from http.client import HTTPConnection
 from pathlib import Path
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -300,6 +303,212 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(snapshot["raw_data"]["p25_trunk"]["p25t.site"], "2")
 
 
+class RoamScenarioTests(unittest.TestCase):
+    def test_predefined_scenarios_have_expected_results(self):
+        expected = {
+            "weak_fresh": (True, True),
+            "stale_weak": (False, False),
+            "insufficient_margin": (True, False),
+            "voice_active": (False, False),
+            "ptt_active": (False, False),
+            "unverified_candidate": (False, False),
+        }
+        for name, (probe, swap) in expected.items():
+            with self.subTest(name=name):
+                result = dashboard.run_roam_scenario(name)
+                self.assertTrue(result["passed"])
+                self.assertEqual(result["probe_requested"], probe)
+                self.assertEqual(result["swap"], swap)
+                self.assertTrue(result["synthetic"])
+                self.assertIn("HOST MODEL / SYNTHETIC", result["label"])
+
+    def test_scenario_runners_accept_explicit_thresholds(self):
+        runner = dashboard.RoamScenarioRunner()
+        result = runner.run("weak_fresh", threshold_dbm=-112, hysteresis_db=8)
+        self.assertEqual(result["threshold_dbm"], -112.0)
+        self.assertEqual(result["hysteresis_db"], 8.0)
+        model = dashboard.DashboardModel()
+        result = model.run_scenario(
+            "weak_fresh", mode="demo", threshold_dbm=-112, hysteresis_db=8)
+        self.assertEqual(result["threshold_dbm"], -112.0)
+        self.assertEqual(result["hysteresis_db"], 8.0)
+
+    def test_zero_rssi_does_not_refresh_freshness_or_average(self):
+        samples = [
+            {"t": 0.0, "rssi_dbm": -110, "state": 2, "candidate_verified": True, "candidate_rssi_dbm": -90},
+            {"t": 1.0, "rssi_dbm": 0, "state": 2, "candidate_verified": True, "candidate_rssi_dbm": -90},
+            {"t": 2.1, "rssi_dbm": None, "state": 2, "candidate_verified": True, "candidate_rssi_dbm": -90},
+        ]
+        result = dashboard.evaluate_roam_samples(samples)
+        self.assertEqual(result["nonzero_rssi_samples"], 1)
+        self.assertEqual(result["anchor_average_dbm"], -110)
+        self.assertFalse(result["fresh"])
+        self.assertFalse(result["probe_requested"])
+
+    def test_only_control_channel_samples_update_rssi_and_suppress(self):
+        samples = [
+            {"t": 0.0, "rssi_dbm": -110, "state": 2, "candidate_verified": True, "candidate_rssi_dbm": -90},
+            {"t": 0.25, "rssi_dbm": -110, "state": 2, "candidate_verified": True, "candidate_rssi_dbm": -90},
+            {"t": 0.5, "rssi_dbm": -50, "state": 3, "candidate_verified": True, "candidate_rssi_dbm": -50},
+            {"t": 0.75, "rssi_dbm": -50, "state": 1, "candidate_verified": True, "candidate_rssi_dbm": -50},
+            {"t": 1.0, "rssi_dbm": -50, "state": 0, "candidate_verified": True, "candidate_rssi_dbm": -50},
+        ]
+        result = dashboard.evaluate_roam_samples(samples)
+        self.assertEqual(result["nonzero_rssi_samples"], 2)
+        self.assertEqual(result["nonzero_candidate_samples"], 2)
+        self.assertEqual(result["anchor_average_dbm"], -110)
+        self.assertEqual(result["candidate_average_dbm"], -90)
+        self.assertEqual(result["last_rssi_t"], 0.25)
+        self.assertTrue(result["suppressed"])
+        self.assertFalse(result["probe_requested"])
+
+    def test_freshness_gap_restarts_weak_persistence(self):
+        samples = [
+            {"t": 0.0, "rssi_dbm": -110, "state": 2, "candidate_verified": True, "candidate_rssi_dbm": -90},
+            {"t": 0.25, "rssi_dbm": -110, "state": 2, "candidate_verified": True, "candidate_rssi_dbm": -90},
+            {"t": 1.0, "rssi_dbm": -110, "state": 2, "candidate_verified": True, "candidate_rssi_dbm": -90},
+        ]
+        result = dashboard.evaluate_roam_samples(samples)
+        self.assertEqual(result["weak_since"], 1.0)
+        self.assertEqual(result["weak_duration_s"], 0.0)
+        self.assertFalse(result["probe_requested"])
+
+    def test_recovery_hysteresis_and_pending_request_suppression(self):
+        samples = [
+            {"t": 0.0, "rssi_dbm": -110, "state": 2},
+            {"t": 0.25, "rssi_dbm": -90, "state": 2},
+            {"t": 0.5, "rssi_dbm": -90, "state": 2},
+        ]
+        weak = dashboard.evaluate_roam_samples(samples[:2])
+        recovered = dashboard.evaluate_roam_samples(samples)
+        self.assertTrue(weak["anchor_weak"])
+        self.assertFalse(recovered["anchor_weak"])
+        pending = dashboard.evaluate_roam_samples([
+            {"t": 0.0, "rssi_dbm": -110, "state": 2, "candidate_verified": True, "candidate_rssi_dbm": -90},
+            {"t": 0.5, "rssi_dbm": -110, "state": 2, "candidate_verified": True, "candidate_rssi_dbm": -90},
+            {"t": 1.0, "rssi_dbm": -110, "state": 2, "voice_request": "WAIT", "candidate_verified": True, "candidate_rssi_dbm": -90},
+        ])
+        self.assertTrue(pending["suppressed"])
+        self.assertFalse(pending["probe_requested"])
+
+    def test_candidate_identity_change_resets_average_and_verification(self):
+        samples = [
+            {"t": 0.0, "rssi_dbm": -110, "state": 2,
+             "candidate_identity": {"nac": 1, "verified": True}, "candidate_rssi_dbm": -90},
+            {"t": 0.25, "rssi_dbm": -110, "state": 2,
+             "candidate_identity": {"nac": 2}, "candidate_rssi_dbm": -80},
+        ]
+        changed = dashboard.evaluate_roam_samples(samples)
+        self.assertEqual(changed["candidate_average_dbm"], -80)
+        self.assertEqual(changed["nonzero_candidate_samples"], 1)
+        self.assertFalse(changed["candidate_verified"])
+        self.assertFalse(changed["swap"])
+        verified = dashboard.evaluate_roam_samples(samples + [
+            {"t": 0.5, "rssi_dbm": -110, "state": 2,
+             "candidate_identity": {"nac": 2, "verified": True}, "candidate_rssi_dbm": -80},
+        ])
+        self.assertEqual(verified["candidate_average_dbm"], -80)
+        self.assertEqual(verified["nonzero_candidate_samples"], 2)
+        self.assertTrue(verified["candidate_verified"])
+
+
+class RoamCaptureTests(unittest.TestCase):
+    def test_capture_is_bounded_and_contains_dashboard_fields(self):
+        now = [1.0]
+        model = dashboard.DashboardModel(clock=lambda: now[0], roam_capture_limit=3)
+        p25, core = make_views()
+        model.update(p25, core, now=now[0])
+        model.start_capture(now=now[0])
+        for index in range(5):
+            now[0] = float(index + 2)
+            p25, core = make_views(blocks=index, rssi=-80 - index)
+            model.update(p25, core, now=now[0])
+        bench = model.snapshot()["roam_bench"]
+        self.assertEqual(bench["count"], 3)
+        self.assertEqual(bench["limit"], 3)
+        self.assertTrue(bench["active"])
+        sample = bench["samples"][-1]
+        for key in ("timestamp", "rssi_dbm", "state", "on", "rfss", "site", "wacn", "sysid", "nac", "cc", "cc_hz", "voice_hz", "tg", "src", "dst", "unit_call", "cc_lost", "hunts", "retunes"):
+            self.assertIn(key, sample)
+        self.assertEqual(bench["summary"]["min_rssi_dbm"], -84)
+        self.assertEqual(bench["summary"]["max_rssi_dbm"], -82)
+        model.stop_capture(now=10.0)
+        model.update(p25, core, now=11.0)
+        self.assertEqual(model.snapshot()["roam_bench"]["count"], 3)
+        model.clear_capture()
+        self.assertEqual(model.snapshot()["roam_bench"]["count"], 0)
+        self.assertFalse(model.snapshot()["roam_bench"]["active"])
+
+    def test_live_and_demo_captures_are_separate(self):
+        model = dashboard.DashboardModel(clock=lambda: 1.0)
+        p25, core = make_views()
+        model.update(p25, core, now=1.0)
+        model.start_capture(now=1.0)
+        model.update(p25, core, now=2.0)
+        p25, core = dashboard.demo_views(1)
+        model.update(p25, core, demo=True, now=3.0)
+        model.start_capture(mode="demo", now=3.0)
+        model.update(p25, core, demo=True, now=4.0)
+        self.assertEqual(model.bench_snapshot("live")["count"], 1)
+        self.assertEqual(model.bench_snapshot("demo")["count"], 1)
+        self.assertNotEqual(model.bench_snapshot("live")["samples"][0]["rssi_dbm"], model.bench_snapshot("demo")["samples"][0]["rssi_dbm"])
+
+    def test_start_capture_requires_a_connected_mode(self):
+        model = dashboard.DashboardModel()
+        with self.assertRaises(ValueError):
+            model.start_capture(now=1.0)
+        self.assertFalse(model.bench_snapshot("live")["active"])
+
+    def test_mode_switches_pause_and_resume_captures(self):
+        now = [0.0]
+        model = dashboard.DashboardModel(clock=lambda: now[0])
+        p25, core = make_views()
+        model.update(p25, core, now=0.0)
+        model.start_capture(now=0.0)
+        now[0] = 1.0
+        model.update(p25, core, now=1.0)
+        now[0] = 2.0
+        p25, core = dashboard.demo_views(1)
+        model.update(p25, core, demo=True, now=2.0)
+        live = model.bench_snapshot("live")
+        self.assertFalse(live["active"])
+        self.assertTrue(live["paused"])
+        self.assertEqual(live["duration"], 2.0)
+        model.start_capture(mode="demo", now=2.0)
+        now[0] = 3.0
+        model.update(p25, core, demo=True, now=3.0)
+        now[0] = 5.0
+        p25, core = make_views()
+        model.update(p25, core, now=5.0)
+        demo = model.bench_snapshot("demo")
+        self.assertFalse(demo["active"])
+        self.assertTrue(demo["paused"])
+        self.assertEqual(demo["duration"], 3.0)
+        self.assertTrue(model.bench_snapshot("live")["active"])
+        now[0] = 6.0
+        model.update(p25, core, now=6.0)
+        self.assertEqual(model.bench_snapshot("live")["duration"], 3.0)
+        now[0] = 8.0
+        p25, core = dashboard.demo_views(2)
+        model.update(p25, core, demo=True, now=8.0)
+        now[0] = 9.0
+        model.update(p25, core, demo=True, now=9.0)
+        self.assertEqual(model.bench_snapshot("demo")["duration"], 4.0)
+        self.assertEqual(model.bench_snapshot("live")["duration"], 5.0)
+
+    def test_csv_has_header_and_captured_values(self):
+        model = dashboard.DashboardModel(clock=lambda: 2.0)
+        p25, core = make_views()
+        model.update(p25, core, now=1.0)
+        model.start_capture(now=1.0)
+        model.update(p25, core, now=2.0)
+        rows = list(csv.DictReader(io.StringIO(model.capture_csv())))
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["rssi_dbm"], "-80")
+        self.assertEqual(rows[0]["cc_hz"], "851033125")
+        self.assertEqual(rows[0]["timestamp"], "2.0")
+
+
 class FakeLink:
     def __init__(self, fail=False):
         self.fail = fail
@@ -417,6 +626,121 @@ class EndpointTests(unittest.TestCase):
             server.server_close()
             thread.join(timeout=2)
 
+    def test_roam_bench_capture_csv_and_state_endpoints(self):
+        model = dashboard.DashboardModel(clock=lambda: 2.0)
+        p25, core = make_views()
+        model.update(p25, core, now=1.0)
+        server = dashboard.DashboardServer(("127.0.0.1", 0), model)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        base = "http://127.0.0.1:%d" % server.server_port
+        try:
+            request = Request(base + "/api/roam_bench/start", data=b"{}", method="POST")
+            with urlopen(request, timeout=2) as response:
+                payload = json.loads(response.read())
+                self.assertEqual(response.status, 200)
+            self.assertTrue(payload["ok"])
+            self.assertTrue(payload["roam_bench"]["active"])
+            self.assertTrue(payload["roam_bench"]["capture_active"])
+
+            model.update(p25, core, now=2.0)
+            with urlopen(base + "/api/state", timeout=2) as response:
+                payload = json.loads(response.read())
+            bench = payload["roam_bench"]
+            self.assertEqual(bench["mode"], "live")
+            self.assertEqual(bench["count"], 1)
+            self.assertEqual(bench["samples"][0]["rssi_dbm"], -80)
+            self.assertFalse(bench["bridge_required"])
+            self.assertTrue(bench["scenarios"])
+
+            with urlopen(base + "/api/roam_bench/capture.csv", timeout=2) as response:
+                rows = list(csv.DictReader(io.StringIO(response.read().decode("utf-8"))))
+                self.assertEqual(response.status, 200)
+                self.assertEqual(response.headers.get_content_type(), "text/csv")
+                self.assertEqual(response.headers["Content-Disposition"],
+                                 "attachment; filename=p25t-roam-bench.csv")
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["cc_hz"], "851033125")
+
+            request = Request(base + "/api/roam_bench/stop", data=b"{}", method="POST")
+            with urlopen(request, timeout=2) as response:
+                payload = json.loads(response.read())
+            self.assertFalse(payload["roam_bench"]["active"])
+            self.assertFalse(payload["roam_bench"]["capture_active"])
+            self.assertEqual(payload["roam_bench"]["count"], 1)
+
+            request = Request(base + "/api/roam_bench/clear", data=b"{}", method="POST")
+            with urlopen(request, timeout=2) as response:
+                payload = json.loads(response.read())
+            self.assertFalse(payload["roam_bench"]["active"])
+            self.assertEqual(payload["roam_bench"]["count"], 0)
+            self.assertEqual(payload["roam_bench"]["samples"], [])
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
+
+    def test_roam_bench_scenario_endpoint(self):
+        model = dashboard.DashboardModel()
+        p25, core = dashboard.demo_views(1)
+        model.update(p25, core, demo=True, now=1.0)
+        server = dashboard.DashboardServer(("127.0.0.1", 0), model)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        base = "http://127.0.0.1:%d" % server.server_port
+        try:
+            body = json.dumps({
+                "scenario": "weak_fresh", "threshold_dbm": -108, "hysteresis_db": 8,
+            }).encode("utf-8")
+            request = Request(base + "/api/roam_bench/scenario", data=body,
+                              headers={"Content-Type": "application/json"}, method="POST")
+            with urlopen(request, timeout=2) as response:
+                payload = json.loads(response.read())
+                self.assertEqual(response.status, 200)
+            self.assertTrue(payload["ok"])
+            self.assertTrue(payload["passed"])
+            self.assertEqual(payload["result"]["scenario"], "weak_fresh")
+            self.assertEqual(payload["result"]["threshold_dbm"], -108.0)
+            self.assertEqual(payload["result"]["hysteresis_db"], 8.0)
+            self.assertTrue(payload["result"]["probe_requested"])
+            self.assertTrue(payload["result"]["swap"])
+            self.assertTrue(payload["result"]["synthetic"])
+            self.assertIn("HOST MODEL / SYNTHETIC", payload["result"]["label"])
+            self.assertEqual(payload["roam_bench"]["last_result"]["scenario"], "weak_fresh")
+            self.assertEqual(payload["roam_bench"]["mode"], "demo")
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
+
+    def test_bench_rejects_wrong_methods_and_negative_content_length(self):
+        model = dashboard.DashboardModel()
+        p25, core = dashboard.demo_views(1)
+        model.update(p25, core, demo=True, now=1.0)
+        server = dashboard.DashboardServer(("127.0.0.1", 0), model)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+
+        def request(method, path, body=b"", headers=None):
+            connection = HTTPConnection("127.0.0.1", server.server_port, timeout=2)
+            connection.request(method, path, body=body, headers=headers or {})
+            response = connection.getresponse()
+            response.read()
+            result = response.status, response.headers.get("Allow")
+            connection.close()
+            return result
+
+        try:
+            self.assertEqual(request("GET", "/api/bench/start"), (405, "POST"))
+            self.assertEqual(request("POST", "/api/bench/scenarios"), (405, "GET"))
+            status, _ = request(
+                "POST", "/api/bench/scenario", headers={"Content-Length": "-1"})
+            self.assertEqual(status, 400)
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
+
 
 class HtmlTests(unittest.TestCase):
     def test_accessible_help_and_closed_raw_panel(self):
@@ -432,6 +756,27 @@ class HtmlTests(unittest.TestCase):
         self.assertIn("textContent=value", html)
         self.assertIn("siteHistory", html)
         self.assertIn("site:tick<12?4:5", html)
+
+    def test_roam_bench_panel_and_bridge_required_notice(self):
+        html = dashboard.HTML_PATH.read_text()
+        self.assertIn('<section class="panel bench-panel" aria-labelledby="bench-title">', html)
+        self.assertIn("<h2 id=\"bench-title\">Roam Bench</h2>", html)
+        self.assertIn("HOST MODEL / SYNTHETIC", html)
+        self.assertIn('id="bench-bridge-notice" class="meta" hidden', html)
+        self.assertIn("Bridge required: open the dashboard through the local HTTP server", html)
+        self.assertIn("Direct-file demo mode does not capture radio data.", html)
+        for control in ("bench-start", "bench-stop", "bench-clear", "bench-csv", "bench-scenario", "bench-run", "bench-threshold", "bench-hysteresis"):
+            self.assertIn('id="' + control + '"', html)
+        self.assertIn('for="bench-threshold">Threshold (dBm)</label>', html)
+        self.assertIn('for="bench-hysteresis">Hysteresis (dB)</label>', html)
+        self.assertIn('id="bench-threshold" name="threshold_dbm" type="number" value="-105"', html)
+        self.assertIn('id="bench-hysteresis" name="hysteresis_db" type="number" value="6"', html)
+        self.assertIn('threshold_dbm:document.getElementById("bench-threshold").valueAsNumber', html)
+        self.assertIn('hysteresis_db:document.getElementById("bench-hysteresis").valueAsNumber', html)
+        self.assertIn('href="/api/bench/capture.csv"', html)
+        self.assertIn('location.protocol==="file:"', html)
+        self.assertIn("bench.bridge_required===true", html)
+        self.assertIn('document.getElementById("bench-bridge-notice").hidden=!unavailable', html)
 
     def test_endpoint_exposes_raw_and_site_history(self):
         model = dashboard.DashboardModel()
