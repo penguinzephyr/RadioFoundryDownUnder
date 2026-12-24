@@ -26,6 +26,11 @@ COUNTER_KEYS = (
 )
 STATE_NAMES = {0: "Off", 1: "Hunting", 2: "Control channel", 3: "Voice channel"}
 HISTORY_KEYS = ("rssi_dbm", "blocks", "crc_fail", "crc_taken", "crc_health")
+SITE_KEYS = ("rfss", "site", "wacn", "sysid", "nac", "cc", "cc_hz")
+SITE_UNKNOWN = {
+    "rfss": {0xFF}, "site": {0xFF}, "wacn": {0xFFFFFF, 0xFFFFFFFF},
+    "sysid": {0xFFFF}, "nac": {0xFFF}, "cc": {0xFF}, "cc_hz": {0},
+}
 
 
 def as_int(value):
@@ -59,6 +64,44 @@ def history_sample(state, now):
     sample = {key: state.get(key) for key in HISTORY_KEYS}
     sample.update(t=now, state=state.get("state"))
     return sample
+
+
+def site_identity(state, previous=None):
+    identity = {}
+    for key in SITE_KEYS:
+        value = state.get(key)
+        if value is None or value in SITE_UNKNOWN[key]:
+            value = previous.get(key) if previous is not None else None
+        identity[key] = value
+    return identity
+
+
+def site_known(identity):
+    return any(value is not None for value in identity.values())
+
+
+def site_label(identity):
+    parts = []
+    if identity.get("rfss") is not None or identity.get("site") is not None:
+        parts.append("RFSS %s/site %s" % (identity.get("rfss"), identity.get("site")))
+    if any(identity.get(key) is not None for key in ("wacn", "sysid", "nac")):
+        parts.append("WACN %s/sysid %s/NAC %s" % (
+            identity.get("wacn"), identity.get("sysid"), identity.get("nac")))
+    if identity.get("cc") is not None or identity.get("cc_hz") is not None:
+        parts.append("CC %s/%s Hz" % (identity.get("cc"), identity.get("cc_hz")))
+    return ", ".join(parts) if parts else "unknown"
+
+
+def new_site_segment(identity, state, now):
+    segment = {key: identity.get(key) for key in SITE_KEYS}
+    segment.update(
+        start=now,
+        end=None,
+        duration=0.0,
+        active=True,
+        rssi_dbm=state.get("rssi_dbm"),
+    )
+    return segment
 
 
 def new_traffic_call(state, now):
@@ -116,7 +159,7 @@ def traffic_identity(call):
 
 class DashboardModel:
     def __init__(self, port=None, interval=1.0, history_limit=120, event_limit=80,
-                 clock=time.time, traffic_history_limit=100):
+                 clock=time.time, traffic_history_limit=100, site_history_limit=100):
         self.port = port
         self.interval = interval
         self.clock = clock
@@ -126,11 +169,18 @@ class DashboardModel:
             "live": deque(maxlen=traffic_history_limit),
             "demo": deque(maxlen=traffic_history_limit),
         }
+        self._site_histories = {
+            "live": deque(maxlen=site_history_limit),
+            "demo": deque(maxlen=site_history_limit),
+        }
         self._active_call = None
+        self._active_site = None
+        self._site_identity = None
         self._traffic_mode = "live"
         self._lock = threading.RLock()
         self._mode = "disconnected"
         self._current = empty_state()
+        self._raw = {"p25_trunk": {}, "core": {}}
         self._previous = None
         self._updated = None
         self._last_error = None
@@ -145,6 +195,45 @@ class DashboardModel:
             duration=max(0.0, now - self._active_call["start"]),
         )
         self._active_call = None
+
+    def _finish_site(self, now):
+        if self._active_site is None:
+            return
+        self._active_site.update(
+            active=False,
+            end=now,
+            duration=max(0.0, now - self._active_site["start"]),
+        )
+        self._active_site = None
+
+    def _start_site(self, identity, state, now):
+        self._active_site = new_site_segment(identity, state, now)
+        self._site_histories[self._traffic_mode].appendleft(self._active_site)
+
+    def _update_site(self, state, now, changed_mode=False):
+        identity = site_identity(state, self._site_identity)
+        if changed_mode:
+            self._site_identity = identity
+            if site_known(identity):
+                self._start_site(identity, state, now)
+            return None
+        if self._site_identity is None:
+            self._site_identity = identity
+            if site_known(identity):
+                self._start_site(identity, state, now)
+            return None
+        if identity == self._site_identity:
+            if self._active_site is not None:
+                self._active_site["duration"] = max(0.0, now - self._active_site["start"])
+                if state.get("rssi_dbm") is not None:
+                    self._active_site["rssi_dbm"] = state.get("rssi_dbm")
+            return None
+        old_label = site_label(self._site_identity)
+        self._finish_site(now)
+        self._site_identity = identity
+        if site_known(identity):
+            self._start_site(identity, state, now)
+        return old_label, site_label(identity)
 
     def _update_traffic(self, state, now):
         if state.get("state") != 3:
@@ -170,8 +259,10 @@ class DashboardModel:
         with self._lock:
             changed_mode = self._mode != mode
             if changed_mode:
+                self._finish_site(now)
                 self._finish_traffic(now)
                 self._traffic_mode = mode
+                self._site_identity = None
             previous = None if changed_mode else self._previous
             if previous is not None:
                 if previous.get("state") != state.get("state"):
@@ -184,8 +275,12 @@ class DashboardModel:
                         "%s %s → %s" % (key, previous.get(key), state.get(key)) for key in changed), now)
             elif changed_mode:
                 self._event(prefix + ("synthetic data received; not radio data" if demo else "radio data received"), now)
+            site_change = self._update_site(state, now, changed_mode)
+            if site_change is not None:
+                self._event(prefix + "Site change: " + site_change[0] + " → " + site_change[1], now)
             self._mode = mode
             self._current = state
+            self._raw = {"p25_trunk": dict(p25), "core": dict(core)}
             self._previous = state
             self._updated = now
             self._last_error = None
@@ -196,10 +291,13 @@ class DashboardModel:
     def disconnect(self, error):
         with self._lock:
             now = self.clock()
+            self._finish_site(now)
             self._finish_traffic(now)
+            self._site_identity = None
             changed = self._mode != "disconnected" or self._last_error != error
             self._mode = "disconnected"
             self._current = empty_state()
+            self._raw = {"p25_trunk": {}, "core": {}}
             self._previous = None
             self._updated = None
             self._last_error = error
@@ -216,6 +314,8 @@ class DashboardModel:
                 "last_error": self._last_error,
                 "interval": self.interval,
                 "state": dict(self._current),
+                "raw_data": {section: dict(values) for section, values in self._raw.items()},
+                "site_history": [dict(item) for item in self._site_histories[self._traffic_mode]],
                 "traffic": dict(self._active_call) if self._active_call is not None else None,
                 "traffic_history": [dict(item) for item in self._traffic_histories[self._traffic_mode]],
                 "history": [dict(item) for item in self._history],
@@ -236,7 +336,7 @@ def demo_views(tick):
         voice_hz += 12500
     values = {
         "state": state, "on": 1, "cc": 0, "cc_hz": 851033125,
-        "voice_hz": voice_hz if state == 3 else 0, "rfss": 2, "site": 4,
+        "voice_hz": voice_hz if state == 3 else 0, "rfss": 2, "site": 4 if tick < 12 else 5,
         "wacn": 0xABCDE, "sysid": 0x2A5, "nac": 0x293,
         "tg": 0 if unit_call else 200 + call_index % 3,
         "src": 1000 + call_index, "dst": 7000000 + call_index if unit_call else 0,

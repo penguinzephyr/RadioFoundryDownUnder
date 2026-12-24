@@ -9,7 +9,7 @@
 <style>
 :root{color-scheme:dark;--bg:#0b1118;--panel:#121c27;--line:#2a3b4c;--text:#edf5fb;--muted:#9fb2c3;--cyan:#55d6e8;--green:#68e0a5;--amber:#ffd166;--red:#ff7b86}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:1500px;margin:auto;padding:16px}header{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:12px}h1{font-size:22px;margin:0 0 3px;letter-spacing:.02em}.subtitle,.meta{color:var(--muted)}.badge{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:6px 11px;font-weight:700;white-space:nowrap}.badge.live{color:var(--green);border-color:var(--green)}.badge.demo{color:var(--amber);border-color:var(--amber)}.badge.disconnected{color:var(--red);border-color:var(--red)}#notice{margin:12px 0 0;padding:9px 12px;border-left:4px solid var(--amber);background:#2a2518;color:#ffe6a3}#error{margin:10px 0 0;color:var(--red)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px;margin-top:12px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;min-width:0}.panel h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin:0 0 9px}.state{font-size:25px;font-weight:750;color:var(--cyan);margin:0}.readout{font-size:22px;font-weight:700;margin:0;overflow-wrap:anywhere}.ids{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ids div{min-width:0}dt{color:var(--muted);font-size:12px}dd{margin:2px 0 0;font-variant-numeric:tabular-nums;font-weight:650;overflow-wrap:anywhere}.wide{grid-column:span 2}.counters{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:9px}.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:10px;margin-top:10px}.chart{margin:0}.chart svg{display:block;width:100%;height:auto;background:#0d151e;border-radius:5px}.chart .gridline{stroke:#263746;stroke-width:1}.chart .axis{fill:var(--muted);font-size:11px}.chart .line{fill:none;stroke:var(--cyan);stroke-width:2;vector-effect:non-scaling-stroke}.chart.health .line{stroke:var(--green)}.chart .empty{fill:var(--muted);font-size:13px}.chart figcaption{color:var(--muted);font-size:12px;margin-top:5px}ol{list-style:none;padding:0;margin:0;max-height:310px;overflow:auto}li{display:grid;grid-template-columns:105px 1fr;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}time{color:var(--muted);font-variant-numeric:tabular-nums}.footer{margin-top:12px;color:var(--muted);font-size:12px}[hidden]{display:none!important}@media(max-width:600px){main{padding:10px}header{display:block}.badge{margin-top:10px}.wide{grid-column:span 1}.charts{grid-template-columns:1fr}li{grid-template-columns:90px 1fr}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
-.traffic-panel{margin-top:10px}.traffic-fields{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.table-wrap{overflow-x:auto;max-width:100%}table{width:100%;border-collapse:collapse;min-width:900px}caption{text-align:left;color:var(--muted);margin-bottom:7px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted);font-size:12px}td{font-variant-numeric:tabular-nums}tr.active td{color:var(--cyan)}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}@media(max-width:600px){main{padding:10px}.traffic-fields{grid-template-columns:repeat(2,minmax(0,1fr))}th,td{padding:6px}}
+.traffic-panel{margin-top:10px}.traffic-fields{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.table-wrap{overflow-x:auto;max-width:100%}table{width:100%;border-collapse:collapse;min-width:900px}caption{text-align:left;color:var(--muted);margin-bottom:7px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted);font-size:12px}td{font-variant-numeric:tabular-nums}tr.active td{color:var(--cyan)}[data-help]{position:relative;cursor:help}[data-help]:focus{outline:2px solid var(--cyan);outline-offset:2px}.help-tooltip{position:fixed;z-index:20;max-width:320px;padding:8px 10px;border:1px solid var(--cyan);border-radius:6px;background:#0b1118;color:var(--text);box-shadow:0 4px 16px #0008;pointer-events:none}.help-tooltip[hidden]{display:none}.raw-panel{margin-top:10px}.raw-panel summary{cursor:pointer;font-weight:700;color:var(--cyan)}.raw-panel .table-wrap{margin-top:9px}.raw-panel table{min-width:680px}.site-panel{margin-top:10px}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}@media(max-width:600px){main{padding:10px}.traffic-fields{grid-template-columns:repeat(2,minmax(0,1fr))}th,td{padding:6px}}
 </style>
 </head>
 <body data-mode="disconnected">
@@ -21,13 +21,13 @@
 <div id="notice" hidden><strong>DEMO — synthetic data.</strong> These values are generated for testing and are not radio data.</div>
 <p id="error" role="alert" hidden></p>
 <section class="grid" aria-label="Current P25T state">
-<div class="panel"><h2>Follower state</h2><p class="state" data-field="state" data-format="state">—</p><div class="meta">Active: <span data-field="on" data-format="boolean">—</span></div></div>
-<div class="panel"><h2>Control channel</h2><p class="readout" data-field="cc_hz" data-format="mhz">—</p><div class="meta">Channel <span data-field="cc" data-format="cc">—</span> · Voice <span data-field="voice_hz" data-format="mhz">—</span></div></div>
-<div class="panel"><h2>Receive signal</h2><p class="readout" data-field="rssi_dbm" data-format="rssi">—</p><div class="meta">Core RSSI</div></div>
+<div class="panel" data-help="Follower state shows whether the radio is hunting, holding the control channel, or following a voice call." tabindex="0"><h2>Follower state</h2><p class="state" data-field="state" data-format="state">—</p><div class="meta">Active: <span data-field="on" data-format="boolean">—</span></div></div>
+<div class="panel" data-help="The control channel is the site P25T network channel. Voice frequency is the granted call channel; zero means not tuned." tabindex="0"><h2>Control channel</h2><p class="readout" data-field="cc_hz" data-format="mhz">—</p><div class="meta">Channel <span data-field="cc" data-format="cc">—</span> · Voice <span data-field="voice_hz" data-format="mhz">—</span></div></div>
+<div class="panel" data-help="Core RSSI is received signal strength reported by the radio core in dBm. More negative values indicate a weaker signal." tabindex="0"><h2>Receive signal</h2><p class="readout" data-field="rssi_dbm" data-format="rssi">—</p><div class="meta">Core RSSI</div></div>
 <div class="panel wide"><h2>Current site and system</h2><dl class="ids">
-<div><dt>RFSS</dt><dd data-field="rfss" data-format="site">—</dd></div><div><dt>Site</dt><dd data-field="site" data-format="site">—</dd></div>
-<div><dt>WACN</dt><dd data-field="wacn" data-format="wacn">—</dd></div><div><dt>System ID</dt><dd data-field="sysid" data-format="sysid">—</dd></div>
-<div><dt>NAC</dt><dd data-field="nac" data-format="nac">—</dd></div><div><dt>CRC health</dt><dd data-field="crc_health" data-format="percent">—</dd></div>
+<div data-help="RFSS is the radio frequency subsystem identifier reported by the control channel; 255 means not heard." tabindex="0"><dt>RFSS</dt><dd data-field="rfss" data-format="site">—</dd></div><div data-help="Site identifies the P25T site within the RFSS; 255 means not heard." tabindex="0"><dt>Site</dt><dd data-field="site" data-format="site">—</dd></div>
+<div data-help="WACN identifies the wide-area P25 network; all-ones values mean not heard." tabindex="0"><dt>WACN</dt><dd data-field="wacn" data-format="wacn">—</dd></div><div data-help="System ID identifies the P25 system within the WACN." tabindex="0"><dt>System ID</dt><dd data-field="sysid" data-format="sysid">—</dd></div>
+<div data-help="NAC is the network access code used to select the P25 control channel." tabindex="0"><dt>NAC</dt><dd data-field="nac" data-format="nac">—</dd></div><div data-help="CRC health is the percentage of received control-channel blocks without a CRC failure." tabindex="0"><dt>CRC health</dt><dd data-field="crc_health" data-format="percent">—</dd></div>
 </dl></div>
 </section>
 <section class="panel traffic-panel" aria-labelledby="traffic-title">
@@ -45,9 +45,22 @@
 <table id="trafficHistory"><caption class="sr-only">Recent P25T voice calls, newest first. The active call is included.</caption><thead><tr><th scope="col">Start</th><th scope="col">End</th><th scope="col">Duration</th><th scope="col">Target</th><th scope="col">Source</th><th scope="col">Voice channel</th><th scope="col">Site</th><th scope="col">Encrypted</th></tr></thead><tbody><tr><td colspan="8">No calls heard</td></tr></tbody></table>
 </div>
 </section>
+<section class="panel site-panel" aria-labelledby="site-history-title">
+<h2 id="site-history-title">Site history</h2>
+<div class="table-wrap" role="region" aria-label="P25T site history" tabindex="0">
+<table id="siteHistory"><caption class="sr-only">Recent P25T site and control-channel segments, newest first. The active segment is included.</caption><thead><tr><th scope="col">Start</th><th scope="col">End</th><th scope="col">Duration</th><th scope="col">Site and system</th><th scope="col">Control channel</th><th scope="col">RSSI</th></tr></thead><tbody><tr><td colspan="6">No site history</td></tr></tbody></table>
+</div>
+</section>
 <section class="panel" aria-labelledby="counters-title" style="margin-top:10px"><h2 id="counters-title">Control-channel blocks and counters</h2><dl class="counters">
-<div><dt>Blocks</dt><dd data-field="blocks">—</dd></div><div><dt>CRC failed</dt><dd data-field="crc_fail">—</dd></div><div><dt>Taken with bad CRC</dt><dd data-field="crc_taken">—</dd></div><div><dt>CC lost</dt><dd data-field="cc_lost">—</dd></div><div><dt>Hunts</dt><dd data-field="hunts">—</dd></div><div><dt>Fallback</dt><dd data-field="fallback">—</dd></div><div><dt>Wrong system</dt><dd data-field="wrong_sys">—</dd></div><div><dt>Retunes</dt><dd data-field="retunes">—</dd></div><div><dt>Untuned</dt><dd data-field="untuned">—</dd></div><div><dt>Skips</dt><dd data-field="skips">—</dd></div>
+<div data-help="Control-channel blocks received by the follower." tabindex="0"><dt>Blocks</dt><dd data-field="blocks">—</dd></div><div data-help="Received blocks whose CRC check failed." tabindex="0"><dt>CRC failed</dt><dd data-field="crc_fail">—</dd></div><div data-help="Blocks accepted for processing despite a bad CRC; compare with CRC failed." tabindex="0"><dt>Taken with bad CRC</dt><dd data-field="crc_taken">—</dd></div><div data-help="Times the follower lost the control channel." tabindex="0"><dt>CC lost</dt><dd data-field="cc_lost">—</dd></div><div data-help="Times the follower started hunting for a system or control channel." tabindex="0"><dt>Hunts</dt><dd data-field="hunts">—</dd></div><div data-help="Fallback is reported after control-channel loss; a fallback channel may not be configured." tabindex="0"><dt>Fallback</dt><dd data-field="fallback">—</dd></div><div data-help="Times the follower rejected identity or status data for a different system." tabindex="0"><dt>Wrong system</dt><dd data-field="wrong_sys">—</dd></div><div data-help="Receiver retune requests made by the P25T follower." tabindex="0"><dt>Retunes</dt><dd data-field="retunes">—</dd></div><div data-help="Retune requests to frequencies the radio cannot receive; the follower returns to the control channel." tabindex="0"><dt>Untuned</dt><dd data-field="untuned">—</dd></div><div data-help="Units or calls the follower missed because the radio task was busy." tabindex="0"><dt>Skips</dt><dd data-field="skips">—</dd></div>
 </dl></section>
+<details class="panel raw-panel" aria-labelledby="raw-title">
+<summary id="raw-title">Raw debug-link data</summary>
+<p class="meta">Unmodified p25_trunk and core view fields. Values are shown as text.</p>
+<div class="table-wrap" role="region" aria-label="Raw debug-link fields" tabindex="0">
+<table id="rawData"><caption class="sr-only">Raw debug-link field names, keys, values, and source views.</caption><thead><tr><th scope="col">Field</th><th scope="col">Raw key</th><th scope="col">Raw value</th><th scope="col">Source</th></tr></thead><tbody><tr><td colspan="4">No raw data</td></tr></tbody></table>
+</div>
+</details>
 <section class="charts" aria-label="Rolling graphs">
 <figure class="panel chart"><h2>RSSI history</h2><svg id="rssiGraph" viewBox="0 0 640 180" role="img" aria-labelledby="rssiTitle rssiDesc"><title id="rssiTitle">Rolling core RSSI</title><desc id="rssiDesc">Line graph of received signal strength in dBm.</desc><path class="gridline" d="M42 14H598M42 84H598M42 154H598"/><text class="axis y-max" x="4" y="18">—</text><text class="axis y-min" x="4" y="158">—</text><text class="axis" x="42" y="174">Oldest</text><text class="axis" x="558" y="174">Latest</text><path class="line" d=""/><text class="empty" x="220" y="90">No RSSI samples</text></svg><figcaption class="summary">No samples</figcaption></figure>
 <figure class="panel chart health"><h2>Block health history</h2><svg id="healthGraph" viewBox="0 0 640 180" role="img" aria-labelledby="healthTitle healthDesc"><title id="healthTitle">Rolling control-channel block health</title><desc id="healthDesc">Percentage of blocks without a CRC failure.</desc><path class="gridline" d="M42 14H598M42 84H598M42 154H598"/><text class="axis y-max" x="12" y="18">100%</text><text class="axis y-min" x="28" y="158">0%</text><text class="axis" x="42" y="174">Oldest</text><text class="axis" x="558" y="174">Latest</text><path class="line" d=""/><text class="empty" x="200" y="90">No block samples</text></svg><figcaption class="summary">No samples</figcaption></figure>
@@ -55,10 +68,15 @@
 <section class="panel" aria-labelledby="events-title" style="margin-top:10px"><h2 id="events-title">Event timeline</h2><ol id="events"><li><span>No events</span></li></ol></section>
 <div class="footer">Updated: <span id="updated">—</span> · Read-only monitor. Missing values are shown as —, Not heard, or Unknown.</div>
 </main>
+<div id="helpTooltip" class="help-tooltip" role="tooltip" hidden></div>
 <script>
 "use strict";
 const states={0:"Off",1:"Hunting",2:"Control channel",3:"Voice channel"};
 const fields=[...document.querySelectorAll("[data-field]")];
+const p25Fields=["state","on","cc","cc_hz","voice_hz","rfss","site","wacn","sysid","nac","blocks","crc_fail","crc_taken","cc_lost","hunts","fallback","wrong_sys","retunes","untuned","skips","tg","src","dst","unit_call","enc"];
+const siteFields=["rfss","site","wacn","sysid","nac","cc","cc_hz"];
+const siteUnknown={rfss:[255],site:[255],wacn:[0xFFFFFF,0xFFFFFFFF],sysid:[0xFFFF],nac:[0xFFF],cc:[255],cc_hz:[0]};
+const rawLabels={state:"Follower state",on:"Follower active",cc:"Control-channel number",cc_hz:"Control-channel frequency (Hz)",voice_hz:"Voice frequency (Hz)",rfss:"RFSS",site:"Site",wacn:"WACN",sysid:"System ID",nac:"NAC",blocks:"Control-channel blocks",crc_fail:"Blocks with failed CRC",crc_taken:"Blocks taken with bad CRC",cc_lost:"Control-channel losses",hunts:"System hunts",fallback:"Fallback active",wrong_sys:"Wrong-system detections",retunes:"Receiver retunes requested",untuned:"Retunes to unusable frequencies",skips:"Units or calls skipped",tg:"Talkgroup",src:"Source unit",dst:"Destination",unit_call:"Unit call",enc:"Encrypted",rssi_dbm:"Core RSSI (dBm)"};
 let pollTimer=null;
 function present(v){return v!==null&&v!==undefined&&v!=="";}
 function number(v){return typeof v==="number"&&Number.isFinite(v)?v:null;}
@@ -92,6 +110,32 @@ function formatSite(call){
  const rfss=present(call.rfss)&&Number(call.rfss)!==255?" · RFSS "+call.rfss:"";
  return site+rfss;
 }
+function siteValue(s,key){
+ if(!present(s[key]))return null;
+ const value=Number(s[key]);
+ if(!Number.isFinite(value)||siteUnknown[key].includes(value))return null;
+ return value;
+}
+function siteIdentity(s,previous){const identity={};siteFields.forEach(key=>{const value=siteValue(s,key);identity[key]=value===null&&previous?previous[key]:value;});return identity;}
+function siteKnown(identity){return siteFields.some(key=>identity[key]!==null);}
+function siteKey(identity){return JSON.stringify(identity);}
+function formatHexValue(v,digits,unknown){return !present(v)?"—":hex(v,digits,unknown);}
+function formatSiteEntry(entry){
+ const parts=[];
+ if(present(entry.rfss)&&Number(entry.rfss)!==255)parts.push("RFSS "+entry.rfss);
+ if(present(entry.site)&&Number(entry.site)!==255)parts.push("Site "+entry.site);
+ const wacn=formatHexValue(entry.wacn,5,[0xFFFFFF,0xFFFFFFFF]);if(wacn!=="—"&&wacn!=="Not heard")parts.push("WACN "+wacn);
+ const sysid=formatHexValue(entry.sysid,3,[0xFFFF]);if(sysid!=="—"&&sysid!=="Not heard")parts.push("System ID "+sysid);
+ const nac=formatHexValue(entry.nac,3,[0xFFF]);if(nac!=="—"&&nac!=="Not heard")parts.push("NAC "+nac);
+ return parts.length?parts.join(" · "):"Unknown";
+}
+function formatControlEntry(entry){
+ const parts=[];
+ if(present(entry.cc)&&Number(entry.cc)!==255)parts.push("Channel "+entry.cc);
+ if(present(entry.cc_hz)&&Number(entry.cc_hz)!==0)parts.push((Number(entry.cc_hz)/1e6).toFixed(5)+" MHz");
+ return parts.length?parts.join(" · "):"Unknown";
+}
+function siteLabel(identity){return siteKnown(identity)?formatSiteEntry(identity)+" · "+formatControlEntry(identity):"unknown";}
 function formatEncrypted(enc){return !present(enc)?"Unknown":Number(enc)===1?"Yes":Number(enc)===0?"No":"Unknown";}
 function formatTime(t){return present(t)&&Number.isFinite(Number(t))?new Date(Number(t)*1000).toLocaleString():"—";}
 function formatDuration(seconds){
@@ -117,6 +161,15 @@ function renderTrafficHistory(entries){
   values.forEach(value=>{const cell=document.createElement("td");cell.textContent=value;row.append(cell);});body.append(row);
  });
 }
+function renderSiteHistory(entries){
+ const body=document.querySelector("#siteHistory tbody");body.replaceChildren();
+ if(!entries.length){const row=document.createElement("tr"),cell=document.createElement("td");cell.colSpan=6;cell.textContent="No site history";row.append(cell);body.append(row);return;}
+ entries.forEach(entry=>{
+  const row=document.createElement("tr");if(entry.active)row.className="active";
+  const values=[formatTime(entry.start),entry.active?"Active":formatTime(entry.end),formatDuration(entry.duration),formatSiteEntry(entry),formatControlEntry(entry),present(entry.rssi_dbm)?entry.rssi_dbm+" dBm":"—"];
+  values.forEach(value=>{const cell=document.createElement("td");cell.textContent=value;row.append(cell);});body.append(row);
+ });
+}
 function drawGraph(id,points,health){
  const svg=document.getElementById(id),path=svg.querySelector(".line"),empty=svg.querySelector(".empty"),summary=svg.parentElement.querySelector(".summary");
  const valid=points.filter(p=>number(p.y)!==null),values=valid.map(p=>Number(p.y));
@@ -136,6 +189,39 @@ function renderEvents(events){
  if(!events||!events.length){const li=document.createElement("li"),span=document.createElement("span");span.textContent="No events";li.append(span);list.append(li);return;}
  events.forEach(event=>{const li=document.createElement("li"),time=document.createElement("time"),text=document.createElement("span");time.dateTime=new Date(event.t*1000).toISOString();time.textContent=new Date(event.t*1000).toLocaleTimeString();text.textContent=event.message;li.append(time,text);list.append(li);});
 }
+function rawLabel(key){
+ const short=key.startsWith("p25t.")?key.slice(5):key;
+ return rawLabels[short]||short.replace(/_/g," ").replace(/\b\w/g,letter=>letter.toUpperCase());
+}
+function rawValue(value){
+ if(value===null||value===undefined)return "Missing";
+ if(typeof value==="object"){try{return JSON.stringify(value);}catch(e){return String(value);}}
+ return String(value);
+}
+function renderRaw(data,active){
+ const body=document.querySelector("#rawData tbody");body.replaceChildren();
+ if(!active){const row=document.createElement("tr"),cell=document.createElement("td");cell.colSpan=4;cell.textContent="Disconnected; raw debug-link data unavailable.";row.append(cell);body.append(row);return;}
+ const raw=data.raw_data||{},rows=[];
+ ["p25_trunk","core"].forEach(section=>{
+  const values=raw[section];
+  if(!values||typeof values!=="object")return;
+  Object.keys(values).forEach(key=>rows.push({section,key,value:values[key]}));
+ });
+ if(!rows.length){const row=document.createElement("tr"),cell=document.createElement("td");cell.colSpan=4;cell.textContent="No raw debug-link fields reported.";row.append(cell);body.append(row);return;}
+ rows.forEach(item=>{
+  const row=document.createElement("tr");
+  [rawLabel(item.key),item.key,rawValue(item.value),item.section].forEach(value=>{const cell=document.createElement("td");cell.textContent=value;row.append(cell);});body.append(row);
+ });
+}
+function setupHelp(){
+ const tooltip=document.getElementById("helpTooltip");
+ function hide(el){if(document.activeElement!==el&&!el.matches(":hover")){tooltip.hidden=true;el.removeAttribute("aria-describedby");}}
+ document.querySelectorAll("[data-help]").forEach(el=>{
+  el.setAttribute("tabindex","0");
+  function show(){tooltip.textContent=el.dataset.help;tooltip.hidden=false;el.setAttribute("aria-describedby","helpTooltip");const rect=el.getBoundingClientRect();tooltip.style.left=Math.max(8,Math.min(rect.left,window.innerWidth-336))+"px";tooltip.style.top=Math.min(rect.bottom+8,window.innerHeight-100)+"px";}
+  el.addEventListener("mouseenter",show);el.addEventListener("mouseleave",()=>hide(el));el.addEventListener("focus",show);el.addEventListener("blur",()=>hide(el));el.addEventListener("keydown",event=>{if(event.key==="Escape"){tooltip.hidden=true;el.blur();}});
+ });
+}
 function render(data){
  const mode=["live","demo","disconnected"].includes(data.mode)?data.mode:"disconnected",active=mode!=="disconnected",s=active?(data.state||{}):{};
  document.body.dataset.mode=mode;
@@ -148,18 +234,21 @@ function render(data){
  document.getElementById("updated").textContent=active&&present(data.updated)?new Date(data.updated*1000).toLocaleString():"—";
  const history=active&&Array.isArray(data.history)?data.history:[];
  renderTrafficHistory(Array.isArray(data.traffic_history)?data.traffic_history:[]);
+ renderSiteHistory(Array.isArray(data.site_history)?data.site_history:[]);
+ renderRaw(data,active);
  drawGraph("rssiGraph",history.map(p=>({t:p.t,y:p.rssi_dbm})),false);
  drawGraph("healthGraph",history.map(p=>({t:p.t,y:p.crc_health})),true);
  renderEvents(Array.isArray(data.events)?data.events:[]);
 }
 function demoStream(){
- let tick=0,previous=null,history=[],traffic=null,trafficIdentity=null,trafficHistory=[],events=[{t:Date.now()/1000,message:"DEMO synthetic stream started; not radio data"}];
+ let tick=0,previous=null,history=[],traffic=null,trafficIdentity=null,trafficHistory=[],site=null,siteIdentityKey=null,siteHistory=[],events=[{t:Date.now()/1000,message:"DEMO synthetic stream started; not radio data"}];
  function sample(){
   tick++;const callIndex=Math.floor(tick/9),unitCall=callIndex%4===3?1:0,state=tick%9===0?3:tick%9===1?1:2;
   let voiceHz=855512500+(callIndex%2)*12500;if(callIndex%3===2)voiceHz+=12500;
   const blocks=100+Math.floor(tick/2),failed=Math.floor(tick/17),taken=Math.floor(tick/23);
-  return{state,on:1,cc:0,cc_hz:851033125,voice_hz:state===3?voiceHz:0,rfss:2,site:4,wacn:0xABCDE,sysid:0x2A5,nac:0x293,tg:unitCall?0:200+callIndex%3,src:1000+callIndex,dst:unitCall?7000000+callIndex:0,unit_call:unitCall,enc:callIndex%3===2?1:0,rssi_dbm:-72-(tick%7),blocks,crc_fail:failed,crc_taken:taken,crc_health:100*(blocks-failed)/blocks,cc_lost:Math.floor(tick/13),hunts:Math.floor(tick/11),fallback:tick%31===0?1:0,wrong_sys:0,retunes:Math.floor(tick/19),untuned:0,skips:Math.floor(tick/29)};
+  return{state,on:1,cc:0,cc_hz:851033125,voice_hz:state===3?voiceHz:0,rfss:2,site:tick<12?4:5,wacn:0xABCDE,sysid:0x2A5,nac:0x293,tg:unitCall?0:200+callIndex%3,src:1000+callIndex,dst:unitCall?7000000+callIndex:0,unit_call:unitCall,enc:callIndex%3===2?1:0,rssi_dbm:-72-(tick%7),blocks,crc_fail:failed,crc_taken:taken,crc_health:100*(blocks-failed)/blocks,cc_lost:Math.floor(tick/13),hunts:Math.floor(tick/11),fallback:tick%31===0?1:0,wrong_sys:0,retunes:Math.floor(tick/19),untuned:0,skips:Math.floor(tick/29)};
  }
+ function rawViews(s){const p25={},core={rssi_dbm:String(s.rssi_dbm)};p25Fields.forEach(key=>{p25["p25t."+key]=String(s[key]);});return{p25_trunk:p25,core};}
  function finishTraffic(now){if(!traffic)return;traffic.active=false;traffic.end=now;traffic.duration=Math.max(0,now-traffic.start);traffic=null;trafficIdentity=null;}
  function updateTraffic(s,now){
   if(s.state!==3){finishTraffic(now);return;}
@@ -167,10 +256,19 @@ function demoStream(){
   if(!traffic||trafficIdentity!==identity){finishTraffic(now);traffic={start:now,end:null,duration:0,active:true,target_type:targetType,target,tg:s.tg,src:s.src,dst:s.dst,unit_call:s.unit_call,voice_hz:s.voice_hz,rfss:s.rfss,site:s.site,enc:s.enc};trafficIdentity=identity;trafficHistory.unshift(traffic);trafficHistory=trafficHistory.slice(0,100);return;}
   Object.assign(traffic,{target_type:targetType,target,tg:s.tg,src:s.src,dst:s.dst,unit_call:s.unit_call,voice_hz:s.voice_hz,rfss:s.rfss,site:s.site,enc:s.enc,duration:Math.max(0,now-traffic.start)});
  }
- function update(){const s=sample(),now=Date.now()/1000;s.updated=now;if(previous){if(previous.state!==s.state)events.unshift({t:now,message:"DEMO state: "+states[previous.state]+" → "+states[s.state]});const changed=["blocks","crc_fail","crc_taken","cc_lost","hunts","fallback","wrong_sys","retunes","untuned","skips"].filter(k=>previous[k]!==s[k]);if(changed.length)events.unshift({t:now,message:"DEMO counters: "+changed.map(k=>k+" "+previous[k]+" → "+s[k]).join(", ")});}previous=s;history.push({t:now,rssi_dbm:s.rssi_dbm,blocks:s.blocks,crc_fail:s.crc_fail,crc_taken:s.crc_taken,crc_health:s.crc_health});history=history.slice(-120);events=events.slice(0,80);updateTraffic(s,now);render({mode:"demo",state:s,traffic,traffic_history:trafficHistory,history,events,updated:now,interval:1});}
+ function finishSite(now){if(!site)return;site.active=false;site.end=now;site.duration=Math.max(0,now-site.start);site=null;}
+ function updateSite(s,now){
+  const identity=siteIdentity(s,siteIdentityKey?JSON.parse(siteIdentityKey):null),key=siteKey(identity);
+  if(siteIdentityKey===key){if(site){site.duration=Math.max(0,now-site.start);if(present(s.rssi_dbm))site.rssi_dbm=s.rssi_dbm;}return;}
+  const old=siteIdentityKey;finishSite(now);siteIdentityKey=key;
+  if(siteKnown(identity)){site=Object.assign({start:now,end:null,duration:0,active:true,rssi_dbm:s.rssi_dbm},identity);siteHistory.unshift(site);siteHistory=siteHistory.slice(0,100);}
+  if(old!==null)events.unshift({t:now,message:"DEMO Site change: "+siteLabel(JSON.parse(old))+" → "+siteLabel(identity)});
+ }
+ function update(){const s=sample(),now=Date.now()/1000;s.updated=now;if(previous){if(previous.state!==s.state)events.unshift({t:now,message:"DEMO state: "+states[previous.state]+" → "+states[s.state]});const changed=["blocks","crc_fail","crc_taken","cc_lost","hunts","fallback","wrong_sys","retunes","untuned","skips"].filter(k=>previous[k]!==s[k]);if(changed.length)events.unshift({t:now,message:"DEMO counters: "+changed.map(k=>k+" "+previous[k]+" → "+s[k]).join(", ")});}previous=s;history.push({t:now,rssi_dbm:s.rssi_dbm,blocks:s.blocks,crc_fail:s.crc_fail,crc_taken:s.crc_taken,crc_health:s.crc_health});history=history.slice(-120);events=events.slice(0,80);updateTraffic(s,now);updateSite(s,now);render({mode:"demo",state:s,traffic,traffic_history:trafficHistory,site_history:siteHistory,raw_data:rawViews(s),history,events,updated:now,interval:1});}
  update();setInterval(update,1000);
 }
 async function pollBridge(){let delay=1000;try{const response=await fetch("/api/state",{cache:"no-store"});if(!response.ok)throw new Error("HTTP "+response.status);const data=await response.json();render(data);delay=Math.max(250,Number(data.interval||1)*1000);}catch(e){render({mode:"disconnected",last_error:"Dashboard bridge unavailable: "+e.message});}pollTimer=setTimeout(pollBridge,delay);}
+setupHelp();
 if(location.protocol==="file:")demoStream();else pollBridge();
 </script>
 </body>

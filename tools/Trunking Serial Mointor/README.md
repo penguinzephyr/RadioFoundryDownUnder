@@ -31,7 +31,8 @@ cd "tools/Trunking Serial Mointor"
 py p25t_dashboard_server.py --demo
 ```
 
-Opening `p25t_dashboard.html` directly in a browser also starts its built-in synthetic demo.
+Opening `p25t_dashboard.html` directly in a browser also starts its built-in synthetic demo. Both demo paths change the
+synthetic site after the eleventh poll so the site-history behavior can be exercised without a radio.
 
 ## Live radio data
 
@@ -65,6 +66,23 @@ call updates its duration without adding duplicates. Voice exit, a target/channe
 disconnect finalizes the segment with its end time and duration. History entries contain start, end, duration, target,
 source, voice channel, site, and encrypted status. The direct-file demo generates explicitly synthetic calls and keeps
 the same UI and history behavior.
+
+## Site history and raw debug-link data
+
+`/api/state` includes `site_history`, newest first, with up to 100 segments in each of the live and demo modes. A segment
+starts when a known P25T site or control-channel identity is first seen and when RFSS, site, WACN, System ID, NAC, control
+channel, or control-channel frequency changes. Unchanged polls update its duration and available RSSI without adding a
+duplicate. Entries contain start, end, duration, active, RFSS/site, WACN/System ID/NAC, control channel/frequency, and
+RSSI when available. A site change, mode change, or disconnect finalizes the active segment. For site-change detection,
+missing and unknown/not-heard fields retain the last known identity value rather than causing a site change. An all-unknown
+sample leaves the active segment unchanged; a later genuinely different known identity finalizes it and starts a new
+segment. This retention affects only site-change detection; raw and current-state values still report missing or unknown
+values. The **Site history** panel shows the same data, and site changes appear in the event timeline.
+
+The model also preserves the original `p25_trunk` and `core` dictionaries as `raw_data` in `/api/state`; normalized state
+is unchanged. **Raw debug-link data** is a closed-by-default collapsible panel with human-readable field names, raw keys,
+raw values, and source views. It includes core RSSI and synthetic demo values, uses text rendering, and reports missing
+or disconnected data explicitly. Hover or keyboard-focus an important field or counter to see its explanation.
 
 This dashboard is a read-only debug-link monitor and **does not provide audio**. Listening to call audio requires a
 separate USRP/PPP audio path; no audio firmware is changed by this tool.

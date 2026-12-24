@@ -171,6 +171,134 @@ class ModelTests(unittest.TestCase):
         self.assertFalse(snapshot["traffic_history"][0]["active"])
         self.assertEqual(snapshot["traffic_history"][0]["end"], 5.0)
 
+    def test_site_history_tracks_only_identity_changes(self):
+        model = dashboard.DashboardModel()
+        p25, core = make_views()
+        model.update(p25, core, now=1.0)
+        model.update(p25, core, now=2.0)
+        snapshot = model.snapshot()
+        self.assertEqual(len(snapshot["site_history"]), 1)
+        first = snapshot["site_history"][0]
+        self.assertTrue(first["active"])
+        self.assertEqual(first["start"], 1.0)
+        self.assertEqual(first["duration"], 1.0)
+        self.assertEqual((first["rfss"], first["site"], first["cc_hz"]), (1, 2, 851033125))
+        self.assertEqual(first["rssi_dbm"], -80)
+
+        p25["p25t.site"] = "3"
+        p25["p25t.cc_hz"] = "851045625"
+        model.update(p25, core, now=3.0)
+        snapshot = model.snapshot()
+        self.assertEqual(len(snapshot["site_history"]), 2)
+        self.assertEqual(snapshot["site_history"][0]["site"], 3)
+        self.assertTrue(snapshot["site_history"][0]["active"])
+        self.assertFalse(snapshot["site_history"][1]["active"])
+        self.assertEqual(snapshot["site_history"][1]["end"], 3.0)
+        self.assertEqual(snapshot["site_history"][1]["duration"], 2.0)
+        self.assertIn("Site change:", snapshot["events"][0]["message"])
+        model.update(p25, core, now=4.0)
+        self.assertEqual(len(model.snapshot()["site_history"]), 2)
+
+    def test_site_history_retains_identity_through_unknown_samples(self):
+        model = dashboard.DashboardModel()
+        p25, core = make_views()
+        model.update(p25, core, now=1.0)
+
+        p25, core = make_views()
+        del p25["p25t.site"]
+        model.update(p25, core, now=2.0)
+        p25["p25t.site"] = "255"
+        model.update(p25, core, now=3.0)
+        for key, value in {
+            "rfss": "255", "site": "255", "wacn": "0xFFFFFF",
+            "sysid": "0xFFFF", "nac": "0xFFF", "cc": "255", "cc_hz": "0",
+        }.items():
+            p25["p25t." + key] = value
+        model.update(p25, core, now=4.0)
+
+        snapshot = model.snapshot()
+        self.assertEqual(len(snapshot["site_history"]), 1)
+        self.assertTrue(snapshot["site_history"][0]["active"])
+        self.assertEqual(snapshot["site_history"][0]["site"], 2)
+        self.assertFalse(any("Site change:" in event["message"] for event in snapshot["events"]))
+
+        p25, core = make_views()
+        p25["p25t.site"] = "3"
+        model.update(p25, core, now=5.0)
+        snapshot = model.snapshot()
+        self.assertEqual(len(snapshot["site_history"]), 2)
+        self.assertEqual(snapshot["site_history"][0]["site"], 3)
+        self.assertTrue(snapshot["site_history"][0]["active"])
+        self.assertEqual(snapshot["site_history"][1]["site"], 2)
+        self.assertFalse(snapshot["site_history"][1]["active"])
+        self.assertEqual(snapshot["site_history"][1]["end"], 5.0)
+        site_events = [event for event in snapshot["events"] if "Site change:" in event["message"]]
+        self.assertEqual(len(site_events), 1)
+
+    def test_site_history_handles_unknown_and_finalizes_on_disconnect(self):
+        model = dashboard.DashboardModel(clock=lambda: 8.0)
+        model.update({}, {}, now=1.0)
+        self.assertEqual(model.snapshot()["site_history"], [])
+        p25, core = make_views()
+        for key, value in {
+            "rfss": "255", "site": "255", "wacn": "0xFFFFFF",
+            "sysid": "0xFFFF", "nac": "0xFFF", "cc": "255", "cc_hz": "0",
+        }.items():
+            p25["p25t." + key] = value
+        model.update(p25, core, now=2.0)
+        self.assertEqual(model.snapshot()["site_history"], [])
+        p25, core = make_views()
+        model.update(p25, core, now=3.0)
+        model.disconnect("link lost")
+        snapshot = model.snapshot()
+        self.assertEqual(len(snapshot["site_history"]), 1)
+        self.assertFalse(snapshot["site_history"][0]["active"])
+        self.assertEqual(snapshot["site_history"][0]["end"], 8.0)
+        self.assertEqual(snapshot["raw_data"], {"p25_trunk": {}, "core": {}})
+
+    def test_site_history_is_bounded_and_separate_by_mode(self):
+        model = dashboard.DashboardModel(site_history_limit=2)
+        for index, site in enumerate((2, 3, 4), start=1):
+            p25, core = make_views()
+            p25["p25t.site"] = str(site)
+            model.update(p25, core, now=float(index))
+        self.assertEqual([item["site"] for item in model.snapshot()["site_history"]], [4, 3])
+        p25, core = dashboard.demo_views(1)
+        model.update(p25, core, demo=True, now=4.0)
+        self.assertEqual(len(model.snapshot()["site_history"]), 1)
+        p25, core = dashboard.demo_views(12)
+        model.update(p25, core, demo=True, now=5.0)
+        self.assertEqual(len(model.snapshot()["site_history"]), 2)
+        p25, core = make_views()
+        model.update(p25, core, now=6.0)
+        self.assertEqual(len(model.snapshot()["site_history"]), 2)
+        self.assertEqual(model.snapshot()["site_history"][0]["site"], 2)
+
+    def test_demo_stream_exercises_site_change(self):
+        model = dashboard.DashboardModel()
+        for tick in range(1, 13):
+            p25, core = dashboard.demo_views(tick)
+            model.update(p25, core, demo=True, now=float(tick))
+        snapshot = model.snapshot()
+        self.assertEqual(len(snapshot["site_history"]), 2)
+        self.assertEqual(snapshot["site_history"][0]["site"], 5)
+        self.assertEqual(snapshot["site_history"][1]["site"], 4)
+        self.assertFalse(snapshot["site_history"][1]["active"])
+        self.assertTrue(any("Site change:" in event["message"] for event in snapshot["events"]))
+
+    def test_raw_views_are_preserved_without_changing_normalized_state(self):
+        model = dashboard.DashboardModel()
+        p25, core = make_views()
+        p25["p25t.extra"] = "<raw>"
+        core["core_extra"] = "value"
+        model.update(p25, core, now=1.0)
+        snapshot = model.snapshot()
+        self.assertEqual(snapshot["raw_data"]["p25_trunk"], p25)
+        self.assertEqual(snapshot["raw_data"]["core"], core)
+        self.assertNotIn("extra", snapshot["state"])
+        p25["p25t.site"] = "99"
+        self.assertEqual(snapshot["raw_data"]["p25_trunk"]["p25t.site"], "2")
+
 
 class FakeLink:
     def __init__(self, fail=False):
@@ -284,6 +412,41 @@ class EndpointTests(unittest.TestCase):
                 self.assertEqual(response.status, 200)
             self.assertIn(b"P25T Roam Monitor", html)
             self.assertIn(b"DEMO", html)
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
+
+
+class HtmlTests(unittest.TestCase):
+    def test_accessible_help_and_closed_raw_panel(self):
+        html = dashboard.HTML_PATH.read_text()
+        self.assertIn("<details class=\"panel raw-panel\"", html)
+        self.assertNotIn("<details class=\"panel raw-panel\" open", html)
+        self.assertIn("Raw debug-link data", html)
+        self.assertIn("data-help=", html)
+        self.assertIn("tabindex=\"0\"", html)
+        self.assertIn("addEventListener(\"focus\"", html)
+        for field in ("retunes", "hunts", "fallback", "wrong_sys", "cc_lost", "untuned", "skips", "crc_fail", "crc_taken", "rssi_dbm", "state"):
+            self.assertIn('data-field="' + field + '"', html)
+        self.assertIn("textContent=value", html)
+        self.assertIn("siteHistory", html)
+        self.assertIn("site:tick<12?4:5", html)
+
+    def test_endpoint_exposes_raw_and_site_history(self):
+        model = dashboard.DashboardModel()
+        p25, core = dashboard.demo_views(12)
+        model.update(p25, core, demo=True, now=1.0)
+        server = dashboard.DashboardServer(("127.0.0.1", 0), model)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with urlopen("http://127.0.0.1:%d/api/state" % server.server_port, timeout=2) as response:
+                payload = json.loads(response.read())
+            self.assertEqual(payload["raw_data"]["p25_trunk"], p25)
+            self.assertEqual(payload["raw_data"]["core"], core)
+            self.assertEqual(len(payload["site_history"]), 1)
+            self.assertEqual(payload["site_history"][0]["site"], 5)
         finally:
             server.shutdown()
             server.server_close()
