@@ -18,7 +18,7 @@ _Static_assert(sizeof(p25_follow_t) <= 576 + (CONFIG_P25_TSBK_RATE ? 8 : 0) + (C
 
 #define NO_OP		0xFF	// acc.pend: nothing waiting
 
-enum { PH_DWELL, PH_IDENT, PH_BACKOFF, PH_PROBE };
+enum { PH_DWELL, PH_IDENT, PH_BACKOFF, PH_PROBE, PH_PROBE_RSSI, PH_ROAM_RETRY };
 // Why a voice channel is left
 enum { LEAVE_TERM, LEAVE_ENC, LEAVE_WRONG, LEAVE_OTHER };
 
@@ -38,6 +38,111 @@ static void count8(uint8_t *c)
 	if (*c != UINT8_MAX)
 		(*c)++;
 }
+
+#if CONFIG_P25_DISCOVERY
+#define ROAM_RSSI_SCALE 8
+#define ROAM_RSSI_ROUND (ROAM_RSSI_SCALE / 2)
+
+static void roam_average(int16_t *avg, int16_t rssi)
+{
+	int32_t sample = (int32_t)rssi * ROAM_RSSI_SCALE;
+	int32_t delta;
+
+	if (!rssi)
+		return;
+	if (!*avg) {
+		*avg = (int16_t)sample;
+		return;
+	}
+	delta = sample - *avg;
+	if (delta > 0) {
+		int32_t step = (delta + ROAM_RSSI_ROUND) / ROAM_RSSI_SCALE;
+
+		if (step < 1)
+			step = 1;
+		if (step > delta)
+			step = delta;
+		*avg = (int16_t)(*avg + step);
+	} else if (delta < 0) {
+		int32_t step = (-delta + ROAM_RSSI_ROUND) / ROAM_RSSI_SCALE;
+
+		if (step < 1)
+			step = 1;
+		if (step > -delta)
+			step = -delta;
+		*avg = (int16_t)(*avg - step);
+	}
+}
+
+static int roam_rssi_threshold(const p25_follow_t *f)
+{
+	int value = f->cfg->roam_rssi_dbm;
+
+	if (!value || value < -125 || value > -60)
+		value = P25_FOLLOW_ROAM_RSSI_DEFAULT;
+	return value * ROAM_RSSI_SCALE;
+}
+
+static int roam_rssi_hysteresis(const p25_follow_t *f)
+{
+	int value = f->cfg->roam_hyst_db;
+
+	if (value < 1 || value > 30)
+		value = P25_FOLLOW_ROAM_HYST_DEFAULT;
+	return value * ROAM_RSSI_SCALE;
+}
+
+static void roam_rssi_reset(p25_follow_t *f, uint32_t now)
+{
+	f->rssi_avg = f->probe_rssi = 0;
+	f->rssi_weak = false;
+	f->probe_net = f->probe_site = f->probe_bad = false;
+	f->t_roam = f->t_roam_weak = now;
+}
+
+static bool roam_id_ok(const p25_follow_t *f, uint32_t wacn, uint16_t sysid, bool has_wacn)
+{
+	uint32_t want_wacn = f->view.wacn <= 0xFFFFFu ? f->view.wacn : f->cfg->wacn;
+	uint16_t want_sysid = f->view.sysid <= 0xFFFu ? f->view.sysid : f->cfg->sysid;
+
+	return (want_wacn > 0xFFFFFu || !has_wacn || wacn == want_wacn) &&
+	       (want_sysid > 0xFFFu || sysid == want_sysid);
+}
+
+static bool roam_probing(const p25_follow_t *f)
+{
+	return f->view.state == P25_FOLLOW_CONTROL && (f->phase == PH_PROBE || f->phase == PH_PROBE_RSSI);
+}
+
+static void roam_sample_rssi(p25_follow_t *f, const p25_rx_unit_t *u, uint32_t now)
+{
+	int threshold, hyst;
+	bool stale;
+
+	if (!f->cfg->roam || f->view.state != P25_FOLLOW_CONTROL || !u->rssi_dbm)
+		return;
+	if (roam_probing(f)) {
+		if (f->phase == PH_PROBE_RSSI)
+			roam_average(&f->probe_rssi, u->rssi_dbm);
+		return;
+	}
+	stale = elapsed(now, f->t_roam, 500);
+	f->t_roam = now;
+	if (stale)
+		f->rssi_weak = false;
+	roam_average(&f->rssi_avg, u->rssi_dbm);
+	threshold = roam_rssi_threshold(f);
+	hyst = roam_rssi_hysteresis(f);
+	if (f->rssi_avg < threshold) {
+		if (!f->rssi_weak) {
+			f->rssi_weak = true;
+			f->t_roam_weak = now;
+		}
+	} else if (f->rssi_avg >= threshold + hyst) {
+		f->rssi_weak = false;
+	}
+}
+#endif
 
 static void tune(p25_follow_t *f, uint32_t hz, uint8_t what, uint32_t id)
 {
@@ -251,6 +356,9 @@ static void hunt_try(p25_follow_t *f, uint32_t now)
 {
 	uint8_t n = cc_count(f);
 
+#if CONFIG_P25_DISCOVERY
+	f->probe_net = f->probe_site = false;
+#endif
 	f->have_id = false;
 	f->t_state = now;
 	while (f->tried < n) {
@@ -324,16 +432,28 @@ static bool regroup_related(const p25_follow_t *f, uint16_t a, uint16_t b)
 
 static void hunt_start(p25_follow_t *f, uint32_t now)
 {
+#if CONFIG_P25_DISCOVERY
+	f->view.roam_probe = false;
+#endif
 	regroup_clear(f);
 	acc_lost(f);
 #if CONFIG_P25_HOME_LAYOUTS
 	// The next site label needs the network identity from the new control channel.
-	f->view.wacn = UINT32_MAX;
-	f->view.sysid = UINT16_MAX;
+#if CONFIG_P25_DISCOVERY
+	if (!f->cfg->roam)
+#endif
+	{
+		f->view.wacn = UINT32_MAX;
+		f->view.sysid = UINT16_MAX;
+	}
 #endif
 	f->view.state = P25_FOLLOW_HUNT;
 	count(&f->view.hunts);
 	f->t_nocc = now;
+#if CONFIG_P25_DISCOVERY
+	if (f->cfg->roam)
+		roam_rssi_reset(f, now);
+#endif
 	f->tried = 0;
 	f->backoff = P25_FOLLOW_BACKOFF_MS;
 	f->view.cc = f->good < cc_count(f) ? f->good : 0;
@@ -346,14 +466,19 @@ static void hunt_start(p25_follow_t *f, uint32_t now)
 
 static void accept(p25_follow_t *f, uint16_t nac, uint32_t now)
 {
+#if CONFIG_P25_DISCOVERY
+	f->view.roam_probe = false;
+#endif
 	f->view.state = P25_FOLLOW_CONTROL;
 #if CONFIG_P25_DISCOVERY
 	if (f->cfg->roam) {
-		f->view.rfss = f->view.site = UINT8_MAX;
+		if (!f->probe_site)
+			f->view.rfss = f->view.site = UINT8_MAX;
 		f->phase = PH_DWELL;
 		f->tried = 0;
 		f->probe_good = UINT8_MAX;
 		f->t_state = now;
+		roam_rssi_reset(f, now);
 	}
 #endif
 	f->view.nac = nac;
@@ -465,6 +590,9 @@ static void leave(p25_follow_t *f, uint8_t why, uint32_t now)
 {
 	bool keep = why != LEAVE_OTHER;
 
+#if CONFIG_P25_DISCOVERY
+	f->view.roam_probe = false;
+#endif
 	if (!f->manual_tg && !f->view.unit_call && f->cfg->hold_ms && why != LEAVE_ENC && why != LEAVE_WRONG) {
 		f->hold_tg = f->view.tg;
 		f->t_hold = now;
@@ -483,6 +611,12 @@ static void leave(p25_follow_t *f, uint8_t why, uint32_t now)
 		return;
 	}
 	f->view.state = P25_FOLLOW_CONTROL;
+#if CONFIG_P25_DISCOVERY
+	if (f->cfg->roam) {
+		roam_rssi_reset(f, now);
+		f->t_state = now;
+	}
+#endif
 	f->t_good = now;	// the control channel gets its full time to show up again
 	tune(f, f->view.cc_hz, P25_FOLLOW_TUNE_CONTROL, 0);
 }
@@ -904,6 +1038,50 @@ static void regroup(p25_follow_t *f, const uint8_t *b, const p25_tsbk_t *m, uint
 }
 
 // ── Blocks ──
+#if CONFIG_P25_DISCOVERY
+static void roam_probe_block(p25_follow_t *f, const p25_tsbk_t *m, bool known, uint16_t nac)
+{
+	uint8_t i = (uint8_t)(f->tried - 1u);
+
+	if (i >= f->nlearn)
+		f->probe_bad = true;
+	if (f->cfg->nac != P25_NAC_ANY && nac != f->cfg->nac) {
+		f->probe_bad = true;
+		count(&f->view.wrong_sys);
+	}
+	if (known && m->kind == P25_TSBK_NET) {
+		if (p25_wacn_no_tx(m->u.net.wacn) || p25_sysid_no_tx(m->u.net.sysid) ||
+		    !roam_id_ok(f, m->u.net.wacn, m->u.net.sysid, true)) {
+			f->probe_bad = true;
+			count(&f->view.wrong_sys);
+		} else {
+			f->probe_net = true;
+		}
+	} else if (known && m->kind == P25_TSBK_RFSS) {
+		bool rfss_known = i < f->nlearn && f->neighbor_rfss[i] != UINT8_MAX;
+		bool site_known = i < f->nlearn && f->neighbor_site[i] != UINT8_MAX;
+		bool site_ok = (!rfss_known || m->u.site.rfss == f->neighbor_rfss[i]) &&
+			(!site_known || m->u.site.site == f->neighbor_site[i]);
+
+		if (p25_sysid_no_tx(m->u.site.sysid) || !roam_id_ok(f, 0, m->u.site.sysid, false) || !site_ok) {
+			f->probe_bad = true;
+			count(&f->view.wrong_sys);
+		} else {
+			f->probe_site = true;
+		}
+	}
+}
+
+static bool roam_probe_identity(const p25_follow_t *f)
+{
+	uint8_t i = (uint8_t)(f->tried - 1u);
+	bool rfss_known = i < f->nlearn && f->neighbor_rfss[i] != UINT8_MAX;
+	bool site_known = i < f->nlearn && f->neighbor_site[i] != UINT8_MAX;
+
+	return f->probe_net && !f->probe_bad && (!(rfss_known || site_known) || f->probe_site);
+}
+#endif
+
 static void on_block(p25_follow_t *f, const uint8_t blk[P25_TSBK_BYTES], uint16_t nac, uint32_t now)
 {
 	const p25_follow_cfg_t *c = f->cfg;
@@ -913,12 +1091,18 @@ static void on_block(p25_follow_t *f, const uint8_t blk[P25_TSBK_BYTES], uint16_
 
 #if CONFIG_P25_DISCOVERY
 	if (st == P25_FOLLOW_CONTROL && f->phase == PH_PROBE) {
-		// Leave the anchor and its identity intact while sampling the neighbor.
-		if (known && m.kind == P25_TSBK_NET && m.u.net.wacn == c->wacn && m.u.net.sysid == c->sysid) {
+		roam_probe_block(f, &m, known, nac);
+		if (roam_probe_identity(f)) {
 			f->probe_good = (uint8_t)(f->tried - 1u);
 			f->phase = PH_DWELL;
+			f->view.roam_probe = false;
+			roam_rssi_reset(f, now);
 			tune(f, f->view.cc_hz, P25_FOLLOW_TUNE_CONTROL, 0);
 		}
+		return;
+	}
+	if (st == P25_FOLLOW_CONTROL && f->phase == PH_PROBE_RSSI) {
+		roam_probe_block(f, &m, known, nac);
 		return;
 	}
 #endif
@@ -938,11 +1122,45 @@ static void on_block(p25_follow_t *f, const uint8_t blk[P25_TSBK_BYTES], uint16_
 	}
 	if (st == P25_FOLLOW_HUNT) {
 		bool need = !any_wacn(c) || !any_sysid(c);
+		bool rfss_identity = m.kind == P25_TSBK_RFSS && any_wacn(c);
+#if CONFIG_P25_DISCOVERY
+		uint8_t neighbor = UINT8_MAX;
+		bool neighbor_site_known = false;
 
+		if (c->roam) {
+			need = true;
+			rfss_identity = m.kind == P25_TSBK_RFSS;
+			if (f->view.cc >= c->ncc && f->view.cc < cc_count(f)) {
+				neighbor = (uint8_t)(f->view.cc - c->ncc);
+				neighbor_site_known = neighbor < f->nlearn &&
+					(f->neighbor_rfss[neighbor] != UINT8_MAX || f->neighbor_site[neighbor] != UINT8_MAX);
+			}
+		}
+#endif
 		// A system identity: it decides the candidate
-		if (known && (m.kind == P25_TSBK_NET || (m.kind == P25_TSBK_RFSS && any_wacn(c)))) {
+		if (known && (m.kind == P25_TSBK_NET || rfss_identity)) {
 			uint16_t sysid = m.kind == P25_TSBK_NET ? m.u.net.sysid : m.u.site.sysid;
-			bool ok = (any_sysid(c) || sysid == c->sysid) && (m.kind != P25_TSBK_NET || any_wacn(c) || m.u.net.wacn == c->wacn);
+			bool ok;
+
+#if CONFIG_P25_DISCOVERY
+			if (c->roam) {
+				ok = roam_id_ok(f, m.kind == P25_TSBK_NET ? m.u.net.wacn : 0, sysid,
+						m.kind == P25_TSBK_NET);
+				if (ok && m.kind == P25_TSBK_RFSS && neighbor < f->nlearn) {
+					bool rfss_known = f->neighbor_rfss[neighbor] != UINT8_MAX;
+					bool site_known = f->neighbor_site[neighbor] != UINT8_MAX;
+
+					ok = (!rfss_known || m.u.site.rfss == f->neighbor_rfss[neighbor]) &&
+					     (!site_known || m.u.site.site == f->neighbor_site[neighbor]);
+					if (ok)
+						f->probe_site = true;
+				}
+				if (ok && m.kind == P25_TSBK_NET)
+					f->probe_net = true;
+			} else
+#endif
+				ok = (any_sysid(c) || sysid == c->sysid) &&
+				     (m.kind != P25_TSBK_NET || any_wacn(c) || m.u.net.wacn == c->wacn);
 
 			if (!ok) {
 				count(&f->view.wrong_sys);
@@ -950,6 +1168,20 @@ static void on_block(p25_follow_t *f, const uint8_t blk[P25_TSBK_BYTES], uint16_
 					hunt_next(f, now);
 				return;
 			}
+#if CONFIG_P25_DISCOVERY
+			if (c->roam) {
+				if (m.kind == P25_TSBK_NET) {
+					f->view.wacn = m.u.net.wacn;
+					f->view.sysid = sysid;
+					f->acc.cc_chan = m.u.net.ch;
+				} else {
+					f->view.sysid = sysid;
+					f->view.rfss = m.u.site.rfss;
+					f->view.site = m.u.site.site;
+					f->acc.cc_chan = m.u.site.ch;
+				}
+			}
+#endif
 			f->have_id = true;
 		}
 		if (need && !f->have_id) {
@@ -959,6 +1191,15 @@ static void on_block(p25_follow_t *f, const uint8_t blk[P25_TSBK_BYTES], uint16_
 			}
 			return;
 		}
+#if CONFIG_P25_DISCOVERY
+		if (c->roam && (!f->probe_net || (neighbor_site_known && !f->probe_site))) {
+			if (f->phase == PH_DWELL) {
+				f->phase = PH_IDENT;
+				f->t_state = now;
+			}
+			return;
+		}
+#endif
 		accept(f, nac, now);
 	}
 	f->t_good = now;
@@ -995,7 +1236,7 @@ static void on_block(p25_follow_t *f, const uint8_t blk[P25_TSBK_BYTES], uint16_
 	case P25_TSBK_RFSS:
 #if CONFIG_P25_DISCOVERY
 		if (c->roam) {
-			if (m.u.site.sysid != c->sysid)
+			if (!roam_id_ok(f, 0, m.u.site.sysid, false))
 				break;
 			roam_confirm_site(f, m.u.site.rfss, m.u.site.site);
 		}
@@ -1119,6 +1360,9 @@ void p25_follow_begin(p25_follow_t *f, const p25_follow_cfg_t *cfg, const p25_fo
 void p25_follow_end(p25_follow_t *f)
 {
 	view_begin(f);
+#if CONFIG_P25_DISCOVERY
+	f->view.roam_probe = false;
+#endif
 	f->view.state = P25_FOLLOW_OFF;
 	view_end(f);
 }
@@ -1132,7 +1376,6 @@ void p25_follow_retuned(p25_follow_t *f, uint32_t now)
 	if (f->view.state == P25_FOLLOW_VOICE)
 		f->t_call = f->t_good = now;
 	else if (f->view.state == P25_FOLLOW_CONTROL) {
-		f->t_good = now;
 		for (unsigned i = 0; i < P25_FOLLOW_REGROUPS; i++)
 			if (f->regroups[i].supergroup)
 				f->regroups[i].refreshed = now;
@@ -1149,7 +1392,10 @@ void p25_follow_tsbk(p25_follow_t *f, const uint8_t blk[P25_TSBK_BYTES], uint16_
 #if CONFIG_P25_TSBK_RATE
 	f->view.good_tsbks++;
 #endif
-	f->view.unverified = false;	// a block that passed its CRC
+#if CONFIG_P25_DISCOVERY
+	if (!roam_probing(f))
+#endif
+		f->view.unverified = false;		// a block that passed its CRC
 	on_block(f, blk, nac, now);
 	view_end(f);
 }
@@ -1157,13 +1403,18 @@ void p25_follow_tsbk(p25_follow_t *f, const uint8_t blk[P25_TSBK_BYTES], uint16_
 void p25_follow_unit(p25_follow_t *f, const p25_rx_unit_t *u, uint32_t now)
 {
 	uint8_t blk[P25_TSBK_BYTES];
+	bool probing = false;
 
 	if (f->tuning || f->view.state == P25_FOLLOW_OFF)
 		return;
+#if CONFIG_P25_DISCOVERY
+	probing = roam_probing(f);
+	roam_sample_rssi(f, u, now);
+#endif
 	view_begin(f);
 	// A voice channel's link control may carry the network or RFSS status broadcast: a blocked system there blocks
 	// as it does here
-	if (p25_unit_sys_no_tx(u))
+	if (!probing && p25_unit_sys_no_tx(u))
 		sys_block(f);
 	switch (u->duid) {
 	case P25_DUID_TSDU: {
@@ -1171,7 +1422,7 @@ void p25_follow_unit(p25_follow_t *f, const p25_rx_unit_t *u, uint32_t now)
 		uint16_t nss = (uint16_t)(u->nsyms / 36);
 
 		// The site's status symbols say whether its inbound channel is busy: the last one of the unit counts
-		if (nss)
+		if (nss && !probing)
 			f->acc.busy = p25_status_get(u->air, (uint16_t)(nss - 1)) == P25_SS_BUSY;
 
 		for (uint8_t k = 0; k < n && !f->tuning; k++) {
@@ -1184,7 +1435,8 @@ void p25_follow_unit(p25_follow_t *f, const p25_rx_unit_t *u, uint32_t now)
 			f->view.good_tsbks += good;
 #endif
 			f->view.crc_taken += !good;
-			f->view.unverified = !good;
+			if (!probing)
+				f->view.unverified = !good;
 			f->view.blocks++;
 			on_block(f, blk, u->nac, now);
 		}
@@ -1202,7 +1454,8 @@ void p25_follow_unit(p25_follow_t *f, const p25_rx_unit_t *u, uint32_t now)
 			count(&f->view.mbt);
 			f->view.mbt_op = h.opcode;
 			if (p25_mbt_status(u, blk)) {
-				f->view.unverified = false;
+				if (!probing)
+					f->view.unverified = false;
 				f->view.blocks++;
 				on_block(f, blk, u->nac, now);
 			}
@@ -1310,6 +1563,53 @@ void p25_follow_hold(p25_follow_t *f, uint16_t tg, uint32_t now)
 	view_end(f);
 }
 
+#if CONFIG_P25_DISCOVERY
+static void roam_return_anchor(p25_follow_t *f, uint32_t now)
+{
+	f->phase = PH_ROAM_RETRY;
+	f->view.roam_probe = false;
+	roam_rssi_reset(f, now);
+	f->t_state = now;
+	f->view.cc = f->good < cc_count(f) ? f->good : 0;
+	f->view.cc_hz = cc_hz(f, f->view.cc);
+	if (f->view.cc_hz)
+		tune(f, f->view.cc_hz, P25_FOLLOW_TUNE_CONTROL, 0);
+	else
+		hunt_start(f, now);
+}
+
+static void roam_probe_start(p25_follow_t *f, uint32_t now)
+{
+	uint8_t start = (uint8_t)(f->tried % f->nlearn);
+
+	for (uint8_t k = 0; k < f->nlearn; k++) {
+		uint8_t i = (uint8_t)((start + k) % f->nlearn);
+		uint32_t hz = learned_hz(f, i);
+
+		if (!hz || hz == f->view.cc_hz)
+			continue;
+		f->tried = (uint8_t)(i + 1u);
+		f->probe_rssi = 0;
+		f->probe_net = f->probe_site = f->probe_bad = false;
+		f->phase = PH_PROBE_RSSI;
+		f->view.roam_probe = true;
+		f->t_state = now;
+		tune(f, hz, P25_FOLLOW_TUNE_CONTROL, 0);
+		return;
+	}
+	f->view.roam_probe = false;
+	roam_rssi_reset(f, now);
+	f->phase = PH_ROAM_RETRY;
+	f->t_state = now;
+}
+
+static bool roam_ptt_busy(const p25_follow_t *f)
+{
+	return f->acc.ptt || f->view.req == P25_REQ_WAIT || f->view.req == P25_REQ_QUEUED ||
+	       f->view.req == P25_REQ_TALK || f->acc.pend == P25_ISP_GRP_V_REQ;
+}
+#endif
+
 void p25_follow_tick(p25_follow_t *f, uint32_t now)
 {
 	const p25_follow_cfg_t *c = f->cfg;
@@ -1337,12 +1637,36 @@ void p25_follow_tick(p25_follow_t *f, uint32_t now)
 	case P25_FOLLOW_CONTROL:
 #if CONFIG_P25_DISCOVERY
 		if (f->phase == PH_PROBE) {
-			if (elapsed(now, f->t_state, 350u)) {
+			if (elapsed(now, f->t_state, P25_FOLLOW_ROAM_PROBE_MS)) {
 				f->phase = PH_DWELL;
+				f->view.roam_probe = false;
+				roam_rssi_reset(f, now);
 				tune(f, f->view.cc_hz, P25_FOLLOW_TUNE_CONTROL, 0);
 			}
 			break;
 		}
+		if (f->phase == PH_PROBE_RSSI) {
+			if (elapsed(now, f->t_state, P25_FOLLOW_ROAM_PROBE_MS)) {
+				uint8_t i = (uint8_t)(f->tried - 1u);
+				bool identity = roam_probe_identity(f);
+				int threshold = roam_rssi_threshold(f);
+				int hyst = roam_rssi_hysteresis(f);
+				bool stronger = f->rssi_avg && f->probe_rssi && f->probe_rssi >= threshold &&
+					f->probe_rssi >= f->rssi_avg + hyst;
+
+				if (identity && stronger) {
+					f->probe_good = i;
+					hunt_start(f, now);
+				} else {
+					if (identity)
+						f->probe_good = i;
+					roam_return_anchor(f, now);
+				}
+			}
+			break;
+		}
+		if (f->phase == PH_ROAM_RETRY && elapsed(now, f->t_state, P25_FOLLOW_ROAM_RETRY_MS))
+			f->phase = PH_DWELL;
 		if (c->roam && f->nlearn && elapsed(now, f->t_state, 15000u) &&
 		    !elapsed(now, f->t_good, 150u)) {
 			uint8_t i = (uint8_t)(f->tried % f->nlearn);
@@ -1350,11 +1674,18 @@ void p25_follow_tick(p25_follow_t *f, uint32_t now)
 			f->tried = (uint8_t)(i + 1u);
 			f->t_state = now;
 			if (hz && hz != f->view.cc_hz) {
-				if (f->probe_good == i)
-					f->probe_good = UINT8_MAX;
 				f->phase = PH_PROBE;
+				f->view.roam_probe = true;
 				tune(f, hz, P25_FOLLOW_TUNE_CONTROL, 0);
 			}
+			break;
+		}
+		if (f->phase != PH_ROAM_RETRY && c->roam && f->nlearn && f->rssi_weak && f->rssi_avg &&
+		    !roam_ptt_busy(f) &&
+		    f->rssi_avg < roam_rssi_threshold(f) &&
+		    !elapsed(now, f->t_good, P25_FOLLOW_CC_LOST_MS) && !elapsed(now, f->t_roam, 500) &&
+		    elapsed(now, f->t_roam_weak, P25_FOLLOW_ROAM_WEAK_MS)) {
+			roam_probe_start(f, now);
 			break;
 		}
 #endif
@@ -1403,6 +1734,10 @@ uint8_t p25_follow_can_talk(const p25_follow_view_t *v, uint8_t flags)
 		return P25_TALK_BLOCKED;
 	if ((v->state != P25_FOLLOW_CONTROL && v->state != P25_FOLLOW_VOICE) || !v->sys_ok)
 		return P25_TALK_NO_CC;
+#if CONFIG_P25_DISCOVERY
+	if (v->roam_probe)
+		return P25_TALK_NO_CC;
+#endif
 	if (!(flags & P25_FOLLOW_NO_REG) && v->reg != P25_REG_READY)
 		return P25_TALK_NOT_REG;
 	return P25_TALK_OK;
@@ -1412,6 +1747,10 @@ void p25_follow_ptt(p25_follow_t *f, bool down, uint32_t now)
 {
 	if (f->view.state == P25_FOLLOW_OFF)
 		return;
+#if CONFIG_P25_DISCOVERY
+	if (down && roam_probing(f))
+		return;
+#endif
 	view_begin(f);
 	f->acc.ptt = down;
 	if (!down) {

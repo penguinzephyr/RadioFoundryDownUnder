@@ -28,6 +28,10 @@ typedef struct {
 	bool unit_call;		// PTT calls a unit (tx_dst), else the talk group tx_dst
 	uint32_t tx_dst;	// talk group (16 bits) or unit (24 bits) PTT calls
 	uint32_t unit_id;	// ours (24 bits); 0: the radio's DMR ID
+#if CONFIG_P25_DISCOVERY
+	int8_t roam_rssi_dbm;	// P25T Roam threshold; 0 selects the follower default
+	uint8_t roam_hyst_db;	// P25T Roam hysteresis; 0 selects the follower default
+#endif
 } radio_p25_settings_t;
 
 // view flags
@@ -134,6 +138,10 @@ typedef struct {
 	bool on;		// a trunked channel runs
 	bool tx;		// ... with the transmit side on
 	uint32_t retunes, untuned, skips, bursts, burst_refused;	// radio_p25_stats_t's trunk_*
+#if CONFIG_P25_DISCOVERY
+	int8_t roam_rssi_dbm;	// the effective P25T Roam threshold and hysteresis
+	uint8_t roam_hyst_db;
+#endif
 	p25_follow_view_t v;
 } radio_p25_trunk_view_t;
 void radio_p25_trunk_view(radio_p25_trunk_view_t *out);
