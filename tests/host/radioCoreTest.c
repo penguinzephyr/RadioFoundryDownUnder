@@ -9563,6 +9563,7 @@ static void test_p25_trunk(void)
 	// An encrypted grant with the system's skip on: refused
 	site.grant_tg = 201;
 	site.grant_enc = true;
+	stored_trunk.follow_all = true;
 	stored_trunk.sys.options = P25_TSYS_SKIP_ENC;
 	req(RREQ_ZONE_POS, 0);
 	req(RREQ_ZONE_POS, 2);
@@ -9570,10 +9571,14 @@ static void test_p25_trunk(void)
 	CHECK(hw.rx_hz == TS_CC1 && v->trunk == RADIO_P25_TRUNK_CONTROL);
 	p25t_view_text(buf, sizeof buf);
 	CHECK(strstr(buf, "p25t.refused=1\np25t.refused_tg=201\n") != NULL && strstr(buf, "p25t.follows=0\n") != NULL);
+	CHECK(v->encrypted_skipped && !(v->flags & RADIO_P25_PLAYED));
+	run(3100);
+	CHECK(!v->encrypted_skipped && !(v->flags & RADIO_P25_PLAYED));
 #if CONFIG_P25_HOME_LAYOUTS
 	CHECK(!sm.view.p25_last.ended_ms && !sm.view.p25_last.dst);
 #endif
 	site.grant_enc = false;
+	stored_trunk.follow_all = false;
 	stored_trunk.sys.options = 0;
 
 	// A grant on a channel the radio can't receive: not tuned; with no voice there the follower comes back

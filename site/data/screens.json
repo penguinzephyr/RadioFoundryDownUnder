@@ -68,6 +68,12 @@
     "P25_DISCOVERY"
    ]
   },
+  "p25_encrypted": {
+   "group": "home",
+   "needs": [
+    "P25_TRUNK"
+   ]
+  },
   "p25_home_call": {
    "group": "home",
    "needs": [

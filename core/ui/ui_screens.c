@@ -2611,6 +2611,25 @@ static void air_call_line(const air_call_t *c, const font_t *f, int y)
 }
 #endif
 
+#if CONFIG_P25_TRUNK
+static void p25_encrypted_notice(int x, int y, int width, int height)
+{
+	const font_t *font = gfx_width() < 220 ? ui_layout.tiny : ui_layout.small;
+	bool mono = gfx_bpp() == 1;
+	const char *text = TR(P25_ENCRYPTED_NOT_PLAYED, "Encrypted Channel - Not Played");
+	char line[96];
+	int row = y + 2;
+
+	gfx_fill(x, y, width, height, mono ? 1 : ui_col.bg);
+	while (*text && row + font->h <= y + height) {
+		text = wrap_line(font, text, width - 8, line, sizeof line);
+		gfx_text(font, x + (width - gfx_text_width(font, line)) / 2, row, line,
+			mono ? 0 : ui_col.tx);
+		row += font->h;
+	}
+}
+#endif
+
 static void draw_activity(const radio_view_t *v, const ui_state_t *s)
 {
 	const ui_layout_t *L = &ui_layout;
@@ -2624,6 +2643,12 @@ static void draw_activity(const radio_view_t *v, const ui_state_t *s)
 	char buf[96], fit[48];
 	sbuf_t b;
 	sb_init(&b, buf, sizeof buf);
+
+#if CONFIG_P25_TRUNK
+	if (v->p25.encrypted_skipped) {
+		return;
+	}
+#endif
 
 	// The monitor open on a quiet channel shows the meter too: what the receiver hears with nothing to open the squelch
 	bool meter = v->state == RS_RX || (v->state == RS_IDLE && v->monitor && v->ch.mode != RADIO_MODE_DMR);
@@ -3128,6 +3153,10 @@ static void p25_home_site(const radio_view_t *v, int y, int width, color_t panel
 static void __attribute__((noinline)) p25_home_call(const radio_view_t *v, const ui_state_t *s, int y, int height,
 						  int width, color_t panel, bool site_first)
 {
+	if (v->p25.encrypted_skipped) {
+		p25_encrypted_notice(7, y, width - 14, height);
+		return;
+	}
 	const ui_layout_t *L = &ui_layout;
 	const int x = 15, room = width - 30;
 	air_call_t call;
@@ -3392,6 +3421,13 @@ void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
 			gfx_hline(0, ui_layout.sep_y, gfx_width(), ui_col.line);
 		draw_activity(v, s);
 	}
+#if CONFIG_P25_TRUNK
+	if (v->p25.encrypted_skipped) {
+		const font_t *font = gfx_width() < 220 ? ui_layout.tiny : ui_layout.small;
+		int height = 2 * font->h + 4;
+		p25_encrypted_notice(0, ui_layout.hint_y - height, gfx_width(), height);
+	}
+#endif
 	ui_draw_banner(s);
 	ui_draw_bottom(s, home_hint(v, s));
 }

@@ -3,6 +3,10 @@
 
 # P25 trunking
 
+All-talkgroup receive publishes a three-second encrypted-call notice when the encrypted-skip counter advances,
+including protected grants rejected before tuning to voice. A played clear call clears the notice immediately.
+The notice is not published for selected-talkgroup channels and does not change call acceptance or playback.
+
 A subscriber for a P25 Phase 1 trunked system. It decodes the control channel's outbound signaling, hunts for the
 control channel and holds it, and follows voice channel grants for chosen talk groups to the conventional call layer
 ([p25.md](p25.md)), coming back when the call ends. With the transmit side on, it also registers, affiliates to its
