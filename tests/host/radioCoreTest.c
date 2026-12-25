@@ -9437,6 +9437,12 @@ bool p25_trunk_load(uint16_t number, const channel_t *ch, p25_trunk_cfg_t *out)
 	return true;
 }
 
+uint8_t p25_ctl_list(uint8_t system, uint8_t from, p25_follow_cc_t ctl[P25_CP_CTL_MAX], uint8_t *next)
+{
+	*next = 0;
+	return 0;	// These fixtures use one list; pagination is covered in p25CodeplugTest.
+}
+
 static void p25t_view_text(char *buf, size_t cap)
 {
 	dl_text_t t;
@@ -9460,9 +9466,9 @@ static void test_p25_trunk(void)
 	stored_trunk.sys = (p25_tsys_t){ .wacn = TS_WACN, .sysid = TS_SYSID, .cc_nac = TS_NAC };
 	stored_trunk.unit_id = 4321;
 	stored_trunk.ctl_count = 2;
-	stored_trunk.ctl[0] = (p25_ctl_t){ .chan = 0x1001, .rx_hz = TS_CC1 };
-	stored_trunk.ctl[1] = (p25_ctl_t){ .chan = 0x1002 };
-	stored_trunk.ctl_site[0] = stored_trunk.ctl_site[1] = 7;
+	stored_trunk.ctl[0] = (p25_follow_cc_t){ .chan = 0x1001, .hz = TS_CC1 };
+	stored_trunk.ctl[1] = (p25_follow_cc_t){ .chan = 0x1002 };
+	stored_trunk.ctl[0].site = stored_trunk.ctl[1].site = 7;
 	stored_trunk.iden_set = 1u << 1;
 	stored_trunk.iden[1] = (p25_iden_t){ .base_hz = TS_BASE, .spacing_hz = 12500, .type = P25_IDEN_FDMA };
 	stored_trunk.talk_group = 201;
@@ -9851,8 +9857,8 @@ static void test_p25_phase2(void)
 	stored_trunk.sys = (p25_tsys_t){ .wacn = TS_WACN, .sysid = TS_SYSID, .cc_nac = TS_NAC };
 	stored_trunk.unit_id = 4321;
 	stored_trunk.ctl_count = 1;
-	stored_trunk.ctl[0] = (p25_ctl_t){ .chan = 0x1001, .rx_hz = TS_CC1 };
-	stored_trunk.ctl_site[0] = 7;
+	stored_trunk.ctl[0] = (p25_follow_cc_t){ .chan = 0x1001, .hz = TS_CC1 };
+	stored_trunk.ctl[0].site = 7;
 	stored_trunk.iden_set = 1u << 1 | 1u << 3;
 	stored_trunk.iden[1] = (p25_iden_t){ .base_hz = TS_BASE, .spacing_hz = 12500, .type = P25_IDEN_FDMA };
 	stored_trunk.iden[3] = (p25_iden_t){ .base_hz = TS_BASE, .spacing_hz = 12500, .type = P25_IDEN_TDMA, .slots = 2 };
@@ -10030,8 +10036,8 @@ static void test_p25_trunk_tx(void)
 	stored_trunk.sys = (p25_tsys_t){ .wacn = TS_WACN, .sysid = TS_SYSID, .cc_nac = TS_NAC };
 	stored_trunk.unit_id = 4321;
 	stored_trunk.ctl_count = 1;
-	stored_trunk.ctl[0] = (p25_ctl_t){ .chan = 0x1001, .rx_hz = TS_CC1 };
-	stored_trunk.ctl_site[0] = 7;
+	stored_trunk.ctl[0] = (p25_follow_cc_t){ .chan = 0x1001, .hz = TS_CC1 };
+	stored_trunk.ctl[0].site = 7;
 	stored_trunk.iden_set = 1u << 1;
 	stored_trunk.iden[1] = (p25_iden_t){ .base_hz = TS_BASE, .spacing_hz = 12500, .tx_offset_hz = TS_OFFSET,
 					     .type = P25_IDEN_FDMA };
@@ -10170,8 +10176,8 @@ static void test_p25_trunk_wacn_nogo(void)
 	stored_trunk.sys = (p25_tsys_t){ .wacn = P25_CP_WACN_ANY, .sysid = TS_SYSID, .cc_nac = TS_NAC };
 	stored_trunk.unit_id = 4321;
 	stored_trunk.ctl_count = 1;
-	stored_trunk.ctl[0] = (p25_ctl_t){ .chan = 0x1001, .rx_hz = TS_CC1 };
-	stored_trunk.ctl_site[0] = 7;
+	stored_trunk.ctl[0] = (p25_follow_cc_t){ .chan = 0x1001, .hz = TS_CC1 };
+	stored_trunk.ctl[0].site = 7;
 	stored_trunk.iden_set = 1u << 1;
 	stored_trunk.iden[1] = (p25_iden_t){ .base_hz = TS_BASE, .spacing_hz = 12500, .tx_offset_hz = TS_OFFSET,
 					     .type = P25_IDEN_FDMA };
@@ -10306,8 +10312,8 @@ static void test_p25_block_scope(void)
 	stored_trunk.unit_id = 4321;
 	stored_trunk.ctl_count = 9;
 	for (uint8_t i = 0; i < 9; i++) {
-		stored_trunk.ctl[i] = (p25_ctl_t){ .chan = (uint16_t)(0x1001 + i), .rx_hz = TS_CC1 + i * 12500u };
-		stored_trunk.ctl_site[i] = 7;
+		stored_trunk.ctl[i] = (p25_follow_cc_t){ .chan = (uint16_t)(0x1001 + i), .hz = TS_CC1 + i * 12500u };
+		stored_trunk.ctl[i].site = 7;
 	}
 	stored_trunk.iden_set = 1u << 1;
 	stored_trunk.iden[1] = (p25_iden_t){ .base_hz = TS_BASE, .spacing_hz = 12500, .tx_offset_hz = TS_OFFSET,
@@ -15351,6 +15357,30 @@ static void test_discovery(void)
 	      sm.view.p25_neighbors[0].site == 8 && sm.view.p25_neighbors[0].hz == 419875000u);
 	CHECK(sm.view.p25_roam_history_count == 1 && sm.view.p25_roam_history[0].site == 7);
 	CHECK(sm.view.p25_neighbor_count == 8);
+	radio_p25_settings_t roam_saved, roam_set;
+	radio_p25_trunk_view_t roam_view;
+	radio_p25_settings(&roam_saved);
+	roam_set = roam_saved;
+	roam_set.roam_rssi_dbm = -90;
+	roam_set.roam_hyst_db = 10;
+	radio_p25_set_settings(&roam_set);
+	run(50);
+	radio_p25_trunk_view(&roam_view);
+	CHECK(roam_view.roam_rssi_dbm == -90 && roam_view.roam_hyst_db == 10);
+	roam_set.roam_rssi_dbm = -126;
+	roam_set.roam_hyst_db = 31;
+	radio_p25_set_settings(&roam_set);
+	run(50);
+	radio_p25_trunk_view(&roam_view);
+	CHECK(roam_view.roam_rssi_dbm == -105 && roam_view.roam_hyst_db == 6);
+	roam_set.roam_rssi_dbm = 0;
+	roam_set.roam_hyst_db = 0;
+	radio_p25_set_settings(&roam_set);
+	run(50);
+	radio_p25_trunk_view(&roam_view);
+	CHECK(roam_view.roam_rssi_dbm == -105 && roam_view.roam_hyst_db == 6);
+	radio_p25_set_settings(&roam_saved);
+	run(50);
 	// A grant outside the selected list stays on the control channel.
 	site.grant_tg = 202;
 	run(1400);
@@ -15501,7 +15531,7 @@ static void test_pager_trigger(void)
 	stored_trunk = (p25_trunk_cfg_t){
 		.sys = { .wacn = TS_WACN, .sysid = TS_SYSID, .cc_nac = TS_NAC },
 		.unit_id = 4321, .talk_group = 201, .ctl_count = 1, .iden_set = 1u << 1,
-		.ctl = { { .rx_hz = TS_CC1, .tx_hz = TS_CC1 + TS_OFFSET } },
+		.ctl = { { .hz = TS_CC1, .tx_hz = TS_CC1 + TS_OFFSET } },
 		.iden = { [1] = { .base_hz = TS_BASE, .spacing_hz = 12500, .slots = 1 } },
 	};
 	memset(&site, 0, sizeof site);
@@ -15872,7 +15902,7 @@ static void test_tools_from_p25_trunk(void)
 	memset(&stored_trunk, 0, sizeof stored_trunk);
 	stored_trunk.sys = (p25_tsys_t){ .wacn = TS_WACN, .sysid = TS_SYSID, .cc_nac = TS_NAC };
 	stored_trunk.ctl_count = 1;
-	stored_trunk.ctl[0] = (p25_ctl_t){ .chan = 0x1001, .rx_hz = TS_CC1 };
+	stored_trunk.ctl[0] = (p25_follow_cc_t){ .chan = 0x1001, .hz = TS_CC1 };
 	stored_trunk.talk_group = 201;
 	memset(&site, 0, sizeof site);
 	site.cc_hz = TS_CC1;

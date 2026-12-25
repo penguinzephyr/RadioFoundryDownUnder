@@ -69,10 +69,14 @@ typedef struct {
 typedef struct {
 	p25_follow_t f;
 	p25_follow_cfg_t cfg;
+#if CONFIG_P25_DISCOVERY
+	int8_t roam_dbm;		// the codeplug's nonzero threshold override
+#endif
 #if CONFIG_P25_DISCOVERY && CONFIG_DMR
 	uint16_t roam_groups[CODEPLUG_LIST_LEN];
 #endif
 	p25_follow_cc_t cc[P25_CP_CTL_MAX];
+	uint8_t system, cc_next;	// the channel's system, and where its next control channel list begins (0 none)
 	p25_follow_iden_t iden[P25_FOLLOW_IDENS];
 	// The last retune the follower asked (its tune hook, from either task): want moves past done until the radio
 	// task has carried it out
@@ -183,9 +187,28 @@ static const uint8_t silence_frame[P25_IMBE_BYTES] = { 0xD8 };
 static const radio_p25_settings_t defaults = {
 	.rx_nac = P25_NAC_DEFAULT, .tx_nac = P25_NAC_DEFAULT, .rx_tgid = 0, .talkaround = RADIO_P25_TA_AUTO,
 	.unit_call = false, .tx_dst = 1, .unit_id = 0,
+#if CONFIG_P25_DISCOVERY
+	.roam_rssi_dbm = P25_FOLLOW_ROAM_RSSI_DEFAULT, .roam_hyst_db = P25_FOLLOW_ROAM_HYST_DEFAULT,
+#endif
 };
 static radio_p25_settings_t set;
 static p25_mem_t *mem;			// while running
+
+#if CONFIG_P25_DISCOVERY
+static int8_t roam_rssi_valid(int value)
+{
+	if (!value || value < -125 || value > -60)
+		value = P25_FOLLOW_ROAM_RSSI_DEFAULT;
+	return (int8_t)value;
+}
+
+static uint8_t roam_hyst_valid(int value)
+{
+	if (value < 1 || value > 30)
+		value = P25_FOLLOW_ROAM_HYST_DEFAULT;
+	return (uint8_t)value;
+}
+#endif
 
 #if CONFIG_IMBE
 #define TX_FRAMES	8	// encoded frames held for the engine (160 ms)
@@ -370,6 +393,10 @@ static void cfg_settings(const p25_engine_cfg_t *c, radio_p25_settings_t *out)
 	out->unit_call = c->tx_lc.lcf == P25_LCF_UNIT;
 	out->tx_dst = out->unit_call ? c->tx_lc.dst : c->tx_lc.tgid;
 	out->unit_id = c->unit_id;
+#if CONFIG_P25_DISCOVERY
+	out->roam_rssi_dbm = set.roam_rssi_dbm;
+	out->roam_hyst_db = set.roam_hyst_db;
+#endif
 }
 
 bool radio_p25_in_force(radio_p25_settings_t *out)
@@ -436,6 +463,14 @@ static void leave(volatile uint8_t *mine)
 	*mine = 0;
 }
 
+#if CONFIG_P25_DISCOVERY
+static void trunk_roam_cfg(p25_trunk_t *t)
+{
+	t->cfg.roam_rssi_dbm = roam_rssi_valid(t->roam_dbm != 0 ? t->roam_dbm : set.roam_rssi_dbm);
+	t->cfg.roam_hyst_db = roam_hyst_valid(set.roam_hyst_db);
+}
+#endif
+
 // Engine hooks (provider's task): every unit and every call's fields to the follower
 static void trunk_unit(const p25_rx_unit_t *u, void *ctx)
 {
@@ -491,7 +526,18 @@ static bool trunk_send(uint32_t hz, const uint8_t blk[P25_TSBK_BYTES], void *ctx
 	return true;
 }
 
-static const p25_follow_hooks_t follow_hooks = { trunk_tune, NULL, trunk_send };	// no fallback yet (p25-trunking.md 7)
+// The follower's next_list hook (radio task): the system's next control channels, or its first again
+static void trunk_next_list(void *ctx)
+{
+	p25_trunk_t *t = ctx;
+
+	t->cfg.cc_list = t->cc_next;
+	t->cfg.ncc = p25_ctl_list(t->system, t->cc_next, t->cc, &t->cc_next);
+}
+
+static const p25_follow_hooks_t follow_hooks = {	// no fallback yet (p25-trunking.md 7)
+	.tune = trunk_tune, .send = trunk_send, .next_list = trunk_next_list,
+};
 
 // The follower's configuration from the codeplug's (p25-trunking.md 6), and the engine's: the system's NAC, our unit
 // ID, trunking signaling on, what PTT calls. tx: the channel allows transmitting (its tag); the system's listen only
@@ -519,10 +565,10 @@ static void trunk_params(p25_trunk_t *t, const p25_trunk_cfg_t *l, bool tx, bool
 	if (l->sys.options & P25_TSYS_NO_REG)
 		c->flags |= P25_FOLLOW_NO_REG;
 	c->ncc = l->ctl_count;
-	for (uint8_t i = 0; i < l->ctl_count; i++)
-		t->cc[i] = (p25_follow_cc_t){ .hz = l->ctl[i].rx_hz, .tx_hz = l->ctl[i].tx_hz, .chan = l->ctl[i].chan,
-					      .site = l->ctl_site[i] };
+	memcpy(t->cc, l->ctl, sizeof(t->cc));
 	c->cc = t->cc;
+	t->cc_next = l->ctl_next;
+	c->cc_more = l->ctl_next != 0;
 	c->iden_set = l->iden_set;
 	for (uint8_t i = 0; i < P25_FOLLOW_IDENS; i++)
 		t->iden[i] = (p25_follow_iden_t){ .base_hz = l->iden[i].base_hz, .spacing_hz = l->iden[i].spacing_hz,
@@ -839,6 +885,10 @@ static void trunk_service(p25_mem_t *m)
 	}
 	if (!enter(&t->in_radio, &t->in_prov))
 		return;
+#if CONFIG_P25_DISCOVERY
+	if (t->cfg.roam)
+		trunk_roam_cfg(t);
+#endif
 	if (t->owed) {
 #if CONFIG_P25_TSBK_RATE
 		t->rate_active = t->rate_valid = false;
@@ -866,6 +916,7 @@ static void trunk_service(p25_mem_t *m)
 	tview.seq++;
 	__atomic_signal_fence(__ATOMIC_SEQ_CST);
 	p25_follow_view(&t->f, &tview.v);
+	tview.cc_list = t->cfg.cc_list;
 	__atomic_signal_fence(__ATOMIC_SEQ_CST);
 	tview.seq++;
 #if CONFIG_P25_TSBK_RATE
@@ -908,6 +959,7 @@ void radio_p25_trunk_view(radio_p25_trunk_view_t *out)
 		seq = tview.seq;
 		__atomic_signal_fence(__ATOMIC_SEQ_CST);
 		out->v = tview.v;
+		out->cc_list = tview.cc_list;
 		__atomic_signal_fence(__ATOMIC_SEQ_CST);
 	} while ((seq & 1u) || seq != tview.seq);
 	out->seq = seq;
@@ -918,6 +970,10 @@ void radio_p25_trunk_view(radio_p25_trunk_view_t *out)
 	out->tx = trunk && ttx;
 	out->bursts = stats.trunk_bursts;
 	out->burst_refused = stats.trunk_burst_refused;
+#if CONFIG_P25_DISCOVERY
+	out->roam_rssi_dbm = trunk ? mem->trunk.cfg.roam_rssi_dbm : 0;
+	out->roam_hyst_db = trunk ? mem->trunk.cfg.roam_hyst_db : 0;
+#endif
 }
 
 bool radio_p25_trunk_tx(void)
@@ -937,7 +993,16 @@ uint8_t radio_p25_trunk_ptt(bool down)
 		return why;
 	t = &mem->trunk;
 	if (down) {
+#if CONFIG_P25_DISCOVERY
+		p25_follow_view_t live;
+#endif
+
 		why = WHY[p25_follow_can_talk(&tview.v, t->cfg.flags)];
+#if CONFIG_P25_DISCOVERY
+		p25_follow_view(&t->f, &live);
+		if (why == RADIO_TRUNK_WHY_NONE && live.roam_probe)
+			why = RADIO_TRUNK_WHY_NO_CC;
+#endif
 		twhy = why;
 		if (why != RADIO_TRUNK_WHY_NONE)
 			return why;
@@ -1057,7 +1122,7 @@ static bool discovered_config(unsigned index, p25_trunk_cfg_t *cfg)
 				.options = P25_TSYS_SKIP_ENC };
 	cfg->follow_all = cfg->listen_only = true;
 	cfg->ctl_count = 1;
-	cfg->ctl[0] = (p25_ctl_t){ .rx_hz = site.hz, .chan = site.channel };
+	cfg->ctl[0] = (p25_follow_cc_t){ .hz = site.hz, .chan = site.channel, .site = P25_CP_UNKNOWN };
 	return true;
 }
 #endif
@@ -1130,6 +1195,7 @@ static bool p25_begin(const channel_t *ch, uint16_t number, uint32_t own_id, int
 			return false;
 		}
 #if CONFIG_P25_DISCOVERY
+		mem->trunk.roam_dbm = mem->load.sys.roam_dbm;
 		if (roam)
 			mem->load.sys.cc_nac = P25_NAC_ANY;
 #endif
@@ -1139,6 +1205,8 @@ static bool p25_begin(const channel_t *ch, uint16_t number, uint32_t own_id, int
 			     !passive && ch->accept_bad_crc, &cfg);
 #if CONFIG_P25_DISCOVERY
 		mem->trunk.cfg.roam = roam;
+		if (roam)
+			trunk_roam_cfg(&mem->trunk);
 #if CONFIG_DMR
 		if (roam)
 			trunk_roam_groups(&mem->trunk, rx_group);
@@ -1150,6 +1218,7 @@ static bool p25_begin(const channel_t *ch, uint16_t number, uint32_t own_id, int
 			mem->trunk.cfg.unit_id = cfg.unit_id = 0;
 			mem->trunk.cfg.flags |= P25_FOLLOW_NO_UNIT | P25_FOLLOW_SKIP_ENC;
 		}
+		mem->trunk.system = ch->system;
 		ttx = (mem->trunk.cfg.flags & P25_FOLLOW_TX) != 0;
 	} else
 #endif

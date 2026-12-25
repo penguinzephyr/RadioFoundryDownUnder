@@ -40,6 +40,11 @@ typedef struct {
 #define P25_FOLLOW_REJOIN_MS	1500	// after a call's terminator, its updates are not followed again for this long
 #define P25_FOLLOW_VOICE_LOST_MS 1000	// defaults for the cfg's 0
 #define P25_FOLLOW_CALL_MAX_MS	120000
+#define P25_FOLLOW_ROAM_WEAK_MS	2000
+#define P25_FOLLOW_ROAM_PROBE_MS	350
+#define P25_FOLLOW_ROAM_RETRY_MS	15000
+#define P25_FOLLOW_ROAM_RSSI_DEFAULT	-105
+#define P25_FOLLOW_ROAM_HYST_DEFAULT	6
 
 // p25_follow_cfg_t.flags
 #define P25_FOLLOW_SKIP_ENC	0x01	// grants and calls marked encrypted are not followed
@@ -91,6 +96,8 @@ typedef struct {
 	const uint16_t *groups;
 	uint8_t ncc;		// control channels in hunt order, the first the primary
 	const p25_follow_cc_t *cc;
+	bool cc_more;		// the system has more than these: the next_list hook puts others in their place
+	uint8_t cc_list;	// which of its lists cc is; 0 the first
 	uint16_t iden_set;	// bit n: iden[n] is programmed
 	const p25_follow_iden_t *iden;	// P25_FOLLOW_IDENS entries when iden_set
 	uint32_t hold_ms;	// after a followed group call, only its talk group is followed for this long; 0 none
@@ -99,6 +106,8 @@ typedef struct {
 	uint32_t fallback_ms;	// no control channel for this long: the fallback hook; 0 never
 #if CONFIG_P25_DISCOVERY
 	bool roam;
+	int8_t roam_rssi_dbm;
+	uint8_t roam_hyst_db;
 #endif
 	bool phase2;		// the caller receives two-slot (Phase 2) voice channels: their grants are followed
 				// (view.slot says which slot), else refused (P25_REFUSE_TDMA)
@@ -119,6 +128,9 @@ typedef struct {
 	// Send blk (a sealed inbound block) on hz, the control channel's inbound frequency, as soon as it can, then
 	// receive on the control channel again. False: it can't transmit now (counted; the request is sent again later)
 	bool (*send)(uint32_t hz, const uint8_t blk[P25_TSBK_BYTES], void *ctx);
+	// cfg.cc_more: no control channel of cfg.cc answered. The caller puts the list after it in cfg (ncc, cc, cc_more,
+	// cc_list), the first again after the last. From p25_follow_tick only, so it may take its time
+	void (*next_list)(void *ctx);
 } p25_follow_hooks_t;
 
 enum { P25_FOLLOW_OFF, P25_FOLLOW_HUNT, P25_FOLLOW_CONTROL, P25_FOLLOW_VOICE };
@@ -177,8 +189,11 @@ typedef struct {
 	uint32_t good_tsbks;	// CRC-valid signaling blocks
 #endif
 	uint16_t crc_taken;	// blocks taken with a failed CRC (P25_FOLLOW_BAD_CRC)
-	bool unverified;	// ... and the last block taken was one
-	bool sys_ok;		// a network status broadcast verified the control channel held: nothing is sent before
+	bool unverified : 1;	// ... and the last block taken was one
+	bool sys_ok : 1;		// a network status broadcast verified the control channel held: nothing is sent before
+#if CONFIG_P25_DISCOVERY
+	bool roam_probe : 1;
+#endif
 	uint16_t mfr, mbt, pdu_other, grants, follows, enc_skip, tdma /* refused */, no_iden, wrong_sys, hunts, cc_lost, voice_lost,
 		 wrong_call;
 	uint8_t op[P25_OPCODES];	// blocks of the standard's table by opcode (saturating at 255)
@@ -237,7 +252,12 @@ typedef struct {
 	uint32_t t_good;	// the last block decoded on the control channel, or the last voice unit
 	uint32_t t_nocc;	// no control channel since
 	uint32_t t_call;	// on the voice channel since
-	uint16_t manual_tg;	// receive-only group filter, zero restores the configured selection
+#if CONFIG_P25_DISCOVERY
+	uint32_t t_roam;
+	uint32_t t_roam_weak;
+#else
+	uint16_t manual_tg;
+#endif
 	uint32_t t_hold;	// the talk group hold began
 	uint32_t t_left;	// left a call on its terminator
 	uint32_t backoff;	// ms
@@ -245,19 +265,27 @@ typedef struct {
 	uint16_t hold_tg, left_tg, left_ch;
 	uint16_t learn[P25_FOLLOW_LEARN];
 	uint8_t nlearn;
-	uint8_t good;		// the last control channel that answered, 0xFF none
+	uint8_t good;		// the last control channel that answered, of the list in cfg; 0xFF none
 	uint8_t tried;		// candidates tried in this pass
 #if CONFIG_P25_DISCOVERY
+	uint16_t manual_tg;
 	uint32_t neighbor_hz[P25_FOLLOW_LEARN];
 	uint8_t neighbor_rfss[P25_FOLLOW_LEARN], neighbor_site[P25_FOLLOW_LEARN];
 	uint8_t roam_rfss, roam_site;	// last confirmed site, kept during a hunt
 	uint8_t probe_good;	// the last verified neighbor, or UINT8_MAX
+	int16_t rssi_avg, probe_rssi;
 #endif
 	uint8_t phase;		// in a hunt: dwell, identity wait, backoff
 	bool left_wrong : 1;
 	bool left_enc : 1;		// left_ch / left_tg is an encrypted call skipped
 	bool tuning : 1;		// a tune was asked: units are of the old channel until p25_follow_retuned
 	bool have_id : 1;		// the candidate's system identity matched
+#if CONFIG_P25_DISCOVERY
+	bool rssi_weak : 1;
+	bool probe_net : 1;
+	bool probe_site : 1;
+	bool probe_bad : 1;
+#endif
 	volatile uint8_t seq;	// odd while view is written
 	p25_follow_acc_t acc;
 	rx_seen_t seen;		// P25_FOLLOW_BAD_CRC: blocks that failed their CRC lately

@@ -468,6 +468,7 @@ uint8_t debuglink_radio_feature_op(uint8_t op, const uint8_t *a, uint16_t len)
 		}
 #if CONFIG_P25
 		radio_p25_settings_t p;
+		radio_p25_settings(&p);
 		p.rx_nac = (uint16_t)(a[0] | a[1] << 8);
 		p.tx_nac = (uint16_t)(a[2] | a[3] << 8);
 		p.rx_tgid = (uint16_t)(a[4] | a[5] << 8);

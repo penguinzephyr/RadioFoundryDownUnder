@@ -24,9 +24,10 @@ verified WACN and System ID and permits site-specific NACs. The sweep uses eithe
 one of the regional presets shared with P25 Site Finder. **NSW Preset** covers 137 discrete control frequencies
 and remains the default for both tools. **VIC Preset** covers 88 listed control frequencies. Roam reuses its
 selected source during range recovery. The follower reuses the learned adjacent and secondary
-control channels and prioritizes the last verified neighbor during reacquisition. A probe lasts up to 350 ms before
-returning to the current site and runs only on the control channel. After 60 seconds without acquisition, the radio
-resumes the configured discovery sweep for the same network. Roam publishes up to twelve learned control
+control channels and prioritizes the last verified neighbor during reacquisition. Neighbor probes last up to 350 ms
+and run only on control channels. The periodic legacy probe returns to the anchor after its timeout; an RSSI probe can
+instead acquire a verified, stronger neighbor. After 60 seconds without acquisition, the radio resumes the configured
+discovery sweep for the same network. Roam publishes up to twelve learned control
 channels with their advertised RFSS and Site ID, and tracks the six most recent confirmed site acquisitions. A probe
 does not add a history entry. Learned neighbors and resolved frequencies survive a fallback sweep and seed the
 next follower when it reacquires the same site. Roam keeps learned entries while the site is unchanged and replaces
@@ -55,7 +56,7 @@ State:
 | Registration, affiliation, voice request, transmit on the grant, return (5) | yes | yes (`radioCoreTestP25T`, a fake site) | `test_p25_trunk_tx` |
 | Bench control channel and inbound decode (`tools/bench/p25tool.py`, 8) | yes | `p25tool.py selftest` | yes |
 | TDMA (Phase 2) voice channels, receive ([p25-phase2.md](p25-phase2.md) 7.2) | yes, with `CONFIG_P25_PHASE2` | yes (`radioCoreTestP25T2`) | `test_p25_trunk_phase_mix`: Phase 1 and Phase 2 calls in turn, each followed and its speech played |
-| Unit to unit calls out, emergency, deregistration, location registration, acknowledgements, roaming by signal level, other multi-block message bodies | no | | |
+| Unit to unit calls out, emergency, deregistration, location registration, acknowledgements, other multi-block message bodies | no | | |
 
 The radio runs are against a control channel `p25tool.py` writes from the same descriptions as the firmware, so they
 check the radio's timing, retunes and transmissions, not the layouts. Explicit network/RFSS status acquisition has
@@ -200,8 +201,14 @@ Hunting:
 | A candidate with nothing decoded | 600 ms | the next |
 | A candidate with signaling but not yet the system's identity (WACN and system ID, when configured) | 4 s | the next |
 | A block of another NAC or another system | at once | the next |
+| A whole pass without an answer, `cfg.cc_more` | at once | the system's next list of control channels (the `next_list` hook), until it is back at the first; then as the row below, on the first candidate |
 | A whole pass without an answer | wait on the last good candidate 2 s, doubled each pass up to 30 s | a new pass |
 | No control channel for `fallback_ms` | once per loss | the `fallback` hook (the caller may move to a fallback channel) |
+
+`cfg.cc` holds 16 control channels at most. A system with more has them in lists of 16 in hunt order, and one is in
+memory at a time: the `next_list` hook replaces it from the codeplug (one read of the settings area, in the radio task).
+Each programmed site is tried this way. A lost control channel is looked for from its own list on, and the lists before
+it follow after the first wait.
 
 A candidate without a frequency (a channel number whose identifier is not known yet) is passed over. With WACN and
 system ID set to any, the first block decoded on a candidate of the right NAC holds it. RFSS status names the
@@ -259,6 +266,23 @@ WACN, system, RFSS, site, the call followed (group, source, target, encrypted), 
 learned, the last grant refused and why, whether the last block taken failed its CRC, and counters: blocks, CRC
 failures, blocks taken with a failed CRC, manufacturer's blocks, packets, grants,
 follows, refusals by reason, wrong system, hunts, control channel losses, voice losses, and blocks by opcode.
+
+### Roaming
+
+With `CONFIG_P25_DISCOVERY` and Roam enabled, the follower keeps a smoothed RSSI average for the anchor. Only nonzero
+control-channel samples contribute; zero means no sample. An average below the effective threshold marks the anchor
+weak. The weak state must remain for 2 s and the average must be fresh (a sample within 500 ms) before an RSSI probe
+starts. Recovery requires the average to reach the threshold plus hysteresis.
+
+A learned neighbor is probed every 15 s by the legacy neighbor probe, independently of RSSI health. Both this probe and
+the RSSI-triggered probe last up to 350 ms, set `view.roam_probe`, and run only on control channels. They preserve the
+anchor's identity and do not update its unit/TSBK no-TX state, inbound-busy state, or unverified state. PTT is refused
+while either probe is active.
+
+An RSSI probe requires a verified candidate identity. It acquires the candidate only when its smoothed average is
+nonzero, at or above the threshold, and at or above the current anchor average plus hysteresis. Otherwise it returns to
+the anchor. An RSSI-triggered probe does not start while PTT is held, a voice request is WAIT, QUEUED or TALK, or a
+voice request is pending.
 
 ## 5. The transmit side
 
@@ -321,13 +345,15 @@ caller refused, and waits on a busy inbound channel.
 | `flags`: `TX` | the tag allows transmit, not `listen_only`, `unit_id` and `talk_group` set |
 | `flags`: `BAD_CRC` | the channel record's Accept invalid CRC ([open-firmware-cps.md](open-firmware-cps.md) 7.3.3) |
 | `unit_id`, `talk_group` | `unit_id` (the P25 settings' `unit_id` first, as on a conventional channel), `talk_group` |
-| `cc[]`: `hz`, `tx_hz`, `chan`, `site` | `ctl[]`: `rx_hz`, `tx_hz`, `chan`; `ctl_site[]` |
+| `cc[]`, `cc_more` | `ctl[]`, `ctl_next` not 0. The `next_list` hook loads the others with `p25_ctl_list` |
 | `iden_set`, `iden[]`: base, spacing, slots, TDMA, transmit offset | `iden_set`, `iden[]` (bandwidth is not used) |
 | `hold_ms` | `sys.hold_s` x 1000 (0: no hold) |
 | `fallback_ms` | none yet: 0, never (the fallback channel is read, not used) |
 | `groups[]`, `voice_lost_ms`, `call_max_ms`, `P25_FOLLOW_NO_UNIT` | none yet |
 
-Not used: `sys.roam_dbm`.
+`sys.roam_dbm` is a nonzero RSSI threshold override; zero uses the radio's `roam_rssi_dbm`. A zero radio threshold
+selects -105 dBm. A nonzero threshold outside -125..-60 dBm also selects -105 dBm. Hysteresis zero, or a value outside
+1..30 dB, selects 6 dB. The follower uses these sanitized effective values, and the trunk view publishes them.
 
 ## 7. The radio core
 
@@ -362,6 +388,9 @@ that finds the other's flag set clears its own and leaves. On one core the task 
 first one's flag, so the two are never inside together. The provider's task then drops that unit or call
 (`p25t.skips`; the control channel repeats itself), the radio task tries again at its next tick.
 
+For an active Roam follower, the radio task refreshes the RSSI threshold and hysteresis while holding the follower's
+task-exclusion lock. The published trunk view contains the effective values after sanitization.
+
 Memory: the follower, its configuration and its control channel and identifier tables sit beside the engine in the
 memory the board places for P25 (the vocoder's, where it lends it); the system read from the codeplug shares the voice
 path's part, which it needs only until the voice path starts. The radio task keeps a copy of the follower's view for
@@ -385,7 +414,7 @@ grants and updates repeat.
 PTT on a blocked system says "RX-only system: no TX". The debug link's `p25_trunk` section has the follower's
 view and the retune counters ([debuglink.md](debuglink.md) 3.7).
 
-Not used yet: the fallback channel, an RX group list (`groups`), the system's `roam_dbm`.
+Not used yet: the fallback channel, an RX group list (`groups`).
 
 Memory: the transmit side adds 120 bytes to the follower (lent with it) and 28 bytes to the radio task's copy of the
 view, plus the radio core's request state (`p25_trunk_t`: the burst in hand, 12 bytes, and a few flags).
