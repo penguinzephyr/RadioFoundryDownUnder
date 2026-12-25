@@ -19,6 +19,9 @@ code in `boards/uv380_family`: every difference below is an entry of `uvf_varian
 `boards/mduv380/board.c`, a pin in `boards/uv380_family/pins.h`, or the `POWER` build option. The order to check them on
 a radio is [mduv380-bringup.md](../testing/mduv380-bringup.md).
 
+The default build enables `LTO_3P=1` as well as link-time optimization of the application. Optimizing the shared
+libraries keeps the receive-continuity fixes and the existing features within the 720 KiB application region.
+
 Values marked `(unverified)` are not confirmed on a radio or in a datasheet; `?` means not found or contradictory. As nothing
 in this file has been run on an MD-UV380, treat every value as unverified until a radio confirms it. Values marked
 "(images)" are read from the TYT 19.26 images. Sources: the
