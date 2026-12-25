@@ -114,6 +114,8 @@ The low and critical battery levels also limit transmitting. See [Battery and po
 
 On a played Phase 1 or Phase 2 call, a completed clear user alias replaces the caller's contact name on Home. Without an
 alias, Home uses the saved contact name or numeric radio ID. Call/Site layouts keep that name with the last call.
+The programmed talkgroup name remains separate from the caller's name. Call/Site layouts also show the numeric
+source radio ID when a caller name is available. A completed alias can update the caller name during a call.
 Aliases are not saved to your codeplug. Support covers the MFID A4 clear alias formats; Motorola proprietary
 aliases are not decoded. An alias broadcast by your system may therefore still appear as a radio ID.
 
