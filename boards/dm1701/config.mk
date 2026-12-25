@@ -14,6 +14,9 @@ CONFIG_APRS_IGATE ?= n
 CONFIG_SNMP ?= n
 CONFIG_NET_RIGCTL ?= n
 CONFIG_HOTSPOT_SPLIT ?= n
+# Optimize the shared libraries too, as in the maximal profile, so the receive-continuity fixes fit without
+# dropping features from the default application.
+LTO_3P ?= 1
 # The network-heavy image cannot also hold satellite tracking. Defaults still check the tracker.
 MAXIMAL_VARS := LTO=1 LTO_3P=1 CONFIG_SATELLITE_TLE=n
 # Left out of tools/ci.sh's maximal configuration: PPP stands in for the USB network adapter on UART-only radios
