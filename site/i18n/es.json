@@ -2713,5 +2713,7 @@
  "editor.sig.empty": "Sin pasos: el sonido estándar",
  "flash.second.part.intro": "Esta radio se instala en dos partes. Primero se hace la copia de seguridad del receptor A y se programa. Después, la copia de seguridad y la programación del receptor B empiezan automáticamente.",
  "flash.second.part.first": "Receptor A",
- "flash.second.done.lead": "A continuación, esta página confirma que RadioFoundry funciona en los dos receptores."
+ "flash.second.done.lead": "A continuación, esta página confirma que RadioFoundry funciona en los dos receptores.",
+ "screen.p25_rx_badge": "Indicador P25T de solo recepción",
+ "screen.p25_encrypted": "Llamada P25 cifrada omitida"
 }
