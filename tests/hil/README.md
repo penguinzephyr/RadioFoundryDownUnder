@@ -648,3 +648,6 @@ checks reported as not judged when the receiver clips, and the bench modem's tri
   doesn't have, a `manual` test without `owner=`, and a switch without an entry.
 
 `test_p25_trunk_phase2_load` checks a sustained Phase 2 call for processor load, idle-task progress and restarts. It requires the same opt-in bench and codeplug-write permissions as the phase-mix test.
+
+The DMR bad embedded-LC receive test also needs `--allow-codeplug-write`. It backs up the codeplug, temporarily
+changes Accept invalid CRC on the selected test channel, and restores and verifies the original records.
