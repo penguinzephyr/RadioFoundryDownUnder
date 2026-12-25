@@ -2714,5 +2714,6 @@
  "flash.second.part.intro": "This radio installs in two parts. Receiver A is backed up and programmed first. Receiver B's backup and programming then start automatically.",
  "flash.second.part.first": "Receiver A",
  "flash.second.done.lead": "Next, this page confirms that RadioFoundry is running on both receivers.",
- "screen.p25_rx_badge": "P25T receive-only badge"
+ "screen.p25_rx_badge": "P25T receive-only badge",
+ "screen.p25_encrypted": "Skipped encrypted P25 call"
 }

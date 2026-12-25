@@ -2714,5 +2714,6 @@
  "flash.second.part.intro": "Questa radio si installa in due parti. Prima si esegue il backup del ricevitore A e lo si programma. Poi il backup e la programmazione del ricevitore B partono automaticamente.",
  "flash.second.part.first": "Ricevitore A",
  "flash.second.done.lead": "Ora questa pagina verifica che RadioFoundry sia in funzione su entrambi i ricevitori.",
- "screen.p25_rx_badge": "Indicatore P25T di sola ricezione"
+ "screen.p25_rx_badge": "Indicatore P25T di sola ricezione",
+ "screen.p25_encrypted": "Chiamata P25 cifrata ignorata"
 }
