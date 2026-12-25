@@ -587,6 +587,10 @@ endif
 OPT_HOT ?= -O2
 HOT_SRC := core/dmr/fec/dmrFec.c core/dmr/fec/dmrSoftBptc.c core/air/air_softmodem_tx.c
 $(filter $(HOT_SRC:%.c=$(BUILD)/%.o),$(APP_OBJ)): CFLAGS_APP += $(OPT_HOT)
+# A board with no flash margin can keep size optimization for the receive file while retaining its algorithmic
+# improvements and the faster FEC/TX kernels.
+OPT_AIR_RX ?= $(OPT_HOT)
+$(filter $(BUILD)/core/air/air_softmodem.o,$(APP_OBJ)): CFLAGS_APP += $(OPT_AIR_RX)
 
 $(filter %.o,$(APP_SRC:%.c=$(BUILD)/%.o)): $(BUILD)/%.o: %.c
 	@mkdir -p $(dir $@)

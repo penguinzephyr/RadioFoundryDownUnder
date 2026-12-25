@@ -111,7 +111,7 @@ skips (kind `opt_in`) and names the three ways to give it. `tests/hil/hil_config
 | `--p25-cc-in-mhz` | that control channel's inbound frequency, where the radio sends its requests (`test_p25_trunk_tx`) |
 | `--p25-voice-mhz` | where the radio transmits on the voice channel the bench's control channel grants (`test_p25_trunk_tx`) |
 | `--p25-voice-out-mhz` | where the bench plays the call its control channel grants, both carriers of one keying (`test_p25_trunk_rx`; the bench transmits) |
-| `--p25-site-mhz` | the control channel of a P25 site that one bench transmitter plays whole, with Phase 1 voice 12.5 kHz above it and two Phase 2 carriers 37.5 and 50 kHz above it (`test_p25_trunk_phase_mix`; the bench transmits) |
+| `--p25-site-mhz` | the control channel of a P25 site that one bench transmitter plays whole, with Phase 1 voice 12.5 kHz above it and two Phase 2 carriers 37.5 and 50 kHz above it (`test_p25_trunk_phase_mix`, `test_p25_trunk_phase2_load`; the bench transmits) |
 | `--nxdn-mhz` | the NXDN test frequency (the radio's VFO; `test_nxdn_tx_off_air`, `test_nxdn_stored_channel_tx`, and `test_nxdn_rx_from_bench` and `test_nxdn_scan_from_bench`, where the bench transmits); default `--dmr-freq` |
 | `--ysf-mhz` | the YSF test frequency (the radio's VFO; `test_ysf_tx_off_air` and `test_ysf_tx_position`, and `test_ysf_rx_from_bench`, where the bench transmits); default `--dmr-freq` |
 | `--noaa-mhz` | a NOAA weather radio station heard at the rig (`test_fm`, receive only; optional tests) |
@@ -646,3 +646,5 @@ checks reported as not judged when the receiver clips, and the bench modem's tri
 - Mark the test with its feature: `@pytest.mark.feature("<id>")`, `optional=True` when it shouldn't gate, `owner=`
   when it asks a person for something. `tools/bringup.py check` fails on a marker naming a feature `features.toml`
   doesn't have, a `manual` test without `owner=`, and a switch without an entry.
+
+`test_p25_trunk_phase2_load` checks a sustained Phase 2 call for processor load, idle-task progress and restarts. It requires the same opt-in bench and codeplug-write permissions as the phase-mix test.
