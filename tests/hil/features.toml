@@ -97,6 +97,12 @@ spec = "docs/spec/p25.md"
 source = ["core/p25", "core/radio/radio_p25.c", "core/radio/radio_p25.h", "core/air", "core/fec", "core/mbe", "core/imbe",
           "hal/hal_air.h", "hal/hal_baseband.h"]
 
+[feature.p25_alias]
+switch = "P25_ALIAS"
+spec = "docs/spec/p25.md"
+source = ["core/p25/p25_call.c", "core/radio/radio_p25.c", "core/ui/ui_screens.c"]
+manual = ["On an authorized clear FDMA alias test, verify the received name and ID on Home, then change caller and confirm that incomplete or missing aliases fall back without reusing the old name."]
+
 [feature.p25_trunk]
 switch = "P25_TRUNK"
 spec = "docs/spec/p25-trunking.md"

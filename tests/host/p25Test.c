@@ -651,6 +651,98 @@ static void testCallLayer(void)
 	CHECK(cs.nvoice == 9, "only the LDU before the encryption sync was played: %u frames", cs.nvoice);
 }
 
+#if CONFIG_P25_ALIAS
+static void alias_lc(p25_call_rx_t *c, uint8_t op, const char *text, uint16_t nac)
+{
+	uint8_t air_unit[P25_UNIT_BYTES_MAX] = { 0 }, raw[P25_LC_BYTES] = { 0 };
+	p25_rx_unit_t u = { .duid = P25_DUID_LDU1, .nac = nac, .air = air_unit };
+	raw[0] = op;
+	raw[1] = 0xA4;
+	memcpy(raw + 2, text, 7);
+	p25_ldu_lc_put(air_unit, raw);
+	c->rx.unit(&u, c->rx.ctx);
+}
+
+static void alias_source(p25_call_rx_t *c, uint32_t src)
+{
+	uint8_t air_unit[P25_UNIT_BYTES_MAX] = { 0 }, raw[P25_LC_BYTES];
+	p25_rx_unit_t u = { .duid = P25_DUID_LDU1, .nac = 0x293, .air = air_unit };
+	p25_lc_t lc = { .lcf = P25_LCF_GROUP, .src = src, .tgid = 123 };
+	p25_lc_build(&lc, raw);
+	p25_ldu_lc_put(air_unit, raw);
+	c->rx.unit(&u, c->rx.ctx);
+}
+
+static void testUserAlias(void)
+{
+	p25_call_rx_t c;
+	p25_call_rx_init(&c, P25_NAC_ANY, &cs_sink, &c);
+	alias_lc(&c, 0x32, "STATION", 0x293);
+	alias_source(&c, 12345);
+	alias_lc(&c, 0x33, " ONE   ", 0x293);
+	CHECK(!c.call.alias[0], "alias before a source is not retained");
+	alias_lc(&c, 0x32, "STATION", 0x293);
+	CHECK(!c.call.alias[0], "incomplete alias is not published");
+	alias_lc(&c, 0x35, " WRONG ", 0x293);
+	CHECK(!c.call.alias[0], "odd/even parts cannot mix");
+	alias_lc(&c, 0x32, "STATION", 0x293);
+	alias_lc(&c, 0x33, " ONE   ", 0x293);
+	CHECK(!strcmp(c.call.alias, "STATION ONE") && !strcmp(cs.call.alias, c.call.alias), "complete alias reaches the sink");
+	alias_lc(&c, 0x34, "UPDATED", 0x293);
+	alias_lc(&c, 0x35, "\0\0\0\0\0\0\0", 0x293);
+	CHECK(!strcmp(c.call.alias, "UPDATED"), "even conveyance replaces the alias");
+	alias_lc(&c, 0x32, "FOREIGN", 0x293);
+	alias_source(&c, 67890);
+	alias_lc(&c, 0x33, " CALLER", 0x293);
+	CHECK(!c.call.alias[0], "a source change clears complete and partial aliases");
+	alias_lc(&c, 0x32, "FOREIGN", 0x294);
+	alias_lc(&c, 0x33, " NAC   ", 0x293);
+	CHECK(!c.call.alias[0], "wildcard NAC cannot join different channels");
+	alias_lc(&c, 0x32, "OLDPART", 0x293);
+	for (unsigned i = 0; i < 12; i++)
+		alias_source(&c, 67890);
+	alias_lc(&c, 0x33, " LATE  ", 0x293);
+	CHECK(!c.call.alias[0], "expired partial alias is discarded");
+	alias_lc(&c, 0x32, "BAD\nTXT", 0x293);
+	alias_lc(&c, 0x33, " SUFFIX", 0x293);
+	CHECK(!c.call.alias[0], "control characters are rejected");
+	alias_lc(&c, 0xB2, "SECRET ", 0x293);
+	alias_lc(&c, 0x33, " SUFFIX", 0x293);
+	CHECK(!c.call.alias[0], "protected link control is not decoded");
+	alias_lc(&c, 0x32, "A\0B\0\0\0\0", 0x293);
+	alias_lc(&c, 0x33, "\0\0\0\0\0\0\0", 0x293);
+	CHECK(!c.call.alias[0], "non-padding text after null is rejected");
+	alias_lc(&c, 0x32, "FULLFOU", 0x293);
+	alias_lc(&c, 0x33, "RTEEN14", 0x293);
+	CHECK(strlen(c.call.alias) == P25_ALIAS_LEN, "full-length alias is terminated");
+	alias_lc(&c, 0x32, "       ", 0x293);
+	alias_lc(&c, 0x33, "       ", 0x293);
+	CHECK(!c.call.alias[0], "blank completed alias restores ID fallback");
+	alias_lc(&c, 0x32, "STATION", 0x293);
+	c.rx.lost(c.rx.ctx);
+	alias_source(&c, 67890);
+	alias_lc(&c, 0x33, " TWO   ", 0x293);
+	CHECK(!c.call.alias[0], "signal loss discards partial assembly");
+	{
+		uint8_t air_unit[P25_UNIT_BYTES_MAX] = { 0 }, raw[P25_LC_BYTES] = { 0x32, 0x90 };
+		p25_rx_unit_t u = { .duid = P25_DUID_TDULC, .nac = 0x293, .air = air_unit };
+		p25_rx_unit_t ldu = { .duid = P25_DUID_LDU1, .nac = 0x293, .air = air_unit };
+		memcpy(raw + 2, "NOT A4 ", 7);
+		p25_ldu_lc_put(air_unit, raw);
+		c.rx.unit(&ldu, c.rx.ctx);
+		alias_lc(&c, 0x33, " SUFFIX", 0x293);
+		CHECK(!c.call.alias[0], "other manufacturer formats are ignored");
+		alias_lc(&c, 0x32, "STATION", 0x293);
+		raw[0] = 0x33;
+		raw[1] = 0xA4;
+		memcpy(raw + 2, " TWO   ", 7);
+		p25_tdulc_put(air_unit, raw);
+		c.rx.unit(&u, c.rx.ctx);
+		CHECK(!strcmp(cs.call.alias, "STATION TWO") && !c.active, "final alias update precedes call end");
+	}
+}
+#endif
+
 int main(void)
 {
 	testNid();
@@ -661,6 +753,9 @@ int main(void)
 	testCall();
 	testCarrierAfterTerminator();
 	testCallLayer();
+#if CONFIG_P25_ALIAS
+	testUserAlias();
+#endif
 	printf("p25Test: %d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;
 }

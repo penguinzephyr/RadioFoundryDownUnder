@@ -15,6 +15,7 @@
 #include "config.h"
 #include "codeplug/codeplug.h"
 #include "hal_audio.h"
+#include "p25/p25.h"
 
 // The P25 settings (RAM only, reset at start-up). On a stored P25 channel only unit_id counts (a session override)
 #define RADIO_P25_TA_AUTO	0	// talkaround: on a simplex channel (TX = RX), else off (a repeater)
@@ -108,6 +109,9 @@ typedef struct {
 	uint8_t tsys_ok;	// a trunked channel's system identity heard and not blocked (p25_follow_view_t.sys_ok)
 	bool encrypted_skipped;	// All Clear: a protected call was skipped recently; never means voice is playing
 	uint32_t src;		// the caller's unit ID, 0 not known yet
+#if CONFIG_P25_ALIAS
+	char alias[P25_ALIAS_LEN + 1];
+#endif
 	uint32_t dst;		// the talk group or the unit called
 	uint32_t talk;		// what PTT calls (the settings' tx_dst): a talk group, or a unit with RADIO_P25_TALK_UNIT
 } radio_p25_view_t;

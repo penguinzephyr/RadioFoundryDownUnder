@@ -4346,6 +4346,9 @@ static bool run_token(char *t, char *err, size_t len)
 			(kind == 'u' ? RADIO_P25_UNIT : 0) | (kind == 'e' ? RADIO_P25_ENC : 0) |
 			(kind == 'e' || kind == 'o' ? 0 : RADIO_P25_PLAYED));
 		view.p25.src = src;
+#if CONFIG_P25_ALIAS
+		view.p25.alias[0] = 0;
+#endif
 		view.p25.dst = dst;
 #if CONFIG_P25_TRUNK
 		if (view.p25_hold_available && kind == 'g' && dst <= UINT16_MAX)
@@ -4358,6 +4361,14 @@ static bool run_token(char *t, char *err, size_t len)
 		return true;
 	}
 #if CONFIG_P25_TRUNK
+#if CONFIG_P25_ALIAS
+	if (strcmp(t, "p25alias") == 0) {
+		snprintf(view.p25.alias, sizeof view.p25.alias, "%s", arg ? arg : "");
+		changed();
+		advance(100);
+		return true;
+	}
+#endif
 	if (strcmp(t, "p25encskip") == 0) {
 		view.p25.encrypted_skipped = arg && strcmp(arg, "1") == 0;
 		changed();
@@ -4468,6 +4479,9 @@ static bool run_token(char *t, char *err, size_t len)
 #endif
 		    ) && (view.p25.flags & RADIO_P25_PLAYED)) {
 			view.p25_last.src = view.p25.src;
+#if CONFIG_P25_ALIAS
+			memcpy(view.p25_last.alias, view.p25.alias, sizeof view.p25_last.alias);
+#endif
 			view.p25_last.dst = view.p25.dst;
 			view.p25_last.ended_ms = now_ms;
 			view.p25_last.unit = (view.p25.flags & RADIO_P25_UNIT) != 0;

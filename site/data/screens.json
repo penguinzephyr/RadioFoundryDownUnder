@@ -1145,6 +1145,12 @@
    "needs": [
     "UI_SETTINGS"
    ]
+  },
+  "p25_alias": {
+   "group": "home",
+   "needs": [
+    "P25_ALIAS"
+   ]
   }
  }
 }

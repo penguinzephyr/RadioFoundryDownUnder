@@ -20,6 +20,9 @@ static void call_start(p25_call_rx_t *c, const p25_rx_unit_t *u, bool late)
 	c->call.algid = P25_ALGID_CLEAR;
 	c->call.rssi_dbm = u->rssi_dbm;
 	c->active = true;
+#if CONFIG_P25_ALIAS
+	c->alias_part = 0;
+#endif
 	c->stats.calls++;
 }
 
@@ -28,6 +31,9 @@ static void call_end(p25_call_rx_t *c)
 	if (!c->active)
 		return;
 	c->active = false;
+#if CONFIG_P25_ALIAS
+	c->alias_part = 0;
+#endif
 	if (c->sink->end)
 		c->sink->end(c->ctx);
 }
@@ -49,6 +55,53 @@ static bool voice_lc(const p25_call_rx_t *c, uint8_t *raw, p25_lc_t *lc)
 #endif
 	return p25_lc_parse(raw, lc);
 }
+
+#if CONFIG_P25_ALIAS
+// AABF-D-2 7.3.35/36: two clear ASCII parts, paired by the odd/even conveyance opcodes.
+// Keep assembly inside the call: a new source, NAC, header or loss cannot inherit another caller's name.
+static bool user_alias(p25_call_rx_t *c, const uint8_t *raw, uint16_t nac)
+{
+	if (!c->active || !c->call.have_lc || !c->call.lc.src || raw[1] != 0xA4 ||
+	    raw[0] < 0x32 || raw[0] > 0x35)
+		return false;
+	for (unsigned i = 2; i < P25_LC_BYTES; i++) {
+		if (raw[i] && (raw[i] < 0x20 || raw[i] > 0x7E)) {
+			c->alias_part = 0;
+			return false;
+		}
+	}
+	if (!(raw[0] & 1)) {
+		memcpy(c->alias_first, raw + 2, sizeof c->alias_first);
+		c->alias_part = (uint8_t)(raw[0] + 1);
+		c->alias_nac = nac;
+		c->alias_at = c->stats.units;
+		return false;
+	}
+	bool match = c->alias_part == raw[0] && c->alias_nac == nac &&
+		c->call.nac == nac && c->stats.units - c->alias_at <= 12;
+	c->alias_part = 0;
+	if (!match)
+		return false;
+	char text[P25_ALIAS_LEN + 1];
+	memcpy(text, c->alias_first, 7);
+	memcpy(text + 7, raw + 2, 7);
+	text[P25_ALIAS_LEN] = 0;
+	// Null padding cannot hide another suffix. Trim spaces for consistent fallback on an empty alias.
+	unsigned end = 0;
+	while (end < P25_ALIAS_LEN && text[end])
+		end++;
+	for (unsigned i = end; i < P25_ALIAS_LEN; i++)
+		if (text[i])
+			return false;
+	while (end && text[end - 1] == ' ')
+		text[--end] = 0;
+	if (!strcmp(c->call.alias, text))
+		return false;
+	memset(c->call.alias, 0, sizeof c->call.alias);
+	memcpy(c->call.alias, text, end);
+	return true;
+}
+#endif
 
 static void on_unit(const p25_rx_unit_t *u, void *ctx)
 {
@@ -96,10 +149,21 @@ static void on_unit(const p25_rx_unit_t *u, void *ctx)
 			if (p25_ldu_lc_get(u->air, raw) < 0) {
 				c->stats.lc_fail++;
 			} else if (voice_lc(c, raw, &lc)) {
+#if CONFIG_P25_ALIAS
+				if (!c->call.have_lc || lc.src != c->call.lc.src || u->nac != c->call.nac) {
+					changed = c->call.alias[0] != 0;
+					c->alias_part = 0;
+					memset(c->call.alias, 0, sizeof c->call.alias);
+				}
+#endif
 				if (!c->call.have_lc || memcmp(&lc, &c->call.lc, sizeof lc))
 					changed = true;
 				c->call.lc = lc;
 				c->call.have_lc = true;
+#if CONFIG_P25_ALIAS
+			} else if (user_alias(c, raw, u->nac)) {
+				changed = true;
+#endif
 			}
 		} else {
 			uint8_t es[P25_ES_BYTES];
@@ -119,6 +183,13 @@ static void on_unit(const p25_rx_unit_t *u, void *ctx)
 		break;
 	case P25_DUID_TDU:
 	case P25_DUID_TDULC:
+#if CONFIG_P25_ALIAS
+		if (u->duid == P25_DUID_TDULC) {
+			uint8_t raw[P25_LC_BYTES];
+			if (p25_tdulc_get(u->air, raw) >= 0 && user_alias(c, raw, u->nac) && c->sink->update)
+				c->sink->update(&c->call, c->ctx);
+		}
+#endif
 		call_end(c);
 		return;
 	default:

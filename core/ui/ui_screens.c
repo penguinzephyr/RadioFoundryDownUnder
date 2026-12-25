@@ -2532,6 +2532,10 @@ static bool air_call(const radio_view_t *v, air_call_t *c)
 		if (c->played) {
 			if (c->src)
 				c->caller_name = ui_p25_contact_name(c->src, false);
+#if CONFIG_P25_ALIAS
+			if (c->src && p->alias[0])
+				c->caller_name = p->alias;
+#endif
 			if (!c->unit)
 				c->group_name = ui_p25_contact_name(c->dst, true);
 		}
@@ -3195,6 +3199,10 @@ static void __attribute__((noinline)) p25_home_call(const radio_view_t *v, const
 		call.dst = v->p25_last.dst;
 		call.unit = v->p25_last.unit;
 		call.caller_name = call.src ? ui_p25_contact_name(call.src, false) : "";
+#if CONFIG_P25_ALIAS
+		if (call.src && v->p25_last.alias[0])
+			call.caller_name = v->p25_last.alias;
+#endif
 		call.group_name = call.unit ? "" : ui_p25_contact_name(call.dst, true);
 	}
 	gfx_round_fill(7, y, width - 14, height, panel);

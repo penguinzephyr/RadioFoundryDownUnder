@@ -131,7 +131,7 @@ fecTest: fecTest.c $(FEC) $(wildcard $(CORE)/fec/*.h)
 P25     := $(CORE)/p25/p25_unit.c $(CORE)/p25/p25_rx.c $(CORE)/p25/p25_call.c
 TESTS   += p25Test
 p25Test: p25Test.c $(P25) $(CORE)/p25/p25.h $(CORE)/air/air_framer.c $(CORE)/air/air_framer.h $(FEC)
-	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ p25Test.c $(P25) $(CORE)/air/air_framer.c $(FEC)
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_P25=1 -o $@ p25Test.c $(P25) $(CORE)/air/air_framer.c $(FEC)
 
 # The HR_C6000 as an air interface provider (its physical layer mode) on a simulated chip
 HRCAIR  := $(ROOT)/drivers/modem/hrc_common/hrc6000_air.c $(ROOT)/drivers/modem/hrc_common/hrc6000_dmr.c $(CORE)/dmr/ambe/ambeFec.c \
@@ -2584,6 +2584,9 @@ uiFlowTestCustomTools: uiFlowTest.c $(UIDEPS)
 	$(CC) $(UIFLAGS) -DCONFIG_PAGER_TRIGGER=1 -DCONFIG_SMARTSCAN=1 -DCONFIG_SYSTEM_STATS=1 -DCONFIG_ACARS=1 -DCONFIG_AM_RX=1 -DCONFIG_WATERFALL=1 -DCONFIG_AIR_RAW=1 -DCONFIG_PAGER_TX=1 -DCONFIG_POCSAG=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_DISCOVERY=1 -DCONFIG_SATELLITE_TLE=1 -o $@ uiFlowTest.c $(UIAPP) -lz
 
 ui-gallery-custom-tools: uiSimCustomTools
+	./uiSimCustomTools --geom 128x64 --map K --script 'dlmode:p25 p25rx:12345,123,g p25alias:STATION expect:shows=STATION' --out $(ROOT)/docs/ux/screens/128x64/p25_alias.png
+	./uiSimCustomTools --geom 160x128 --map K --script 'dlmode:p25 p25rx:12345,123,g p25alias:STATION expect:shows=STATION' --out $(ROOT)/docs/ux/screens/160x128/p25_alias.png
+	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'dlmode:p25 p25rx:12345,123,g p25alias:STATION expect:shows=STATION' --out $(ROOT)/docs/ux/screens/240x320i10x5/p25_alias.png
 	./uiSimCustomTools --geom 128x64 --map K --script 'p25t:2 expect:shows=RX expect:hides=RX_only' --out $(ROOT)/docs/ux/screens/128x64/p25_rx_badge.png
 	./uiSimCustomTools --geom 160x128 --map K --script 'p25t:2 expect:shows=RX expect:hides=RX_only' --out $(ROOT)/docs/ux/screens/160x128/p25_rx_badge.png
 	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'p25t:2 expect:shows=RX expect:hides=RX_only' --out $(ROOT)/docs/ux/screens/240x320i10x5/p25_rx_badge.png

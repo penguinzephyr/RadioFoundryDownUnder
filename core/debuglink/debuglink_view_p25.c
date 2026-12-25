@@ -79,6 +79,9 @@ void debuglink_view_p25(const radio_view_t *v, dl_text_t *t)
 #else
 	dl_text(t, "p25v.built=0\n");
 #endif
+#if CONFIG_P25_ALIAS
+	dl_text(t, "p25.alias=%s\n", p->alias);
+#endif
 #else
 	(void)v;
 	dl_text(t, "p25.built=0\n");

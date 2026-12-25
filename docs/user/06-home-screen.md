@@ -110,6 +110,13 @@ once with the deny tone. On a busy channel there is no tone, and the call you ar
 
 The low and critical battery levels also limit transmitting. See [Battery and power](16-battery-and-power.md).
 
+## P25 caller names received over the air
+
+On a played Phase 1 call, a completed clear user alias replaces the caller's contact name on Home. Without an
+alias, Home uses the saved contact name or numeric radio ID. Call/Site layouts keep that name with the last call.
+Aliases are not saved to your codeplug. Support covers the MFID A4 clear alias format; Phase 2 and Motorola
+proprietary aliases are not decoded. An alias broadcast by your system may therefore still appear as a radio ID.
+
 ## Large text
 
 **Settings > Display > Large text** shows only the status line, the channel name and the talk target, each as large as

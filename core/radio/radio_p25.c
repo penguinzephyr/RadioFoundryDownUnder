@@ -1495,6 +1495,9 @@ bool radio_p25_poll(radio_p25_view_t *v)
 			n.flags |= RADIO_P25_UNIT;
 		n.nac = ev.rx.nac;
 		n.src = ev.rx.have_lc ? ev.rx.lc.src : 0;
+#if CONFIG_P25_ALIAS
+		memcpy(n.alias, ev.rx.alias, sizeof n.alias);
+#endif
 		n.dst = unit ? ev.rx.lc.dst : ev.rx.lc.tgid;
 	}
 #if CONFIG_P25_TRUNK

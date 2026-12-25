@@ -2715,5 +2715,6 @@
  "flash.second.part.first": "Receiver A",
  "flash.second.done.lead": "Next, this page confirms that RadioFoundry is running on both receivers.",
  "screen.p25_rx_badge": "P25T receive-only badge",
- "screen.p25_encrypted": "Skipped encrypted P25 call"
+ "screen.p25_encrypted": "Skipped encrypted P25 call",
+ "screen.p25_alias": "P25 caller alias received over the air"
 }

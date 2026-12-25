@@ -437,6 +437,12 @@ static const flow_t flows[] = {
 	  "screen=home shows=Phase_2 hides=RX_only", 0, false },
 	{ "All Clear shows a skipped encrypted grant", "p25t:2", "p25encskip:1",
 	  "screen=home shows=Encrypted_Channel shows=Not shows=Played", 0, false },
+#if CONFIG_P25_ALIAS
+	{ "P25 clear OTA alias names the caller", "dlmode:p25 p25rx:12345,123,g", "p25alias:STATION",
+	  "screen=home shows=STATION", 0, false },
+	{ "P25 new caller cannot inherit an OTA alias", "dlmode:p25 p25rx:12345,123,g p25alias:STATION",
+	  "p25rx:67890,123,g", "screen=home hides=STATION", 0, false },
+#endif
 	{ "All Clear clears an expired encrypted notice", "p25t:2 p25encskip:1", "p25encskip:0",
 	  "screen=home hides=Encrypted_Channel", 0, false },
 	{ "P25 trunked home: Phase 2 call skipped, transmit on", "dlmode:p25", "p25t:2,0,4,1,0,1",
@@ -3008,6 +3014,19 @@ static int check_p25_home_layouts(void)
 		printf("FAIL P25T Home layout: %s\n", err);
 		return 1;
 	}
+#if CONFIG_P25_ALIAS
+	for (unsigned site = 0; site < 2; site++) {
+		sim_reset(geom, SIM_MAP_K);
+		if (!sim_run(setup, err, sizeof err) ||
+		    !sim_run(site ? "ok 7 2 up up ok ok back back back" : "ok 7 2 up up ok back back back", err, sizeof err) ||
+		    !sim_run("p25alias:STATION expect:shows=STATION expect:hides=Q1ABC "
+			     "p25rxend p25t:2,201 expect:shows=Last_heard expect:shows=STATION "
+			     "p25t:3,201 p25rx:9991234,201 expect:shows=Q1ABC expect:hides=STATION", err, sizeof err)) {
+			printf("FAIL P25 OTA alias Home layout %u: %s\n", site, err);
+			return 1;
+		}
+	}
+#endif
 	return 0;
 }
 #endif

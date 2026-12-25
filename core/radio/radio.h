@@ -642,6 +642,9 @@ typedef struct {
 		uint32_t src, dst;
 		uint32_t ended_ms;
 		bool unit;
+#if CONFIG_P25_ALIAS
+		char alias[P25_ALIAS_LEN + 1];
+#endif
 	} p25_last;
 #endif
 #endif

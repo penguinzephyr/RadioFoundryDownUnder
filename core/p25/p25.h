@@ -107,6 +107,7 @@ uint16_t p25_ldu_voice_sym(uint8_t n);
 #define P25_LCF_GROUP		0x00
 #define P25_LCF_UNIT		0x03
 #define P25_TGID_EVERYONE	0xFFFFu	// the talk group every radio takes
+#define P25_ALIAS_LEN		14
 typedef struct {
 	uint8_t lcf;
 	uint8_t mfid;
@@ -169,6 +170,9 @@ typedef struct {
 	uint8_t algid;		// P25_ALGID_CLEAR, or the call is encrypted: its voice is not handed on
 	uint16_t kid;
 	int16_t rssi_dbm;
+#if CONFIG_P25_ALIAS
+	char alias[P25_ALIAS_LEN + 1];	// completed clear FDMA user alias for lc.src, or empty
+#endif
 } p25_call_t;
 
 typedef struct {
@@ -199,6 +203,12 @@ typedef struct {
 #endif
 	p25_call_t call;
 	p25_call_stats_t stats;
+#if CONFIG_P25_ALIAS
+	uint32_t alias_at;
+	uint16_t alias_nac;
+	uint8_t alias_part;	// expected Part B opcode, zero without Part A
+	char alias_first[7];
+#endif
 } p25_call_rx_t;
 
 // nac as p25_rx_init. Hand &c->rx to air_framer_init as the mode's context

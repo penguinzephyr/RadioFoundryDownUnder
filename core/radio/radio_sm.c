@@ -7503,10 +7503,18 @@ static bool air_poll(radio_sm_t *sm, uint32_t now_ms)
 	   ) {
 		if (v->p25.flags & RADIO_P25_PLAYED) {
 			v->p25_last.src = v->p25.src;
+#if CONFIG_P25_ALIAS
+			memcpy(v->p25_last.alias, v->p25.alias, sizeof v->p25_last.alias);
+#endif
 			v->p25_last.dst = v->p25.dst;
 			v->p25_last.unit = (v->p25.flags & RADIO_P25_UNIT) != 0;
 			v->p25_last.ended_ms = 0;
 		} else if (v->p25_last.dst && !v->p25_last.ended_ms) {
+#if CONFIG_P25_ALIAS
+			// A final link-control message can complete the name immediately before the call ends.
+			if (v->p25_last.src == v->p25.src && v->p25_last.dst == v->p25.dst)
+				memcpy(v->p25_last.alias, v->p25.alias, sizeof v->p25_last.alias);
+#endif
 			v->p25_last.ended_ms = now_ms != 0 ? now_ms : 1;
 			updated = true;
 		}

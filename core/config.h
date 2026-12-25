@@ -386,6 +386,9 @@
 #ifndef CONFIG_P25
 #define CONFIG_P25			0
 #endif
+#ifndef CONFIG_P25_ALIAS
+#define CONFIG_P25_ALIAS		CONFIG_P25
+#endif
 // NXDN conventional voice (core/nxdn, docs/spec/nxdn.md). AIR is on with any air-framed mode
 #ifndef CONFIG_NXDN
 #define CONFIG_NXDN			0
@@ -702,6 +705,9 @@
 #endif
 #if CONFIG_GPS_SKY && !CONFIG_GPS
 #error "CONFIG_GPS_SKY needs CONFIG_GPS"
+#endif
+#if CONFIG_P25_ALIAS && !CONFIG_P25
+#error "CONFIG_P25_ALIAS needs CONFIG_P25"
 #endif
 #if CONFIG_P25_TRUNK && !CONFIG_P25
 #error "CONFIG_P25_TRUNK needs CONFIG_P25"
