@@ -402,6 +402,14 @@ The receive screen shows the talker alias other radios send, as it arrives. **Se
 alias** turns this off. The radio sends your callsign from the codeplug (8 characters) as your own alias when the
 channel's talker alias setting in the codeplug asks for it.
 
+When a completed alias arrives and there is no saved contact or ID-database name, Home uses the alias as the caller
+name and keeps that name in Recent calls. Long aliases still appear in full below the caller name. Turn off
+**Show talker alias** to use saved names or numeric IDs instead. No alias is saved to the codeplug.
+
+The ID database is optional. Without one, a caller that sends no alias appears as a numeric ID. Removing database
+records reduces data-flash usage; the database occupies a different area from the firmware, so removing records
+does not increase the firmware application's flash limit.
+
 ## Roaming
 
 On a system of DMR repeaters that carry the same talkgroups at different sites, the radio can move to a better

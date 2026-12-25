@@ -2435,7 +2435,7 @@ static void draw_dmr_call(const radio_view_t *v, const ui_state_t *s)
 	if (d->call.emergency)
 		sb_str(&b, TR(CALL_CHIP_EMERGENCY, " EMERGENCY"));
 	y = call_line(L->small, y, buf, d->call.emergency ? ui_col.warn : ui_col.dim);
-	if (d->alias[0] != '\0' && s->alias_show) {
+	if (d->alias[0] != '\0' && s->alias_show && strcmp(d->alias, d->call.src_name) != 0) {
 		// The talker alias in quotes, on two lines when it needs them and they fit above the signal line
 		char lines[2][64];
 		sb_init(&b, buf, sizeof buf);

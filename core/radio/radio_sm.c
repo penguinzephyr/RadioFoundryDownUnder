@@ -2637,6 +2637,14 @@ static void copy_call(radio_sm_t *sm, const dmr_caller_t *c, radio_dmr_call_t *o
 	out->emergency = c->emergency;
 	out->pi_header = c->pi_header;
 	find_name(sm, c->src, false, out->src_name);
+#if CONFIG_DMR_TALKER_ALIAS
+	// A completed OTA name also works without an ID database. Keep saved names first and do not cache this as
+	// a contact: the next call may not send an alias. The alias decoder already converts text to printable ASCII.
+	if (!out->src_name[0] && c->alias_complete && sm->view.dmr.alias_show) {
+		memcpy(out->src_name, c->alias, CODEPLUG_NAME_LEN);
+		out->src_name[CODEPLUG_NAME_LEN] = '\0';
+	}
+#endif
 	find_name(sm, c->dst, c->group, out->dst_name);
 	out->gps_valid = false;
 	out->gps_range = false;
@@ -2664,9 +2672,16 @@ static void dmr_publish(radio_sm_t *sm, uint32_t now_ms)
 {
 	const dmr_call_view_t *cv = dmr_call_view();
 	radio_dmr_view_t *d = &sm->view.dmr;
-	if (cv->serial == sm->dmr_serial) {
+	if (cv->serial == sm->dmr_serial
+#if CONFIG_DMR_TALKER_ALIAS
+	    && d->alias_show == ((SETTINGS_FIELD(ui_flags) & SETTINGS_UI_ALIAS) != 0)
+#endif
+	   ) {
 		return;
 	}
+#if CONFIG_DMR_TALKER_ALIAS
+	d->alias_show = (SETTINGS_FIELD(ui_flags) & SETTINGS_UI_ALIAS) != 0;
+#endif
 	sm->dmr_serial = cv->serial;
 	switch (cv->phase) {
 	case DMR_CALL_PHASE_RX_VOICE: d->state = RDMR_RX; break;
