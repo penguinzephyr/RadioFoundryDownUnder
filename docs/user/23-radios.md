@@ -385,6 +385,12 @@ A 160 x 128 color screen, every row visible. The controller type is unconfirmed.
 
 ## TYT MD-UV380
 
+Clear P25 OTA aliases are optional in this board's full default image because the application flash is nearly
+full. An alias-focused custom build can select `CONFIG_P25_ALIAS=y CONFIG_IDDB_COMPACT=n`. DMR talker aliases
+remain available. That build does not read compact format C ID databases; saved codeplug contacts and legacy
+database formats remain available. The stored database is not erased. The standard default retains compact
+database support and leaves clear P25 aliases off. See [Home](06-home-screen.md#p25-caller-names-received-over-the-air).
+
 Covers the TYT MD-UV380, the MD-UV390, the Retevis RT3S, the MD-UV390 Plus 5 W and the MD-UV390 Plus 10 W, with or
 without GPS. **In bring-up: nothing has run on a radio yet.** It is the DM-1701's board design, and the image is built from the
 DM-1701's code with this radio's keys, display, power tables and GPS ([bring-up checklist](../testing/mduv380-bringup.md)).

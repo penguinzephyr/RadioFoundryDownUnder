@@ -14,6 +14,9 @@ CONFIG_APRS_IGATE ?= n
 CONFIG_SNMP ?= n
 CONFIG_NET_RIGCTL ?= n
 CONFIG_HOTSPOT_SPLIT ?= n
+# Clear P25 aliases are available in custom builds. The full default image keeps its languages and compact ID
+# database decoder; an alias-focused build can select P25_ALIAS=y and IDDB_COMPACT=n instead.
+CONFIG_P25_ALIAS ?= n
 # The network-heavy image cannot also hold satellite tracking. Defaults still check the tracker.
 MAXIMAL_VARS := LTO=1 LTO_3P=1 CONFIG_SATELLITE_TLE=n
 # Left out of tools/ci.sh's maximal configuration: PPP stands in for the USB network adapter on UART-only radios
