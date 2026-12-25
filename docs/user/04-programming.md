@@ -209,7 +209,7 @@ transmit.
 | WACN, System ID | The system's identity, hex. Blank: any |
 | Control channel NAC | Blank: any |
 | Control channels | RX in MHz, tried top to bottom. **Site name** shows the label from the matching **Sites** row. Edit the label in **Sites**. TX, identifier and channel number can stay 0 when the control channel announces them |
-| Skip encrypted calls | Don't follow a grant for an encrypted call |
+| Skip encrypted calls | Skip grants marked encrypted and enable the red encrypted-call banner in All Clear. Encrypted audio stays muted at either setting. |
 | Hold after a call | Seconds on the voice channel after a call ends. 0: back to the control channel at once |
 | Use only the channel plan entered here (sites and roaming) | Ignore the plan the control channel sends |
 | Change site below (sites and roaming) | Kept in the codeplug; the radio doesn't change site on signal level yet |

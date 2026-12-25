@@ -1550,7 +1550,9 @@ bool radio_p25_poll(radio_p25_view_t *v)
 		n.twhy = twhy;
 		if (n.flags & RADIO_P25_PLAYED)
 			mem->trunk.enc_notice = false;
-		n.encrypted_skipped = (mem->trunk.cfg.flags & P25_FOLLOW_ALL_GROUPS) &&
+		// Passive reception can force skipping, but the saved system option controls this banner.
+		n.encrypted_skipped = (mem->load.sys.options & P25_TSYS_SKIP_ENC) &&
+			(mem->trunk.cfg.flags & P25_FOLLOW_ALL_GROUPS) &&
 			((n.flags & RADIO_P25_RX && n.flags & RADIO_P25_ENC) ||
 			 (n.trunk == RADIO_P25_TRUNK_CONTROL && mem->trunk.enc_notice));
 		// Grants and updates of a Phase 2 call repeat while it lasts: the notice stays that long, then a moment. Not

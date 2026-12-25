@@ -9634,6 +9634,14 @@ static void test_p25_trunk(void)
 #if CONFIG_P25_HOME_LAYOUTS
 	CHECK(!sm.view.p25_last.ended_ms && !sm.view.p25_last.dst);
 #endif
+	// The same encrypted traffic with the checkbox off never shows the All Clear banner or plays audio.
+	stored_trunk.sys.options = 0;
+	req(RREQ_ZONE_POS, 0);
+	req(RREQ_ZONE_POS, 2);
+	for (unsigned i = 0; i < 30; i++) {
+		run(50);
+		CHECK(!v->encrypted_skipped && !(v->flags & RADIO_P25_PLAYED));
+	}
 	site.grant_enc = false;
 	stored_trunk.follow_all = false;
 	stored_trunk.sys.options = 0;
