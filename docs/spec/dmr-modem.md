@@ -467,6 +467,10 @@ The driver owns the chip, its interrupts and the per-slot register work. The DMR
 the data service. They meet through queues and events so that the stack runs at task level, never inside the slot
 interrupt.
 
+The shared Cortex-M HR_C5000 / HR_C6000 event task reserves 520 words for its callback chain. The receiver-tools
+build needs 1,720 bytes for the deepest chain, plus 208 bytes for the port and a 128-byte safety margin. The
+2,080-byte stack leaves 24 bytes beyond those reserves; `stack-check` checks each compiled profile.
+
 ### 6.1 Principles
 
 1. **The driver keeps the slot clock.** It numbers slots with a free-running counter and, when known, the TDMA slot
