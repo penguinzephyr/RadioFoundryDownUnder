@@ -2715,5 +2715,6 @@
  "flash.second.part.first": "Ricevitore A",
  "flash.second.done.lead": "Ora questa pagina verifica che RadioFoundry sia in funzione su entrambi i ricevitori.",
  "screen.p25_rx_badge": "Indicatore P25T di sola ricezione",
- "screen.p25_encrypted": "Chiamata P25 cifrata ignorata"
+ "screen.p25_encrypted": "Chiamata P25 cifrata ignorata",
+ "screen.dmr_alias_name": "Nome DMR ricevuto via radio senza database ID"
 }

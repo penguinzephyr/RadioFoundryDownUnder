@@ -2584,6 +2584,9 @@ uiFlowTestCustomTools: uiFlowTest.c $(UIDEPS)
 	$(CC) $(UIFLAGS) -DCONFIG_PAGER_TRIGGER=1 -DCONFIG_SMARTSCAN=1 -DCONFIG_SYSTEM_STATS=1 -DCONFIG_ACARS=1 -DCONFIG_AM_RX=1 -DCONFIG_WATERFALL=1 -DCONFIG_AIR_RAW=1 -DCONFIG_PAGER_TX=1 -DCONFIG_POCSAG=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_DISCOVERY=1 -DCONFIG_SATELLITE_TLE=1 -o $@ uiFlowTest.c $(UIAPP) -lz
 
 ui-gallery-custom-tools: uiSimCustomTools
+	./uiSimCustomTools --geom 128x64 --map K --script 'rx:8881234,91,g,OTA_NAME expect:shows=OTA_NAME expect:shows=8881234' --out $(ROOT)/docs/ux/screens/128x64/dmr_alias_name.png
+	./uiSimCustomTools --geom 160x128 --map K --script 'rx:8881234,91,g,OTA_NAME expect:shows=OTA_NAME expect:shows=8881234' --out $(ROOT)/docs/ux/screens/160x128/dmr_alias_name.png
+	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'rx:8881234,91,g,OTA_NAME expect:shows=OTA_NAME expect:shows=8881234' --out $(ROOT)/docs/ux/screens/240x320i10x5/dmr_alias_name.png
 	./uiSimCustomTools --geom 128x64 --map K --script 'p25t:2 expect:shows=RX expect:hides=RX_only' --out $(ROOT)/docs/ux/screens/128x64/p25_rx_badge.png
 	./uiSimCustomTools --geom 160x128 --map K --script 'p25t:2 expect:shows=RX expect:hides=RX_only' --out $(ROOT)/docs/ux/screens/160x128/p25_rx_badge.png
 	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'p25t:2 expect:shows=RX expect:hides=RX_only' --out $(ROOT)/docs/ux/screens/240x320i10x5/p25_rx_badge.png

@@ -2715,5 +2715,6 @@
  "flash.second.part.first": "接收机 A",
  "flash.second.done.lead": "接下来，本页面会确认两个接收机上的 RadioFoundry 都在运行。",
  "screen.p25_rx_badge": "P25T 仅接收标记",
- "screen.p25_encrypted": "跳过的 P25 加密通话"
+ "screen.p25_encrypted": "跳过的 P25 加密通话",
+ "screen.dmr_alias_name": "无 ID 数据库时接收的 DMR 呼叫者名称"
 }

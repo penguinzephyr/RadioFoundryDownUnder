@@ -1145,6 +1145,12 @@
    "needs": [
     "UI_SETTINGS"
    ]
+  },
+  "dmr_alias_name": {
+   "group": "home",
+   "needs": [
+    "DMR"
+   ]
   }
  }
 }
