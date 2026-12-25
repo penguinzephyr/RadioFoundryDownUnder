@@ -1151,6 +1151,12 @@
    "needs": [
     "P25_ALIAS"
    ]
+  },
+  "dmr_alias_name": {
+   "group": "home",
+   "needs": [
+    "DMR"
+   ]
   }
  }
 }

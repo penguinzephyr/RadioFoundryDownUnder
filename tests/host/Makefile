@@ -2587,6 +2587,9 @@ ui-gallery-custom-tools: uiSimCustomTools
 	./uiSimCustomTools --geom 128x64 --map K --script 'dlmode:p25 p25rx:12345,123,g p25alias:STATION expect:shows=STATION' --out $(ROOT)/docs/ux/screens/128x64/p25_alias.png
 	./uiSimCustomTools --geom 160x128 --map K --script 'dlmode:p25 p25rx:12345,123,g p25alias:STATION expect:shows=STATION' --out $(ROOT)/docs/ux/screens/160x128/p25_alias.png
 	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'dlmode:p25 p25rx:12345,123,g p25alias:STATION expect:shows=STATION' --out $(ROOT)/docs/ux/screens/240x320i10x5/p25_alias.png
+	./uiSimCustomTools --geom 128x64 --map K --script 'rx:8881234,91,g,OTA_NAME expect:shows=OTA_NAME expect:shows=8881234' --out $(ROOT)/docs/ux/screens/128x64/dmr_alias_name.png
+	./uiSimCustomTools --geom 160x128 --map K --script 'rx:8881234,91,g,OTA_NAME expect:shows=OTA_NAME expect:shows=8881234' --out $(ROOT)/docs/ux/screens/160x128/dmr_alias_name.png
+	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'rx:8881234,91,g,OTA_NAME expect:shows=OTA_NAME expect:shows=8881234' --out $(ROOT)/docs/ux/screens/240x320i10x5/dmr_alias_name.png
 	./uiSimCustomTools --geom 128x64 --map K --script 'p25t:2 expect:shows=RX expect:hides=RX_only' --out $(ROOT)/docs/ux/screens/128x64/p25_rx_badge.png
 	./uiSimCustomTools --geom 160x128 --map K --script 'p25t:2 expect:shows=RX expect:hides=RX_only' --out $(ROOT)/docs/ux/screens/160x128/p25_rx_badge.png
 	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'p25t:2 expect:shows=RX expect:hides=RX_only' --out $(ROOT)/docs/ux/screens/240x320i10x5/p25_rx_badge.png

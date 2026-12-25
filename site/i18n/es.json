@@ -2716,5 +2716,6 @@
  "flash.second.done.lead": "A continuación, esta página confirma que RadioFoundry funciona en los dos receptores.",
  "screen.p25_rx_badge": "Indicador P25T de solo recepción",
  "screen.p25_encrypted": "Llamada P25 cifrada omitida",
- "screen.p25_alias": "Alias P25 del llamante recibido por radio"
+ "screen.p25_alias": "Alias P25 del llamante recibido por radio",
+ "screen.dmr_alias_name": "Nombre DMR recibido por radio sin base de datos de ID"
 }
