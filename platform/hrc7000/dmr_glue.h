@@ -14,6 +14,7 @@
 #include "dmr_rfburst.h"
 #if CONFIG_AIR
 #include "hal_baseband.h"
+#include "hal_air.h"
 #endif
 
 typedef struct {
@@ -43,6 +44,10 @@ typedef struct {
 	const hal_baseband_t *copy;
 	// Optional RF setup for a raw session or tap. Called with the DMR engine halted at both transitions.
 	void (*air_rf)(bool raw);
+	// Optional RF receive filter selection at session open and close (NULL). The raw tap uses the DMR filter.
+	void (*rx_profile)(const air_profile_t *profile);
+	// The transmit sample path for a profile on the channel being keyed (hrc7000_air_t.tx_path); BOARD_AIR_PCM_TX
+	const hal_baseband_t *(*tx_path)(const air_profile_t *profile);
 #endif
 } hrc_dmr_board_t;
 
