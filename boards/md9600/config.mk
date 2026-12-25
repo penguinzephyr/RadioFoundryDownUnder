@@ -48,6 +48,9 @@ CONFIG_BCAST_FM ?= n
 # Keep the receiver's previous size optimization here: the algorithmic Phase 2 improvements fit, but compiling the
 # entire receive soft modem at -O2 exceeds this board's app region. Other hot kernels retain OPT_HOT.
 OPT_AIR_RX ?= -Os
+# Optional network rig control costs about 4 KB. Keep the radio modes and web control in the default image while
+# leaving room for the receive and display fixes; a custom build can select rigctld explicitly.
+CONFIG_NET_RIGCTL ?= n
 # What the hardware can't do, and what the hardware can do but this board's code doesn't yet, one switch per line with
 # the reason (docs/build-config.md, "Unsupported, not written, unconfirmed"; tools/boards.py checks there is one). ci's
 # maximal configuration leaves both lists off
