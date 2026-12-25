@@ -471,6 +471,10 @@ Everything else in the default image stays, including YSF, P25, NXDN and the IP 
 
 ## Baofeng DM-32UV
 
+Digital voice and beeps have a 6 dB speaker boost. Direct FM audio keeps its previous level. The volume knob still
+controls listening volume. The new level needs a listening test on the radio, including a check for distortion on
+loud calls. Custom builds can set `DM32_PCM_BOOST_DB=0` to restore the previous level, or choose a value from 0 through 12.
+
 A handheld for 136-174 and 400-480 MHz with a keypad, left and right arrow keys, a channel knob and a color screen.
 FM and DMR voice both ways, CTCSS and DCS, APRS, GPS data, the hotspot and the battery saver work on the radio.
 As a [standalone SFR](14-hotspot.md#standalone-sfr) repeater it repeats calls on air 90 ms later and sends its CW ID; its repeated voice carries more bit errors than the original, though it plays.

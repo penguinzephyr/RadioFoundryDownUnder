@@ -17,6 +17,8 @@ int main(void)
 		};
 		bool fm_open = s.fm && !s.transmitting && !s.pcm && s.rx_audio;
 		bool analog = fm_open && !s.aprs_listen;
+		CHECK(dm32_pcm_gain_db(s.pcm, s.transmitting, 6) == (s.pcm && !s.transmitting ? 6 : 0));
+		CHECK(dm32_pcm_gain_db(s.pcm, s.transmitting, 0) == 0);
 
 		// Shared: PTB14 PTB15's complement, the AF output never touched
 		dm32_audio_route_t a = dm32_audio_route(s, false, false);
@@ -35,6 +37,12 @@ int main(void)
 			CHECK(b.af_on == (s.rx_audio || s.aprs_listen));
 		}
 	}
+
+	// A queued beep cannot increase APRS transmit amplitude, even if its PCM route remains requested.
+	CHECK(dm32_pcm_gain_db(true, false, 6) == 6);
+	CHECK(dm32_pcm_gain_db(true, true, 6) == 0);
+	CHECK(dm32_pcm_gain_db(true, false, 6) == 6);
+	CHECK(dm32_pcm_gain_db(false, false, 6) == 0);
 
 	// The FM sequence: idle (codec, muted), squelch open (FD6818, on), a tone (codec, muted), after it with the
 	// squelch closed (codec, still muted)

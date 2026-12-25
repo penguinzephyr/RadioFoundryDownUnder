@@ -1294,6 +1294,13 @@ in a DM-32UV.
 
 ## 9. Audio path
 
+Speaker PCM (digital voice and beeps) uses a 6 dB codec DAC boost while playing outside a transmission.
+`DM32_PCM_BOOST_DB=0` restores the previous level; custom builds accept integer values from 0 through 12.
+The board removes the boost before entering TX because the prompt FIFO also feeds the APRS transmit mixer, and
+restores the boost after TX if speaker PCM is still requested. Idle PCM and direct FM keep the previous level.
+Boards with `BOARD_VOLUME_HEADER` retain their existing software-volume curve.
+The 6 dB setting needs a listening test for loudness and output-stage distortion; it is not a measured calibration.
+
 | Element | Detail |
 |---|---|
 | Mic | into the C7000 codec ADC (MIC input 2: CR_MIC2 bit 6 = 1) |
