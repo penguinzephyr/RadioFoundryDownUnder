@@ -2070,6 +2070,11 @@ static void rx_start(uint32_t src, uint32_t dst, bool group, const char *alias)
 	if (group)
 		strcpy(view.dmr.call.dst_name, contact_name(dst, true));
 	strncpy(view.dmr.alias, alias != NULL ? alias : "", RADIO_ALIAS_MAX);
+	view.dmr.alias[RADIO_ALIAS_MAX] = 0;
+#if CONFIG_DMR_TALKER_ALIAS
+	if (!view.dmr.call.src_name[0] && alias != NULL && ui_svc_setting_get(UI_SET_ALIAS_SHOW))
+		str_copy(view.dmr.call.src_name, sizeof view.dmr.call.src_name, alias);
+#endif
 	rx_on = true;
 	if (!group) {
 		ui_event_t ev;

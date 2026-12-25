@@ -60,6 +60,14 @@ typedef struct {
 #define TALK_BACK	"ok 7 3 down down down down down down down down down down ok long:back quick 7 ctx 3 5 ok "	// on, and A 3 / B 5
 
 static const flow_t flows[] = {
+	{ "DMR OTA caller name without an ID database", "rx:8881234,91,g,OTA_NAME", "",
+	  "screen=home shows=OTA_NAME shows=8881234", 0, false },
+	{ "DMR new caller cannot inherit an OTA name", "rx:8881234,91,g,OTA_NAME rxend", "rx:8881235,91,g",
+	  "screen=home hides=OTA_NAME shows=8881235", 0, false },
+	{ "DMR Recent learns an OTA name after its initial entry", "call:8881234,91,g call:8881234,91,g,OTA_NAME",
+	  "ok 3", "screen=recent shows=OTA_NAME", 2, false },
+	{ "DMR Recent clears a missing alias on a later call", "call:8881234,91,g,OTA_NAME call:8881234,91,g",
+	  "ok 3", "screen=recent hides=OTA_NAME shows=8881234", 2, false },
 #if CONFIG_SMARTSCAN
 	{ "SmartScan opens from Custom Tools", "", "ok 8 7", "screen=smartscan shows=Hot_timeout shows=5", 3, false },
 	{ "SmartScan opens zone selection", "ok 8 7", "down ok", "screen=smartscan-zones", 2, false },

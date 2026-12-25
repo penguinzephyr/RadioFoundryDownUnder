@@ -2464,6 +2464,57 @@ static void test_dmr_rx(void)
 	CHECK(sim.started && d->active);
 }
 
+#if CONFIG_DMR_TALKER_ALIAS
+static void alias_superframe(const uint8_t *lc)
+{
+	for (uint8_t i = 0; i < 6; i++) {
+		burst_voice(i, 2, i == 5 ? lc : NULL);
+		run(60);
+	}
+}
+
+static void test_dmr_alias_name(void)
+{
+	uint8_t parts[DMR_TA_LC_MAX][DMR_LC_BYTES], lc[DMR_LC_BYTES];
+	dmr_start(true);
+	const radio_dmr_view_t *d = &sm.view.dmr;
+	hear_call(true, 201, 8881234, 2, 1, false);
+	CHECK(!d->call.src_name[0]);	// neither a contact nor an ID database record
+	int n = dmr_ta_encode("OTA_CALLER", DMR_TA_ISO8, parts);
+	CHECK(n > 1);
+	alias_superframe(parts[0]);
+	CHECK(!d->call.src_name[0]);	// partial text remains secondary
+	for (int i = 1; i < n; i++)
+		alias_superframe(parts[i]);
+	CHECK(!strcmp(d->call.src_name, "OTA_CALLER") && !strcmp(d->alias, "OTA_CALLER"));
+	mk_lc(lc, true, 201, 8881234);
+	burst_lc(lc, 2, true);
+	run(100);
+	CHECK(d->last.src == 8881234 && !strcmp(d->last.src_name, "OTA_CALLER"));
+	hear_call(true, 201, 8881235, 2, 1, false);
+	CHECK(!d->call.src_name[0] && !d->alias[0]);
+	for (int i = 0; i < n; i++)
+		alias_superframe(parts[i]);
+	CHECK(!strcmp(d->call.src_name, "OTA_CALLER"));
+	settings_begin()->ui_flags &= (uint8_t)~SETTINGS_UI_ALIAS;
+	settings_end(now);
+	mk_lc(lc, true, 201, 8881235);
+	alias_superframe(lc);
+	CHECK(!d->call.src_name[0] && !strcmp(d->alias, "OTA_CALLER"));
+	settings_begin()->ui_flags |= SETTINGS_UI_ALIAS;
+	settings_end(now);
+	burst_lc(lc, 2, true);
+	run(100);
+	hear_call(true, 201, 9991234, 2, 1, false);
+	for (int i = 0; i < n; i++)
+		alias_superframe(parts[i]);
+	CHECK(!strcmp(d->call.src_name, "Joe"));	// saved contacts keep their names
+	mk_lc(lc, true, 201, 9991234);
+	burst_lc(lc, 2, true);
+	run(100);
+}
+#endif
+
 static void test_dmr_tx(void)
 {
 	dmr_start(true);
@@ -16129,6 +16180,9 @@ int main(void)
 	test_split();
 	test_tone_lists();
 	test_dmr_rx();
+#if CONFIG_DMR_TALKER_ALIAS
+	test_dmr_alias_name();
+#endif
 	test_dmr_rssi_hold();
 	test_fm_rssi_raw();
 	test_dmr_tx();

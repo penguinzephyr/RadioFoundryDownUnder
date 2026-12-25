@@ -174,6 +174,12 @@ channel it stopped on is the one copied).
 
 ## 3. Talker alias
 
+A completed, enabled alias is the radio view's caller-name fallback when neither a contact nor the ID database
+names the source. This also names the last-call snapshot and Recent entry without a database. The full alias
+remains available separately when longer than the 16-byte caller-name field. The fallback is not inserted into
+the contact lookup cache, so a later call without an alias does not inherit that name. Show talker alias off
+disables the fallback as well as the secondary text. No database records or codeplug contacts are modified.
+
 Receive: header (FLCO 4) and blocks 1-3 (FLCO 5-7) in the embedded LC, in any order, all four formats. 7-bit text
 starts at the header's first data bit; ISO 8-bit, UTF-8 and UTF-16 (big endian) at its second. Characters outside
 printable ASCII show as one `?` each (a UTF-8 multi-byte sequence or a UTF-16 surrogate pair is one character). The

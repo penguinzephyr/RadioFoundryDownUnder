@@ -456,6 +456,8 @@ static void recent_update(const radio_view_t *v)
 			recent_add(&r);
 		} else {
 			recent[0].ms = d->last_ms;
+			// An OTA name can arrive after the first voice burst created this entry.
+			strcpy(recent[0].name, d->last.src_name);
 			recent_gps(&recent[0], &d->last);
 		}
 	}
