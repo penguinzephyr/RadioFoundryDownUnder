@@ -4358,6 +4358,12 @@ static bool run_token(char *t, char *err, size_t len)
 		return true;
 	}
 #if CONFIG_P25_TRUNK
+	if (strcmp(t, "p25encskip") == 0) {
+		view.p25.encrypted_skipped = arg && strcmp(arg, "1") == 0;
+		changed();
+		advance(100);
+		return true;
+	}
 #if CONFIG_P25_TSBK_RATE
 	if (strcmp(t, "p25rate") == 0) {
 		unsigned rate;

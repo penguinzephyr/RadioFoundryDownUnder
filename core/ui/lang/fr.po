@@ -6743,6 +6743,11 @@ msgid "Other DG-ID: not played"
 msgstr "Autre DG-ID : non lu"
 
 #: core/ui/ui_screens.c
+msgctxt "P25_ENCRYPTED_NOT_PLAYED"
+msgid "Encrypted Channel - Not Played"
+msgstr "Canal chiffré - Non lu"
+
+#: core/ui/ui_screens.c
 msgctxt "ACTIVITY_STATE_SQUELCH_OPEN"
 msgid "Squelch open"
 msgstr "Squelch ouvert"

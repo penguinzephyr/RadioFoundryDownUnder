@@ -309,7 +309,7 @@ In the VFO, **\***, **5** (**\***, **6** in the DMR VFO) is **TX freq** (the spl
   press **OK**. **Back** takes the last digit back. Any frequency the radio can transmit on is accepted.
 - A new RX frequency keeps the offset within the same band. A move to another band (UHF to VHF, say) makes the VFO simplex.
 - Monitor stays on its key in the VFO, and privacy is for channels.
-- Home shows the TX frequency: on FM after **PTTâ†’**; on DMR in the top row ("TX 147.120"), or as the offset beside the
+- Home shows the TX frequency: on FM after **PTTÃ¢â€ â€™**; on DMR in the top row ("TX 147.120"), or as the offset beside the
   power on displays without that row. While you transmit, the large frequency turns red and shows the TX frequency
   (on DMR, the call screen has a "TX" line).
 
@@ -376,6 +376,10 @@ silent.
 
 A receive-only trunked channel shows **RX** beside **P25T** in the top strip. The badge uses white text in a red box
 on color displays, or a black box on monochrome displays. The previous **RX only** status line is omitted.
+
+When All Clear skips an encrypted call, Home shows **Encrypted Channel - Not Played** for three seconds.
+Color displays use red text. Monochrome displays use white text in a black box. A clear call replaces the notice
+immediately. Encrypted audio remains muted.
 
 On a radio that runs P25 trunking, a channel can belong to a P25 trunked system. The system
 (its control channels, its identity, your unit ID) and its channels (one talkgroup each) come from a codeplug written

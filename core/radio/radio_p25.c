@@ -97,6 +97,9 @@ typedef struct {
 	bool nogo_kept;			// this system's control channels are in nogo_hz
 	uint8_t tdma_seen;		// the follower's TDMA refusal count (low byte) last seen
 	uint16_t t_tdma;		// ... when it last moved: hal_millis() in 64 ms steps
+	uint16_t enc_skips_seen;
+	uint32_t enc_notice_ms;
+	bool enc_notice;		// a short All Clear notice, including grants skipped before tuning to voice
 #if P25_P2_RX
 	uint8_t slot;			// the last retune's slot on a two-slot carrier, 0xFF none
 #endif
@@ -888,6 +891,13 @@ static void trunk_service(p25_mem_t *m)
 		// Expired: held half the range back, so the 16-bit stamp never wraps round to look recent (every 70 min)
 		t->t_tdma = (uint16_t)((now >> 6) - 0x8000u);
 	}
+	if (t->enc_skips_seen != tview.v.enc_skip) {
+		t->enc_skips_seen = tview.v.enc_skip;
+		t->enc_notice_ms = now;
+		t->enc_notice = true;
+	} else if ((uint32_t)(now - t->enc_notice_ms) >= 3000u) {
+		t->enc_notice = false;
+	}
 }
 
 void radio_p25_trunk_view(radio_p25_trunk_view_t *out)
@@ -1356,6 +1366,7 @@ bool radio_p25_poll(radio_p25_view_t *v)
 		n.tx = AIR_TX_IDLE;
 		n.trunk = RADIO_P25_TRUNK_OFF;
 		n.p2 = RADIO_P25_P2_NONE;
+		n.encrypted_skipped = false;
 		settings_view(&n);
 		bool changed = memcmp(&n, v, sizeof(n)) != 0;
 		*v = n;
@@ -1438,6 +1449,11 @@ bool radio_p25_poll(radio_p25_view_t *v)
 		n.treq = tview.v.req;
 		n.tsys_ok = tview.v.sys_ok;
 		n.twhy = twhy;
+		if (n.flags & RADIO_P25_PLAYED)
+			mem->trunk.enc_notice = false;
+		n.encrypted_skipped = (mem->trunk.cfg.flags & P25_FOLLOW_ALL_GROUPS) &&
+			((n.flags & RADIO_P25_RX && n.flags & RADIO_P25_ENC) ||
+			 (n.trunk == RADIO_P25_TRUNK_CONTROL && mem->trunk.enc_notice));
 		// Grants and updates of a Phase 2 call repeat while it lasts: the notice stays that long, then a moment. Not
 		// the view's last refusal: another wanted call refused for another reason would make the notice flicker
 		if (n.trunk == RADIO_P25_TRUNK_CONTROL &&

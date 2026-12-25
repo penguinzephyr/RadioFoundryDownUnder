@@ -74,6 +74,12 @@
     "P25_TRUNK"
    ]
   },
+  "p25_encrypted": {
+   "group": "home",
+   "needs": [
+    "P25_TRUNK"
+   ]
+  },
   "p25_roam_home": {
    "group": "home",
    "needs": [

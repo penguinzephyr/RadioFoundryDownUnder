@@ -2584,6 +2584,9 @@ ui-gallery-custom-tools: uiSimCustomTools
 	./uiSimCustomTools --geom 128x64 --map K --script 'p25t:2 expect:shows=RX expect:hides=RX_only' --out $(ROOT)/docs/ux/screens/128x64/p25_rx_badge.png
 	./uiSimCustomTools --geom 160x128 --map K --script 'p25t:2 expect:shows=RX expect:hides=RX_only' --out $(ROOT)/docs/ux/screens/160x128/p25_rx_badge.png
 	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'p25t:2 expect:shows=RX expect:hides=RX_only' --out $(ROOT)/docs/ux/screens/240x320i10x5/p25_rx_badge.png
+	./uiSimCustomTools --geom 128x64 --map K --script 'p25t:2 p25encskip:1 expect:shows=Played' --out $(ROOT)/docs/ux/screens/128x64/p25_encrypted.png
+	./uiSimCustomTools --geom 160x128 --map K --script 'p25t:2 p25encskip:1 expect:shows=Played' --out $(ROOT)/docs/ux/screens/160x128/p25_encrypted.png
+	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'p25t:2 p25encskip:1 expect:shows=Played' --out $(ROOT)/docs/ux/screens/240x320i10x5/p25_encrypted.png
 	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'ok 7 8 up ok expect:shows=Top_knob expect:focus=Top_knob' --out $(ROOT)/docs/ux/screens/240x320i10x5/settings_top_knob.png
 	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'p25 ok 8 8 expect:screen=p25-roam ok p25t:2 p25site:ABC,253,247 expect:shows=253-247' --out $(ROOT)/docs/ux/screens/240x320i10x5/p25_roam.png
 	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'p25 dlmode:fm ok 7 2 up up ok back back back ok 8 8 ok back back back p25t:2 p25site:ABC,253,247,ABCDE,123 p25rate:40 expect:screen=home expect:shows=Cabbage_Tree_Mtn expect:shows=40_TSBK/s' --out $(ROOT)/docs/ux/screens/240x320i10x5/p25_roam_home.png

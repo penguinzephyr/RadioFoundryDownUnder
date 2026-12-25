@@ -435,6 +435,10 @@ static const flow_t flows[] = {
 	// registration state
 	{ "P25 trunked home: Phase 2 call skipped, listen only", "dlmode:p25", "p25t:2,0,0,0,0,1",
 	  "screen=home shows=Phase_2 hides=RX_only", 0, false },
+	{ "All Clear shows a skipped encrypted grant", "p25t:2", "p25encskip:1",
+	  "screen=home shows=Encrypted_Channel shows=Not shows=Played", 0, false },
+	{ "All Clear clears an expired encrypted notice", "p25t:2 p25encskip:1", "p25encskip:0",
+	  "screen=home hides=Encrypted_Channel", 0, false },
 	{ "P25 trunked home: Phase 2 call skipped, transmit on", "dlmode:p25", "p25t:2,0,4,1,0,1",
 	  "screen=home shows=Phase_2 hides=TG_1", 0, false },
 	{ "P25 trunked home: registering over Phase 2 call skipped", "dlmode:p25", "p25t:2,0,3,1,0,1",
