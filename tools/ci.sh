@@ -237,16 +237,24 @@ fi
 # ── 2. Python ────────────────────────────────────────────────────────────────
 if step python; then
 echo "== python"
-PY_FILES=$(git ls-files 'tools/*.py' 'tools/**/*.py' 'tests/hil/*.py' 'boards/*/hil/*.py' 2>/dev/null)
 # The HIL checks below read no rig file: the result doesn't depend on the rig, and it needs no tomllib
 export RFOUNDRY_HIL_CONFIG=none
 if command -v python3 > /dev/null; then
-	if python3 -c 'import ast, sys
-for f in sys.argv[1:]:
-    ast.parse(open(f, encoding="utf-8").read(), f)' $PY_FILES; then
-		ok "python: $(echo "$PY_FILES" | wc -w | tr -d ' ') files parse"
+	if python3 -c 'import ast, subprocess
+files = subprocess.check_output(["git", "ls-files", "-z", "tools/*.py", "tools/**/*.py", "tests/hil/*.py", "boards/*/hil/*.py"]).decode().split("\0")
+for f in filter(None, files):
+    with open(f, encoding="utf-8") as source:
+        ast.parse(source.read(), f)
+print("parsed", sum(bool(f) for f in files), "Python files")'; then
+		ok "python: files parse (including paths with spaces)"
 	else
 		bad "python: syntax errors"
+	fi
+	if python3 -m unittest discover -s 'tools/Trunking Serial Mointor' -p 'test_*.py' > "$OUT/p25-dashboard.log" 2>&1; then
+		ok "P25 dashboard tests"
+	else
+		tail -20 "$OUT/p25-dashboard.log"
+		bad "P25 dashboard tests (see $OUT/p25-dashboard.log)"
 	fi
 	if python3 -c 'import pytest' 2>/dev/null; then
 		if python3 -m pytest tests/hil --collect-only -q -p no:cacheprovider > "$OUT/hil-collect.log" 2>&1; then
