@@ -56,9 +56,18 @@ static void call_merge(p25p2_rx_t *rx, const p25p2_pdu_info_t *in)
 	p25p2_call_t c = rx->call;
 
 	if (in->have_src) {
+#if CONFIG_P25_ALIAS
+		if (!c.have_src || c.src != in->src)
+			memset(c.alias, 0, sizeof c.alias);
+#endif
 		c.have_src = true;
 		c.src = in->src;
 	}
+#if CONFIG_P25_ALIAS
+	// The message carries no source ID. Never retain it before this slot has an active, identified call.
+	if (in->have_alias && rx->active && c.have_src && c.src && c.src != 0xFFFFFF)
+		memcpy(c.alias, in->alias, sizeof c.alias);
+#endif
 	if (in->have_dst) {
 		c.have_dst = true;
 		c.dst = in->dst;

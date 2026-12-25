@@ -13,6 +13,7 @@
 #include <stdint.h>
 
 #include "../config.h"
+#include "p25.h"
 
 #define P25P2_SYM_RATE		6000
 #define P25P2_BURST_SYMS	180
@@ -125,6 +126,7 @@ void p25p2_pdu_crc_set(uint8_t *pdu, bool facch);
 // MAC messages (8.3) inside MAC_IDLE, MAC_ACTIVE and MAC_HANGTIME: B1 B2 and the opcode in the first octet
 #define P25P2_MCO(m)		((m)[0])	// B1 B2 MCO as one octet
 #define P25P2_MSG_NULL		0x00
+#define P25P2_MSG_USER_ALIAS	0xA8	// BBAD-A-1 3.99: MFID A4, length 17, 14 clear ASCII octets
 #define P25P2_MSG_GRP_VCU	0x01	// group voice channel user, abbreviated
 #define P25P2_MSG_UU_VCU	0x02	// unit to unit voice channel user, abbreviated
 #define P25P2_MSG_TEL_VCU	0x03	// telephone interconnect voice channel user
@@ -148,6 +150,10 @@ typedef struct {
 	uint32_t src, dst;
 	uint32_t wacn;		// network status broadcast
 	uint16_t sysid, cc;
+#if CONFIG_P25_ALIAS
+	bool have_alias;
+	char alias[P25_ALIAS_LEN + 1];
+#endif
 } p25p2_pdu_info_t;
 
 // Read the fields of a CRC-checked PDU into *info (the have_ flags of what was found). each: every MAC message in

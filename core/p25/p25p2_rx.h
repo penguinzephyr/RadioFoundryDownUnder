@@ -40,6 +40,9 @@ typedef struct {
 	uint8_t algid;
 	uint16_t kid;
 	uint32_t src, dst;
+#if CONFIG_P25_ALIAS
+	char alias[P25_ALIAS_LEN + 1];	// completed clear alias of this slot's current source
+#endif
 } p25p2_call_t;
 
 // Encrypted, by what is known of it so far

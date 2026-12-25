@@ -372,7 +372,7 @@ endif
 # channel grants followed, and where the system allows it registration, voice requests and transmit on the grant
 # (core/p25/p25_follow.c, docs/spec/p25-trunking.md). Needs P25
 CONFIG_P25_TRUNK ?= $(CONFIG_P25)
-# Clear FDMA user alias, TIA-102.AABF-D-2 (MFID A4). No protected or vendor-specific Motorola alias decoder.
+# Clear FDMA and TDMA user aliases (MFID A4). No protected or vendor-specific Motorola alias decoder.
 CONFIG_P25_ALIAS ?= $(CONFIG_P25)
 CONFIG_P25_HOME_LAYOUTS ?= $(if $(and $(filter y,$(CONFIG_P25_TRUNK)),$(filter y,$(CONFIG_UI_COLOR)),$(filter y,$(CONFIG_UI_SETTINGS)),$(P25_HOME_PANEL)),y,n)
 # P25 Phase 2 (TDMA) receive: the outbound voice channel's bursts, its MAC signaling and voice decoded for one of its

@@ -9679,6 +9679,9 @@ static struct {
 	uint64_t seed;
 	uint8_t tg;
 	bool regroup;
+#if CONFIG_P25_ALIAS
+	bool aliases;
+#endif
 	uint8_t slot;			// the call's slot
 	uint8_t algid;			// the call's: clear, or encrypted
 	uint16_t sfs;			// superframes of voice to send, then the end; 0: idle
@@ -9707,6 +9710,9 @@ static void p2_call(uint8_t slot, uint8_t algid, uint16_t sfs)
 
 	p2s.tg = 201;
 	p2s.regroup = false;
+#if CONFIG_P25_ALIAS
+	p2s.aliases = false;
+#endif
 	p2s.slot = slot;
 	p2s.algid = algid;
 	p2s.sfs = sfs;
@@ -9733,6 +9739,15 @@ static void p2_pdu(uint8_t *pdu, uint8_t type)
 		pdu[17] = p2s.tg;
 	} else if (type == P2_ACTIVE) {
 		pdu[0] = P25P2_MAC_ACTIVE << 5;
+#if CONFIG_P25_ALIAS
+		if (p2s.aliases && (p2s.sf_n & 1)) {
+			pdu[1] = P25P2_MSG_USER_ALIAS;
+			pdu[2] = 0xA4;
+			pdu[3] = 17;
+			memcpy(pdu + 4, "SLOT ZERO", 9);
+			return;
+		}
+#endif
 		pdu[1] = P25P2_MSG_GRP_VCU;
 		pdu[2] = p2s.algid != P25_ALGID_CLEAR ? P25_SVC_PROTECTED : 0;
 		pdu[4] = p2s.tg;
@@ -9888,12 +9903,18 @@ static void test_p25_phase2(void)
 	radio_p25_reset_stats();
 	ambeVoiceResetStats();
 	p2_call(0, P25_ALGID_CLEAR, 12);
+#if CONFIG_P25_ALIAS
+	p2s.aliases = true;
+#endif
 	site.grant_tg = 201;
 	site.grant_ch = 0x3018;
 	run(1500);
 	CHECK(hw.rx_hz == TS_P2 && v->trunk == RADIO_P25_TRUNK_VOICE && sm.view.state == RS_RX);
 	CHECK((v->flags & RADIO_P25_PLAYED) && !(v->flags & RADIO_P25_ENC) && v->dst == 201 && v->src == 1001);
 	CHECK(v->p2 == RADIO_P25_P2_FOLLOWING && hw.led[LED_GREEN]);
+#if CONFIG_P25_ALIAS
+	CHECK(!strcmp(v->alias, "SLOT ZERO"));
+#endif
 	p25t_view_text(buf, sizeof buf);
 	CHECK(strstr(buf, "p25t.slot=0\np25t.p2_why=4\n") != NULL);
 	site.grant_tg = 0;
@@ -9921,6 +9942,9 @@ static void test_p25_phase2(void)
 	run(1200);
 	CHECK(hw.rx_hz == TS_VOICE && v->trunk == RADIO_P25_TRUNK_VOICE && (v->flags & RADIO_P25_PLAYED) &&
 	      v->p2 == RADIO_P25_P2_NONE);
+#if CONFIG_P25_ALIAS
+	CHECK(!v->alias[0]);	// the next Phase 1 call has no OTA alias
+#endif
 	p25_engine_tx_stop(&far_eng);
 	site.grant_tg = 0;
 	run(1000);

@@ -500,7 +500,8 @@ static void pdu_active(uint8_t *pdu, uint8_t svc, uint32_t src, uint16_t grp, bo
 	}
 }
 
-enum { T_IDLE, T_PTT, T_V4, T_V2, T_ACTIVE, T_ACTIVE_NSB, T_END, T_HANG, T_PTT_ENC, T_ACTIVE_ENC, T_PTT2 };
+enum { T_IDLE, T_PTT, T_V4, T_V2, T_ACTIVE, T_ACTIVE_NSB, T_END, T_HANG, T_PTT_ENC, T_ACTIVE_ENC, T_PTT2,
+	T_ALIAS, T_ALIAS_BAD };
 
 // One burst at position pos: its content (ISCH left for later)
 static void tx_burst(uint8_t *b, uint8_t pos, int type, bool scramble_sig)
@@ -544,9 +545,23 @@ static void tx_burst(uint8_t *b, uint8_t pos, int type, bool scramble_sig)
 	case T_ACTIVE_NSB: pdu_active(pdu, 0, 1234567, 100, true, P25P2_MAC_ACTIVE); break;
 	case T_HANG: pdu_active(pdu, 0, 1234567, 100, false, P25P2_MAC_HANGTIME); break;
 	case T_END: pdu_simple(pdu, P25P2_MAC_END_PTT); break;
+#if CONFIG_P25_ALIAS
+	case T_ALIAS:
+	case T_ALIAS_BAD:
+		pdu_simple(pdu, P25P2_MAC_ACTIVE);
+		pdu[1] = P25P2_MSG_USER_ALIAS;
+		pdu[2] = 0xA4;
+		pdu[3] = 17;
+		memcpy(pdu + 4, "UNIT NAME", 9);
+		break;
+#endif
 	default: pdu_simple(pdu, P25P2_MAC_IDLE); break;
 	}
 	p25p2_pdu_crc_set(pdu, !sacch);
+#if CONFIG_P25_ALIAS
+	if (type == T_ALIAS_BAD)
+		pdu[4] ^= 1;	// valid RS around a deliberately invalid CRC
+#endif
 	p25p2_oemi_encode(b, !sacch, pdu);
 	if (!sacch)
 		for (uint16_t i = 0; i < 21; i++)
@@ -906,6 +921,29 @@ static void testMac(void)
 	      in.svc == 0x40, "group voice channel user");
 	CHECK(in.have_sys && in.wacn == 0xBEE00 && in.sysid == 0x123 && in.cc == 0x293, "network status broadcast");
 	CHECK(p25p2_msg_len(mfr, 10) == 5 && p25p2_msg_len(mfr, 4) == 0, "manufacturer's message length");
+#if CONFIG_P25_ALIAS
+	{
+		uint8_t alias[P25P2_PDU_BYTES] = { P25P2_MAC_ACTIVE << 5, P25P2_MSG_USER_ALIAS, 0xA4, 17 };
+		memcpy(alias + 4, "UNIT NAME", 9);
+		p25p2_pdu_parse(alias, false, &in, NULL, NULL);
+		CHECK(in.have_alias && !strcmp(in.alias, "UNIT NAME") && !in.have_src, "clear alias has no source field");
+		CHECK(!p25p2_msg_len(alias + 1, 16), "truncated alias cannot be walked");
+		alias[2] = 0x90;
+		p25p2_pdu_parse(alias, false, &in, NULL, NULL);
+		CHECK(!in.have_alias, "other manufacturer's payload is not a clear A4 alias");
+		alias[2] = 0xA4;
+		alias[3] = 16;
+		p25p2_pdu_parse(alias, false, &in, NULL, NULL);
+		CHECK(!in.have_alias, "alias requires exactly 14 text octets");
+		alias[3] = 17;
+		alias[5] = '\n';
+		p25p2_pdu_parse(alias, false, &in, NULL, NULL);
+		CHECK(!in.have_alias, "control text is rejected");
+		memset(alias + 4, 0, P25_ALIAS_LEN);
+		p25p2_pdu_parse(alias, false, &in, NULL, NULL);
+		CHECK(in.have_alias && !in.alias[0], "empty alias can clear the current name");
+	}
+#endif
 	{
 		static const uint8_t page[2] = { 0x12, 0x02 }, nul[1] = { 0 }, unknown[1] = { 0x7F };
 
@@ -1106,6 +1144,45 @@ static void testSoftmodem(uint32_t rate)
 	       got.voice, exp_n, got.voice_bits);
 }
 
+#if CONFIG_P25_ALIAS
+static void testUserAlias(void)
+{
+	static const int begin[6] = { T_IDLE, T_IDLE, T_PTT, T_PTT, T_V4, T_ALIAS };
+	static const int change[6] = { T_V4, T_PTT2, T_PTT2, T_V2, T_V4, T_V4 };
+	static const int before[6] = { T_IDLE, T_IDLE, T_V4, T_V4, T_V4, T_ALIAS };
+	static const int broken[6] = { T_IDLE, T_IDLE, T_PTT, T_PTT, T_V4, T_ALIAS_BAD };
+	uint64_t seed = p25p2_seed(sys.wacn, sys.sysid, sys.nac);
+	new_channel(seed);
+	ess_make(P25_ALGID_CLEAR, 0);
+	tx_superframe(begin);
+	tx_isch(0);
+	start_rx(&sys);
+	run(0, 0, 500, 0);
+	CHECK(got.call.have_src && got.call.src == 1234567 && !strcmp(got.call.alias, "UNIT NAME"),
+	      "SACCH alias reaches the active caller update");
+	CHECK(!rx.stats.crc_fail && got.voice > 0, "alias does not interrupt clear voice");
+	tx_superframe(change);
+	tx_isch(0);
+	start_rx(&sys);
+	run(0, 0, 500, 0);
+	CHECK(got.call.src == 7654321 && !got.call.alias[0], "a different talker cannot inherit an alias");
+	new_channel(seed);
+	tx_superframe(before);
+	tx_isch(0);
+	start_rx(&sys);
+	run(0, 0, 500, 0);
+	CHECK(!got.call.alias[0], "alias before source identification is ignored");
+	new_channel(seed);
+	tx_superframe(broken);
+	tx_isch(0);
+	start_rx(&sys);
+	run(0, 0, 500, 0);
+	CHECK(!got.call.alias[0] && rx.stats.crc_fail, "failed CRC cannot update the alias");
+	p25p2_rx_open(&rx, 1, &sys);
+	CHECK(!rx.call.alias[0] && !rx.call.have_src, "retuning to another slot discards identity and alias");
+}
+#endif
+
 int main(void)
 {
 	printf("p25p2Test\n");
@@ -1117,6 +1194,9 @@ int main(void)
 	testCrc();
 	testVoice();
 	testMac();
+#if CONFIG_P25_ALIAS
+	testUserAlias();
+#endif
 	testCall();
 	testTalker();
 	testSeed();

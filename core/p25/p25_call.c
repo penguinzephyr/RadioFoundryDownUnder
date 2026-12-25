@@ -64,12 +64,6 @@ static bool user_alias(p25_call_rx_t *c, const uint8_t *raw, uint16_t nac)
 	if (!c->active || !c->call.have_lc || !c->call.lc.src || raw[1] != 0xA4 ||
 	    raw[0] < 0x32 || raw[0] > 0x35)
 		return false;
-	for (unsigned i = 2; i < P25_LC_BYTES; i++) {
-		if (raw[i] && (raw[i] < 0x20 || raw[i] > 0x7E)) {
-			c->alias_part = 0;
-			return false;
-		}
-	}
 	if (!(raw[0] & 1)) {
 		memcpy(c->alias_first, raw + 2, sizeof c->alias_first);
 		c->alias_part = (uint8_t)(raw[0] + 1);
@@ -85,20 +79,9 @@ static bool user_alias(p25_call_rx_t *c, const uint8_t *raw, uint16_t nac)
 	char text[P25_ALIAS_LEN + 1];
 	memcpy(text, c->alias_first, 7);
 	memcpy(text + 7, raw + 2, 7);
-	text[P25_ALIAS_LEN] = 0;
-	// Null padding cannot hide another suffix. Trim spaces for consistent fallback on an empty alias.
-	unsigned end = 0;
-	while (end < P25_ALIAS_LEN && text[end])
-		end++;
-	for (unsigned i = end; i < P25_ALIAS_LEN; i++)
-		if (text[i])
-			return false;
-	while (end && text[end - 1] == ' ')
-		text[--end] = 0;
-	if (!strcmp(c->call.alias, text))
+	if (!p25_alias_text(text) || !strcmp(c->call.alias, text))
 		return false;
-	memset(c->call.alias, 0, sizeof c->call.alias);
-	memcpy(c->call.alias, text, end);
+	memcpy(c->call.alias, text, sizeof text);
 	return true;
 }
 #endif

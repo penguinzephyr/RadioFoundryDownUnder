@@ -19,6 +19,23 @@ State:
 | On air | run on radios against a mixed Phase 1 and Phase 2 site the SDR bench plays (`test_p25_trunk_phase_mix`): Phase 1 and Phase 2 calls of recorded speech in turn, each followed to its carrier and slot, its speech decoded and, by microphone, played. Not run on a live system ([feature matrix](../feature-matrix.md) for the radios) |
 | Receive load | At 6000 symbols a second with two short syncs, a Phase 2 call is the most work the soft modem has, and the vocoder runs beside it: too much of it leaves the screen and the watchdog no time. `test_p25_trunk_phase2_load` checks what a long call leaves |
 
+## Clear user aliases
+
+With `CONFIG_P25_ALIAS`, BBAD-A-1 section 3.99's clear MFID A4 User Alias MAC message is decoded after signaling
+FEC and CRC checks. The message is 17 octets: opcode A8, MFID A4, length 17, then 14 null-padded ASCII octets.
+The completed text uses the shared validation in [p25.md](p25.md#clear-fdma-user-aliases).
+
+An alias names the current source on the followed logical channel; the message carries no source ID. Aliases
+before an active, identified call are discarded. A changed caller clears the old name before accepting new
+metadata. A retune, new slot or call end resets receiver assembly. Message bounds and null padding are checked
+before any name is published. A sequence check keeps the radio view's source and name consistent.
+Home and the last played call use the same names as FDMA. Protected and Motorola proprietary alias formats are
+not decoded. Live-system compatibility is unconfirmed.
+
+The wire layout was cross-checked against the published `sdr-p25` 0.1.0 message documentation, licensed MIT or
+Apache-2.0, which identifies BBAD-A-1 section 3.99. No implementation code was copied:
+[package reference](https://crates.io/crates/sdr-p25/0.1.0).
+
 ## 1. On air (BBAB 4)
 
 | Item | Value |

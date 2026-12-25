@@ -108,6 +108,10 @@ uint16_t p25_ldu_voice_sym(uint8_t n);
 #define P25_LCF_UNIT		0x03
 #define P25_TGID_EVERYONE	0xFFFFu	// the talk group every radio takes
 #define P25_ALIAS_LEN		14
+#if CONFIG_P25_ALIAS
+// Validate and trim a clear 14-octet ASCII user alias in place. text has room for its trailing NUL.
+bool p25_alias_text(char text[P25_ALIAS_LEN + 1]);
+#endif
 typedef struct {
 	uint8_t lcf;
 	uint8_t mfid;

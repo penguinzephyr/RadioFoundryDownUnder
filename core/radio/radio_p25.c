@@ -55,6 +55,10 @@ typedef struct {
 	volatile bool active, enc, unit, wrong;
 	bool tried, begun;		// voice_play_begin was called, and took the call (provider's task)
 	bool known;			// the call says whether it is encrypted: no voice plays before
+#if CONFIG_P25_ALIAS
+	volatile uint8_t field_seq;
+	char alias[P25_ALIAS_LEN + 1];
+#endif
 	uint16_t voice_seen;		// the radio task's
 	uint8_t ends_seen;
 	bool enc_seen;
@@ -615,6 +619,11 @@ static void count(const p25_engine_view_t *ev);
 // ── The Phase 2 receiver's hooks (provider's task): the call's fields, its voice to the DMR side's voice path ──
 static void p2_fields(p25_p2_t *p, const p25p2_call_t *c)
 {
+#if CONFIG_P25_ALIAS
+	p->field_seq++;
+	__atomic_signal_fence(__ATOMIC_SEQ_CST);
+	memcpy(p->alias, c->alias, sizeof p->alias);
+#endif
 	p->src = c->have_src ? c->src : 0;
 	p->dst = c->have_dst ? c->dst : 0;
 	p->unit = c->have_dst && !c->group;
@@ -628,6 +637,10 @@ static void p2_fields(p25_p2_t *p, const p25p2_call_t *c)
 		else if (!c->group || (c->dst != p->cfg.rx_tgid && (!p->cfg.rx_alias || c->dst != p->cfg.rx_alias)))
 			p->wrong = true;
 	}
+#if CONFIG_P25_ALIAS
+	__atomic_signal_fence(__ATOMIC_SEQ_CST);
+	p->field_seq++;
+#endif
 }
 
 static void p2_play(p25_p2_t *p)
@@ -1461,6 +1474,12 @@ bool radio_p25_poll(radio_p25_view_t *v)
 	if (p2_on) {
 		// The slot's call as its receiver has it, on the control channel's NAC
 		const p25_p2_t *p = &mem->p2;
+#if CONFIG_P25_ALIAS
+		uint8_t field_seq = p->field_seq;
+		if (field_seq & 1)
+			return false;
+		__atomic_signal_fence(__ATOMIC_SEQ_CST);
+#endif
 
 		if (p->active) {
 			n.flags |= RADIO_P25_RX;
@@ -1474,10 +1493,18 @@ bool radio_p25_poll(radio_p25_view_t *v)
 		n.nac = tview.v.nac;
 		// A field the slot hasn't given yet (abbreviated messages come late): the grant's
 		n.src = p->src != 0 ? p->src : tview.v.src;
+#if CONFIG_P25_ALIAS
+		memcpy(n.alias, p->alias, sizeof n.alias);
+#endif
 		n.dst = p->dst != 0 ? p->dst : tview.v.unit_call ? tview.v.dst : tview.v.tg;
 		if (p->dst == 0 && tview.v.unit_call)
 			n.flags |= RADIO_P25_UNIT;
 		n.p2 = p2_reason(p);
+#if CONFIG_P25_ALIAS
+		__atomic_signal_fence(__ATOMIC_SEQ_CST);
+		if (field_seq != p->field_seq)
+			return false;
+#endif
 	} else
 #endif
 	{

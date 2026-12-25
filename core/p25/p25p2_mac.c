@@ -106,6 +106,14 @@ static uint16_t get16(const uint8_t *p)
 static void msg_parse(const uint8_t *m, p25p2_pdu_info_t *in)
 {
 	switch (m[0]) {
+#if CONFIG_P25_ALIAS
+	case P25P2_MSG_USER_ALIAS:
+		if (m[1] == 0xA4 && m[2] == 17) {
+			memcpy(in->alias, m + 3, P25_ALIAS_LEN);
+			in->have_alias = p25_alias_text(in->alias);
+		}
+		break;
+#endif
 	case 0x80:
 	case 0xA0:
 		if (m[1] != 0x90)

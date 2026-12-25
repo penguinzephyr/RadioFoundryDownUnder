@@ -331,6 +331,24 @@ void p25_ldu_voice_put(uint8_t *unit, uint8_t n, const uint8_t imbe[P25_IMBE_BYT
 }
 
 // ── Link control words (5.5, figure 5-6) ──
+#if CONFIG_P25_ALIAS
+bool p25_alias_text(char text[P25_ALIAS_LEN + 1])
+{
+	unsigned end = P25_ALIAS_LEN;
+	for (unsigned i = 0; i < P25_ALIAS_LEN; i++) {
+		uint8_t ch = (uint8_t)text[i];
+		if (!ch && end == P25_ALIAS_LEN)
+			end = i;
+		if (ch && (i >= end || ch < 0x20 || ch > 0x7E))
+			return false;
+	}
+	while (end && text[end - 1] == ' ')
+		end--;
+	memset(text + end, 0, P25_ALIAS_LEN + 1 - end);
+	return true;
+}
+#endif
+
 bool p25_lc_parse(const uint8_t raw[P25_LC_BYTES], p25_lc_t *lc)
 {
 	memset(lc, 0, sizeof(*lc));
