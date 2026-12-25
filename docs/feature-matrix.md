@@ -142,7 +142,7 @@ is `tools/bringup.py list --radio <id>`.
 | `net_kiss` | not recorded | not recorded | not recorded | not recorded | off | not recorded | pass, needs re-run | partial, needs re-run | off | off | not recorded |
 | `net_http` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | partial, needs re-run | off | off | not recorded |
 | `net_webctl` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | off | off | not recorded |
-| `net_rigctl` | not recorded | off | not recorded | not recorded | not recorded | off | pass, needs re-run | partial, needs re-run | off | off | not recorded |
+| `net_rigctl` | not recorded | off | not recorded | not recorded | not recorded | off | off | partial, needs re-run | off | off | not recorded |
 | `net_usrp` | off | not recorded | off | off | not recorded | not recorded | pass, needs re-run | off | not written | off | off |
 | `net_aprsis` | not recorded | not recorded | not recorded | not recorded | off | not recorded | pass, needs re-run | partial, needs re-run | off | off | not recorded |
 | `mdns` | not recorded | not recorded | not recorded | not recorded | not recorded | not recorded | pass, needs re-run | partial, needs re-run | off | off | not recorded |
