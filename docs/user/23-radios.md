@@ -1032,6 +1032,12 @@ applies from the next start ("Restart to apply"). Only install this if you can g
 Settings > Talk & listen > Mic gain sets the microphone level for FM and DMR on this radio. The radio sets the level
 in 3 dB steps, so two neighboring Mic gain steps can give the same level.
 
+### MD-9600 network rig control
+
+Network rig control (`rigctld`) is optional and left out of the default image to make room for receiver and display
+updates. Web control and the radio modes remain enabled. Select `CONFIG_NET_RIGCTL=y` in a custom build when
+network rig control is needed.
+
 ### MD-9600 voice codec
 
 DMR voice needs the radio's own codec, which neither the repository nor the release images contain. The installer
