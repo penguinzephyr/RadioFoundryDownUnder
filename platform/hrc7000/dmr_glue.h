@@ -14,6 +14,7 @@
 #include "dmr_rfburst.h"
 #if CONFIG_AIR
 #include "hal_baseband.h"
+#include "hal_air.h"
 #endif
 
 typedef struct {

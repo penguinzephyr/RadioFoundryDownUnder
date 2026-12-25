@@ -180,6 +180,22 @@ static void test_receive_filter(void)
 	dmr_board.rx_profile(NULL);
 }
 
+static void test_raw_tap_filter(void)
+{
+	static const fd6818_variant_t setup = { .bw_dmr = 0x3048, .bw_c4fm = 0x3028, .bw_air = 0x3028 };
+	fd.variant = &setup;
+	set_mode(RADIO_MODE_DMR);
+	have_rx = true;
+	dmr_board.air_rf(true);
+	assert(bandwidth == 0x3028 && digital_rx_bw() == 0x3028);
+	// A retune during a discriminator tap must keep DownUnder's wider raw receive filter.
+	fd.bw_reg = 0x3048;
+	fd6818_set_bandwidth(&fd, digital_rx_bw());
+	assert(bandwidth == 0x3028);
+	dmr_board.air_rf(false);
+	assert(bandwidth == 0x3048 && digital_rx_bw() == 0x3048);
+}
+
 static void test_volume_knob(void)
 {
 	// Endpoints, calibration knots, interpolation on both slopes, and saturation above the last knot.
@@ -204,6 +220,7 @@ int main(void)
 	test_mode_change();
 	test_aprs_receive_mute();
 	test_receive_filter();
+	test_raw_tap_filter();
 	test_volume_knob();
 	puts("receiveControlTest: mode change, APRS receive mute and volume knob passed");
 	return 0;
