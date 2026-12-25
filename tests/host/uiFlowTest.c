@@ -395,7 +395,7 @@ static const flow_t flows[] = {
 	// Idle on the control channel, a system that can't transmit says "RX only" (listen only here); a call on it
 	// still reads "Following TG n"
 	{ "P25 trunked home: control channel, listen only", "dlmode:p25", "p25t:2",
-	  "screen=home shows=RX_only hides=Control_channel", 0, false },
+	  "screen=home shows=RX hides=RX_only hides=Control_channel", 0, false },
 	{ "P25 trunked home: following a call", "dlmode:p25", "p25t:3,201", "screen=home shows=Main_Ops hides=RX_only",
 	  0, false },
 	{ "P25T Classic toggles hold on the last heard group", "p25t:3,201 p25rx:9991234,201 p25rxend",
@@ -428,7 +428,7 @@ static const flow_t flows[] = {
 	// A blocked system (reg 8) reads as a listen-only one even with the transmit side on: "RX only" idle, never
 	// "Registering", and "Following TG n" during a call
 	{ "P25 trunked home: blocked, control channel, transmit on", "dlmode:p25", "p25t:2,0,8,1",
-	  "screen=home shows=RX_only hides=Blocked_system hides=Registering hides=Control_channel", 0, false },
+	  "screen=home shows=RX hides=RX_only hides=Blocked_system hides=Registering hides=Control_channel", 0, false },
 	{ "P25 trunked home: blocked, following a call", "dlmode:p25", "p25t:3,201,8",
 	  "screen=home shows=Main_Ops hides=RX_only hides=Blocked_system", 0, false },
 	// A wanted call skipped as Phase 2: said over the idle text (listen only, or what PTT calls), never over a

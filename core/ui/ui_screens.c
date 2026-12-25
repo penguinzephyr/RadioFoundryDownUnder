@@ -315,6 +315,13 @@ static bool home_roaming(const radio_view_t *v)
 }
 
 #if CONFIG_P25_TRUNK
+static bool p25_receive_only(const radio_view_t *v)
+{
+	return home_roaming(v) || (v->ch.mode == RADIO_MODE_P25 && v->ch.kind == CODEPLUG_KIND_P25_TRUNK &&
+		v->p25.trunk != RADIO_P25_TRUNK_OFF &&
+		(!(v->p25.flags & RADIO_P25_TRUNK_TX) || v->p25.treg == P25_REG_BLOCKED));
+}
+
 static bool home_p25_locked(const radio_view_t *v)
 {
 #if CONFIG_P25_DISCOVERY
@@ -457,6 +464,15 @@ static bool strip_fits(const font_t *f, int lx, int rx, const char *word)
 }
 
 #if CONFIG_P25_TRUNK
+static int p25_rx_badge(const font_t *f, int x, int y, int right)
+{
+	int width = gfx_text_width(f, "RX") + (f->w >= 8 ? 8 : 6);
+	if (x + width > right)
+		return x;
+	bool mono = gfx_bpp() == 1;
+	return x + gfx_pill(f, x, y, f->h, "RX", mono ? 0 : 0xFFFF, mono ? 1 : RGB565(176, 0, 0));
+}
+
 static void __attribute__((noinline)) draw_p25_hold_strip(const font_t *f, int x, int y, int right, const char *name,
 							color_t hold_color, color_t name_color)
 {
@@ -665,11 +681,17 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 		mw = "FM";
 #if CONFIG_P25_TRUNK
 	if (!titled && v->p25_hold_tg) {
+		if (p25_receive_only(v))
+			x = p25_rx_badge(f, x, ty, rx) + f->w / 2;
 		draw_p25_hold_strip(f, x, ty, rx, s->p25_hold_name, swarn, sfg);
 		return L->strip_h;
 	}
 #endif
 	int lx = gfx_text(f, x, ty, mw, sfg);
+#if CONFIG_P25_TRUNK
+	if (!titled && p25_receive_only(v))
+		lx = p25_rx_badge(f, lx + f->w / 2, ty, rx);
+#endif
 #if CONFIG_DUAL_WATCH
 	if (dual && strip_fits(f, lx, rx, TR(TOP_CHIP_DUAL, "DUAL")))
 		lx = gfx_text(f, lx + f->w, ty, TR(TOP_CHIP_DUAL, "DUAL"), swarn);
@@ -1320,8 +1342,7 @@ static void draw_talk(const radio_view_t *v, bool label_first)
 			sb_str(&b, "TG ");
 			sb_u32(&b, v->p25.talk, 1);
 		} else if (v->p25.trunk == RADIO_P25_TRUNK_CONTROL && !txs) {
-			sb_str(&b, TR(WORD_RX_ONLY, "RX only"));
-			c = ui_col.warn;
+			return;	// receive-only status is the RX badge beside P25T
 		} else if (v->p25.trunk == RADIO_P25_TRUNK_CONTROL) {
 			// the transmit side is on but this control channel has no inbound frequency
 			sb_str(&b, TR(HOME_STATE_P25T_CONTROL, "Control channel"));
@@ -3240,7 +3261,7 @@ static void __attribute__((noinline)) draw_p25_home(const radio_view_t *v, const
 	gfx_text(L->tiny, width - 8 - tw, y, pos, ui_col.dim);
 	y += L->tiny->h + 1;
 	bool receive_only = home_roaming(v) || (v->p25.flags & RADIO_P25_TRUNK_TX) == 0 || v->p25.treg == P25_REG_BLOCKED;
-	const char *tx = receive_only ? TR(WORD_RX_ONLY, "RX only") : ui_power_name(v->power, v->ch.tx_hz);
+	const char *tx = receive_only ? "" : ui_power_name(v->power, v->ch.tx_hz);
 	tw = gfx_text_width(L->tiny, tx);
 	p25_home_text(L->medium, 8, y, width - 22 - tw, home_roaming(v) ? TR(ROAM_TITLE, "P25T Roam") : v->ch.name, ui_col.fg);
 	gfx_text(L->tiny, width - 8 - tw, y + L->medium->h - L->tiny->h, tx, receive_only ? ui_col.warn : ui_col.dim);

@@ -309,7 +309,7 @@ In the VFO, **\***, **5** (**\***, **6** in the DMR VFO) is **TX freq** (the spl
   press **OK**. **Back** takes the last digit back. Any frequency the radio can transmit on is accepted.
 - A new RX frequency keeps the offset within the same band. A move to another band (UHF to VHF, say) makes the VFO simplex.
 - Monitor stays on its key in the VFO, and privacy is for channels.
-- Home shows the TX frequency: on FM after **PTT→**; on DMR in the top row ("TX 147.120"), or as the offset beside the
+- Home shows the TX frequency: on FM after **PTTâ†’**; on DMR in the top row ("TX 147.120"), or as the offset beside the
   power on displays without that row. While you transmit, the large frequency turns red and shows the TX frequency
   (on DMR, the call screen has a "TX" line).
 
@@ -374,6 +374,9 @@ silent.
 
 ### P25 trunked channels
 
+A receive-only trunked channel shows **RX** beside **P25T** in the top strip. The badge uses white text in a red box
+on color displays, or a black box on monochrome displays. The previous **RX only** status line is omitted.
+
 On a radio that runs P25 trunking, a channel can belong to a P25 trunked system. The system
 (its control channels, its identity, your unit ID) and its channels (one talkgroup each) come from a codeplug written
 on a computer ([P25 and NXDN in the editor](04-programming.md#p25-and-nxdn)). A new system is listen only. The channel's settings show "P25T" as the mode.
@@ -433,7 +436,7 @@ The configured system identity still has to match; receive-only operation never 
 | Home says | What the radio is doing |
 |---|---|
 | Finding system | Trying the system's control channels in turn |
-| RX only | On the control channel of a system the radio can't transmit on (set to listen only, or a blocked network ID), waiting for a call to the channel's talkgroup |
+| RX badge | On the control channel of a system the radio can't transmit on (set to listen only, or a blocked network ID), waiting for a call to the channel's talkgroup |
 | Following TG 201 | On the voice channel of a call. It goes back to the control channel when the call ends |
 | Phase 2 call skipped | The system put a call you follow on a Phase 2 voice channel, that this radio can't play, because its firmware is built without Phase 2, the radio model can't receive Phase 2, or the voice channel doesn't carry two calls side by side. The notice stays while the call lasts. Smaller screens say "Phase 2 skipped" |
 | Control channel | Transmit is on, but this control channel has no inbound frequency: the radio waits for a call |

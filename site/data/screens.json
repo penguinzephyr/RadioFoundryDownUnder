@@ -68,6 +68,12 @@
     "P25_DISCOVERY"
    ]
   },
+  "p25_rx_badge": {
+   "group": "home",
+   "needs": [
+    "P25_TRUNK"
+   ]
+  },
   "p25_roam_home": {
    "group": "home",
    "needs": [
