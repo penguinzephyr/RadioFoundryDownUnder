@@ -68,7 +68,7 @@ static void blk_hand(uint8_t b[P25_TSBK_BYTES], uint8_t op0, uint8_t mfid)
 	b[1] = mfid;
 }
 
-// ── Message layouts ──
+// â”€â”€ Message layouts â”€â”€
 static void testLayouts(void)
 {
 	uint8_t b[P25_TSBK_BYTES], c[P25_TSBK_BYTES];
@@ -286,7 +286,7 @@ static void testLayouts(void)
 	}
 }
 
-// ── The CRC, the blocks in a unit, the trellis ──
+// â”€â”€ The CRC, the blocks in a unit, the trellis â”€â”€
 static void testBlocks(void)
 {
 	uint8_t b[P25_TSBK_BYTES], got[P25_TSBK_BYTES], unit[P25_UNIT_BYTES_MAX], blks[3][P25_TSBK_BYTES];
@@ -369,7 +369,7 @@ static void testBlocks(void)
 	CHECK(missed <= 1, "noise blocks passing the CRC: %u of 2000", missed);
 }
 
-// ── Channel numbers to frequencies ──
+// â”€â”€ Channel numbers to frequencies â”€â”€
 static void testChannels(void)
 {
 	// 851.00625 MHz, 6.25 kHz steps
@@ -385,7 +385,7 @@ static void testChannels(void)
 	CHECK(p25_chan_hz(0x0FFF, 0xFFFFFF00u, 1250, 1) == 0 && p25_chan_hz(0x0001, 0, 1250, 1) == 0, "out of range");
 }
 
-// ── The follower on blocks fed by hand ──
+// â”€â”€ The follower on blocks fed by hand â”€â”€
 #define HZ_CC1		851031250u	// iden 1 channel 4
 #define HZ_CC2		851050000u	// programmed only by frequency
 #define HZ_VA		851068750u	// iden 1 channel 10
@@ -485,7 +485,7 @@ static p25_follow_view_t view(const p25_follow_t *f)
 	return v;
 }
 
-// ── Inbound signaling: the radio's blocks, and the answers to them ──
+// â”€â”€ Inbound signaling: the radio's blocks, and the answers to them â”€â”€
 static void testInbound(void)
 {
 	static uint8_t unit[P25_UNIT_BYTES_MAX];
@@ -882,7 +882,7 @@ static void testFollowHand(void)
 }
 
 // Hold, a plan only, programmed identifiers and control channels by number, any system
-// ── The transmit side: registration, affiliation, voice requests ──
+// â”€â”€ The transmit side: registration, affiliation, voice requests â”€â”€
 static struct { uint32_t hz, at; uint8_t blk[P25_TSBK_BYTES]; } sends[64];
 static unsigned nsends;
 static bool send_refuse;
@@ -1813,7 +1813,7 @@ static void testFuzz(void)
 	CHECK(voice > 0, "fuzz reached voice channels");
 }
 
-// ── Whole systems on the air ──
+// â”€â”€ Whole systems on the air â”€â”€
 // Symbols are on one clock for every channel: symbol k at k / 4800 s. The tap runs at 8 kHz: sample n at n / 8000 s,
 // so sample n sits at 3n - 5k in 1/24000 s from symbol k's center
 #define RATE		8000
@@ -2065,7 +2065,7 @@ static void tx_run(uint32_t k_to)
 			(txs[i].kind == TX_CC ? cc_unit : voice_unit)(&txs[i]);
 }
 
-// ── The receiver: a provider on the soft modem, tuned where the follower says ──
+// â”€â”€ The receiver: a provider on the soft modem, tuned where the follower says â”€â”€
 static air_softmodem_t modem;
 static air_event_cb_t prov_cb;
 static void *prov_ctx;
@@ -2878,6 +2878,718 @@ static void testManyControl(void)
 	p25_follow_end(&f);
 }
 
+#if CONFIG_P25_DISCOVERY
+static void roam_setup_flags(p25_follow_t *f, p25_follow_cfg_t *cfg, uint8_t flags)
+{
+	static const p25_follow_cc_t cc[] = { { .hz = HZ_CC1, .site = 3 } };
+	static const p25_roam_site_t sites[] = { { .hz = HZ_CC2, .channel = 0x1010, .rfss = 1, .site = 4 } };
+
+	memset(cfg, 0, sizeof *cfg);
+	cfg->wacn = WACN;
+	cfg->sysid = SYSID;
+	cfg->nac = NAC;
+	cfg->flags = flags;
+	if (flags & P25_FOLLOW_TX) {
+		cfg->unit_id = OUR_UNIT;
+		cfg->talk_group = 100;
+	}
+	cfg->ncc = 1;
+	cfg->cc = cc;
+	cfg->roam = true;
+	now_ms = 100000;
+	ntunes = nfallback = 0;
+	tune_pending = false;
+	cc_alive = false;
+	cc_wacn = WACN;
+	p25_follow_begin(f, cfg, &fhooks, NULL, now_ms);
+	retune(f);
+	site_ident(f, 3);
+	p25_follow_seed_neighbors(f, sites, 1);
+	CHECK(f->nlearn == 1 && f->view.state == P25_FOLLOW_CONTROL, "roam rig: anchor and neighbor");
+}
+
+static void roam_setup(p25_follow_t *f, p25_follow_cfg_t *cfg)
+{
+	roam_setup_flags(f, cfg, P25_FOLLOW_ALL_GROUPS);
+}
+
+static void roam_sample(p25_follow_t *f, int16_t rssi)
+{
+	static uint8_t air[P25_UNIT_BYTES_MAX];
+	p25_rx_unit_t u = { .duid = P25_DUID_LDU1, .nac = NAC, .nsyms = P25_LDU_SYMS, .rssi_dbm = rssi, .air = air };
+
+	if (f->view.state == P25_FOLLOW_CONTROL) {
+		uint8_t b[P25_TSBK_BYTES];
+
+		mk_net(b, WACN, SYSID);
+		u.duid = P25_DUID_TSDU;
+		u.nsyms = 180;
+		p25_unit_begin(air, 180, NAC, P25_DUID_TSDU, P25_SS_UNKNOWN);
+		p25_block_put(air, 0, b);
+	}
+	p25_follow_unit(f, &u, now_ms);
+}
+
+static void roam_block_nac(p25_follow_t *f, int16_t rssi, uint16_t nac, const uint8_t b[P25_TSBK_BYTES])
+{
+	static uint8_t air[P25_UNIT_BYTES_MAX];
+	p25_rx_unit_t u = { .duid = P25_DUID_TSDU, .nac = nac, .nsyms = 180, .rssi_dbm = rssi, .air = air };
+
+	p25_unit_begin(air, 180, nac, P25_DUID_TSDU, P25_SS_UNKNOWN);
+	p25_block_put(air, 0, b);
+	p25_follow_unit(f, &u, now_ms);
+}
+
+static void roam_block(p25_follow_t *f, int16_t rssi, const uint8_t b[P25_TSBK_BYTES])
+{
+	roam_block_nac(f, rssi, NAC, b);
+}
+
+static void roam_tick(p25_follow_t *f)
+{
+	p25_follow_tick(f, now_ms);
+	if (tune_pending)
+		retune(f);
+}
+
+static bool roam_start_probe(p25_follow_t *f)
+{
+	unsigned n = ntunes;
+
+	for (unsigned k = 0; k < 100 && ntunes == n; k++) {
+		now_ms += 100;
+		roam_sample(f, -120);
+		roam_tick(f);
+	}
+	return ntunes == n + 1 && tunes[n].hz == HZ_CC2 && view(f).cc_hz == HZ_CC1;
+}
+
+static void testRoamProbeBlocksPtt(void)
+{
+	static p25_follow_t f;
+	p25_follow_cfg_t cfg;
+	p25_follow_view_t copy;
+	unsigned probe_sends;
+
+	roam_setup_flags(&f, &cfg, P25_FOLLOW_TX | P25_FOLLOW_NO_REG | P25_FOLLOW_ALL_GROUPS);
+	CHECK(roam_start_probe(&f), "TX roam rig reaches an RSSI probe");
+	p25_follow_view(&f, &copy);
+	CHECK(copy.roam_probe && p25_follow_can_talk(&copy, cfg.flags) == P25_TALK_NO_CC,
+	      "RSSI probe blocks PTT");
+	probe_sends = nsends;
+	p25_follow_ptt(&f, true, now_ms);
+	CHECK(!f.acc.ptt && f.view.req == P25_REQ_IDLE && f.acc.pend == 0xFF,
+	      "PTT down during a probe creates no request");
+	now_ms += P25_FOLLOW_ROAM_PROBE_MS;
+	roam_tick(&f);
+	p25_follow_view(&f, &copy);
+	CHECK(!copy.roam_probe && copy.cc_hz == HZ_CC1 && tunes[ntunes - 1].hz == HZ_CC1 &&
+	      p25_follow_can_talk(&copy, cfg.flags) == P25_TALK_OK && nsends == probe_sends,
+	      "probe timeout restores the anchor without a queued transmit and PTT");
+	p25_follow_ptt(&f, true, now_ms);
+	CHECK(f.acc.ptt && f.view.req == P25_REQ_WAIT, "PTT down is accepted after the probe");
+	p25_follow_ptt(&f, false, now_ms);
+	CHECK(!f.acc.ptt && f.view.req == P25_REQ_IDLE, "PTT release cleans up");
+	p25_follow_end(&f);
+}
+
+static void testRoamPttDefersRssiProbe(void)
+{
+	static p25_follow_t f;
+	p25_follow_cfg_t cfg;
+	unsigned n;
+
+	roam_setup_flags(&f, &cfg, P25_FOLLOW_TX | P25_FOLLOW_NO_REG | P25_FOLLOW_ALL_GROUPS);
+	p25_follow_ptt(&f, true, now_ms);
+	CHECK(f.acc.ptt && f.view.req == P25_REQ_WAIT, "TX PTT request precedes weak samples");
+	n = ntunes;
+	for (unsigned k = 0; k < 30; k++) {
+		now_ms += 100;
+		roam_sample(&f, -120);
+		roam_tick(&f);
+	}
+	CHECK(f.rssi_weak && now_ms - f.t_roam_weak >= P25_FOLLOW_ROAM_WEAK_MS && ntunes == n && view(&f).sys_ok && !view(&f).roam_probe,
+	      "PTT defers the RSSI probe past its debounce");
+	p25_follow_ptt(&f, false, now_ms);
+	CHECK(roam_start_probe(&f), "releasing PTT starts the RSSI probe");
+	p25_follow_end(&f);
+}
+
+static void testRoamRssiDefaultsAndOverrides(void)
+{
+	static p25_follow_t f;
+	p25_follow_cfg_t cfg;
+
+	roam_setup(&f, &cfg);
+	roam_sample(&f, -106);
+	CHECK(f.rssi_avg == -106 * 8 && f.rssi_weak, "zero RSSI and hysteresis select the -105 dBm default");
+	p25_follow_end(&f);
+
+	roam_setup(&f, &cfg);
+	cfg.roam_rssi_dbm = -90;
+	cfg.roam_hyst_db = 10;
+	roam_sample(&f, -95);
+	CHECK(f.rssi_avg == -95 * 8 && f.rssi_weak, "a valid codeplug/radio threshold is honored");
+	for (unsigned k = 0; k < 4; k++)
+		roam_sample(&f, -70);
+	CHECK(f.rssi_avg > -95 * 8 && f.rssi_avg < -70 * 8 && f.rssi_weak, "recovery waits for the configured hysteresis");
+	for (unsigned k = 4; k < 9; k++)
+		roam_sample(&f, -70);
+	CHECK(f.rssi_avg >= (-90 + 10) * 8 && !f.rssi_weak, "recovery clears at threshold plus hysteresis");
+	p25_follow_end(&f);
+}
+
+static void testRoamRssiConverges(void)
+{
+	static p25_follow_t f;
+	p25_follow_cfg_t cfg;
+
+	roam_setup(&f, &cfg);
+	roam_sample(&f, -100);
+	for (unsigned k = 0; k < 16; k++)
+		roam_sample(&f, -101);
+	CHECK(f.rssi_avg == -101 * 8, "a persistent negative one dB delta converges");
+	p25_follow_end(&f);
+
+	roam_setup(&f, &cfg);
+	roam_sample(&f, -100);
+	for (unsigned k = 0; k < 16; k++)
+		roam_sample(&f, -99);
+	CHECK(f.rssi_avg == -99 * 8, "a persistent positive one dB delta converges");
+	p25_follow_end(&f);
+}
+
+static void testRoamPeriodicProbe(void)
+{
+	static p25_follow_t f;
+	p25_follow_cfg_t cfg;
+	uint8_t b[P25_TSBK_BYTES];
+	unsigned n;
+	bool probed = false;
+
+	roam_setup(&f, &cfg);
+	n = ntunes;
+	for (unsigned k = 0; k < 170 && !probed; k++) {
+		now_ms += 100;
+		roam_sample(&f, -80);
+		roam_tick(&f);
+		probed = ntunes == n + 1;
+	}
+	CHECK(probed && tunes[n].hz == HZ_CC2 && view(&f).cc_hz == HZ_CC1,
+	      "healthy RSSI still starts the periodic neighbor probe");
+	now_ms += 50;
+	mk_rfss(b, P25_TSBK_RFSS, SYSID, 4, 0x1010);
+	roam_block(&f, 0, b);
+	roam_tick(&f);
+	now_ms += 50;
+	mk_net(b, WACN, SYSID);
+	roam_block(&f, 0, b);
+	roam_tick(&f);
+	CHECK(f.probe_good == 0 && view(&f).state == P25_FOLLOW_CONTROL && view(&f).cc_hz == HZ_CC1 &&
+	      view(&f).wacn == WACN && view(&f).sysid == SYSID && view(&f).rfss == 1 && view(&f).site == 3 &&
+	      tunes[ntunes - 1].hz == HZ_CC1,
+	      "ordinary NET success remembers the neighbor and restores the anchor");
+	p25_follow_end(&f);
+}
+
+static void testRoamPeriodicTimeout(void)
+{
+	static p25_follow_t f;
+	p25_follow_cfg_t cfg;
+	unsigned n;
+	uint32_t call_timer, nocc_timer;
+
+	roam_setup(&f, &cfg);
+	n = ntunes;
+	for (unsigned k = 0; k < 170 && ntunes == n; k++) {
+		now_ms += 100;
+		roam_sample(&f, -80);
+		roam_tick(&f);
+	}
+	CHECK(ntunes == n + 1 && tunes[n].hz == HZ_CC2, "ordinary probe starts for its timeout check");
+	call_timer = f.t_call;
+	nocc_timer = f.t_nocc;
+	now_ms += 349;
+	roam_tick(&f);
+	CHECK(ntunes == n + 1 && view(&f).cc_hz == HZ_CC1, "ordinary probe keeps its 350 ms timeout");
+	now_ms += 1;
+	roam_tick(&f);
+	CHECK(ntunes == n + 2 && tunes[n + 1].hz == HZ_CC1 && view(&f).wacn == WACN &&
+	      view(&f).sysid == SYSID && view(&f).rfss == 1 && view(&f).site == 3 &&
+	      f.t_call == call_timer && f.t_nocc == nocc_timer,
+	      "ordinary probe timeout restores the anchor without timer or identity changes");
+	p25_follow_end(&f);
+}
+
+static void testRoamVerifiedWeaker(void)
+{
+	static p25_follow_t f;
+	p25_follow_cfg_t cfg;
+	uint8_t b[P25_TSBK_BYTES];
+	unsigned n;
+	uint32_t call_timer, nocc_timer;
+
+	roam_setup(&f, &cfg);
+	CHECK(roam_start_probe(&f), "weaker candidate rig reaches an RSSI probe");
+	n = ntunes;
+	call_timer = f.t_call;
+	nocc_timer = f.t_nocc;
+	for (unsigned k = 0; k < 2; k++) {
+		now_ms += 50;
+		if (k)
+			mk_rfss(b, P25_TSBK_RFSS, SYSID, 4, 0x1010);
+		else
+			mk_net(b, WACN, SYSID);
+		roam_block(&f, -120, b);
+		roam_tick(&f);
+	}
+	now_ms += 300;
+	roam_tick(&f);
+	CHECK(view(&f).state == P25_FOLLOW_CONTROL && view(&f).cc == 0 && view(&f).cc_hz == HZ_CC1 &&
+	      f.good == 0 && f.probe_good == 0 && tunes[n].hz == HZ_CC1 &&
+	      view(&f).wacn == WACN && view(&f).sysid == SYSID && view(&f).rfss == 1 && view(&f).site == 3 &&
+	      f.t_call == call_timer && f.t_nocc == nocc_timer,
+	      "verified weaker neighbor is remembered without a hunt or timer reuse");
+	p25_follow_end(&f);
+}
+
+static void testRoamRejectKeepsProbeGood(void)
+{
+	static p25_follow_t f;
+	p25_follow_cfg_t cfg;
+	uint8_t b[P25_TSBK_BYTES];
+
+	roam_setup(&f, &cfg);
+	f.probe_good = 0;
+	CHECK(roam_start_probe(&f), "reject memory rig reaches an RSSI probe");
+	for (unsigned k = 0; k < 2; k++) {
+		now_ms += 50;
+		if (k)
+			mk_rfss(b, P25_TSBK_RFSS, SYSID, 9, 0x1010);
+		else
+			mk_net(b, 0x12345, SYSID);
+		roam_block(&f, -80, b);
+		roam_tick(&f);
+	}
+	now_ms += 300;
+	roam_tick(&f);
+	CHECK(view(&f).state == P25_FOLLOW_CONTROL && view(&f).cc_hz == HZ_CC1 && f.probe_good == 0 &&
+	      view(&f).wacn == WACN && view(&f).sysid == SYSID,
+	      "wrong identity and site do not overwrite the verified neighbor");
+	p25_follow_end(&f);
+}
+
+static void testRoamRssiDebounce(void)
+{
+	static p25_follow_t f;
+	p25_follow_cfg_t cfg;
+	unsigned n;
+	uint32_t weak_at = 0;
+	bool probed = false;
+
+	roam_setup(&f, &cfg);
+	n = ntunes;
+	roam_sample(&f, -80);
+	for (unsigned k = 0; k < 30; k++) {
+		now_ms += 100;
+		roam_sample(&f, k & 1 ? -120 : -80);
+		roam_tick(&f);
+	}
+	CHECK(ntunes == n && f.rssi_avg >= -105 * 8, "averaged RSSI stays above the weak threshold");
+	for (unsigned k = 0; k < 80 && !probed; k++) {
+		now_ms += 100;
+		roam_sample(&f, -120);
+		if (!weak_at && f.rssi_avg < -105 * 8)
+			weak_at = now_ms;
+		roam_tick(&f);
+		probed = ntunes == n + 1;
+	}
+	CHECK(probed && weak_at && now_ms - weak_at >= P25_FOLLOW_ROAM_WEAK_MS,
+	      "weak average probes only after the debounce");
+	CHECK(probed && tunes[n].hz == HZ_CC2, "weak average selects the learned neighbor");
+	p25_follow_end(&f);
+}
+
+static void testRoamRssiFreshness(void)
+{
+	static p25_follow_t f;
+	p25_follow_cfg_t cfg;
+	unsigned n;
+
+	roam_setup(&f, &cfg);
+	n = ntunes;
+	for (unsigned k = 0; k < 16; k++) {
+		now_ms += 100;
+		roam_sample(&f, -120);
+		roam_tick(&f);
+	}
+	CHECK(ntunes == n && f.rssi_weak && f.rssi_avg < -105 * 8 && f.t_roam == now_ms,
+	      "weak average and current-site sample timestamp are fresh");
+	now_ms += 600;
+	roam_tick(&f);
+	CHECK(ntunes == n && view(&f).state == P25_FOLLOW_CONTROL && view(&f).cc_hz == HZ_CC1,
+	      "stale weak average does not start an RSSI probe");
+	p25_follow_end(&f);
+}
+
+static void testRoamRssiRecoveryPeriodic(void)
+{
+	static p25_follow_t f;
+	p25_follow_cfg_t cfg;
+	unsigned n;
+	uint32_t started;
+
+	roam_setup(&f, &cfg);
+	n = ntunes;
+	started = now_ms;
+	for (unsigned k = 0; k < 10; k++) {
+		now_ms += 100;
+		roam_sample(&f, -120);
+		roam_tick(&f);
+	}
+	for (unsigned k = 0; k < 8; k++) {
+		now_ms += 100;
+		roam_sample(&f, -80);
+		roam_tick(&f);
+	}
+	CHECK(ntunes == n && !f.rssi_weak, "recovery above threshold plus hysteresis clears weak state");
+	for (unsigned k = 0; k < 140 && ntunes == n; k++) {
+		now_ms += 100;
+		roam_sample(&f, -80);
+		roam_tick(&f);
+	}
+	CHECK(ntunes == n + 1 && tunes[n].hz == HZ_CC2 && tunes[n].at == started + 15000,
+	      "weak debounce does not delay the 15000 ms periodic probe");
+	p25_follow_end(&f);
+}
+
+static void testRoamRssiAcquire(void)
+{
+	static p25_follow_t f;
+	p25_follow_cfg_t cfg;
+	uint8_t b[P25_TSBK_BYTES];
+	unsigned n;
+
+	roam_setup(&f, &cfg);
+	CHECK(roam_start_probe(&f), "strong candidate rig reaches a probe");
+	n = ntunes;
+	now_ms += 50;
+	mk_net(b, WACN, SYSID);
+	roam_block(&f, -100, b);
+	CHECK(f.probe_rssi == -100 * 8, "first candidate RSSI sample");
+	roam_tick(&f);
+	now_ms += 50;
+	mk_rfss(b, P25_TSBK_RFSS, SYSID, 4, 0x1010);
+	roam_block(&f, -80, b);
+	CHECK(f.probe_rssi > -100 * 8 && f.probe_rssi < -80 * 8, "candidate RSSI is averaged");
+	roam_tick(&f);
+	for (unsigned k = 2; k < 8 && ntunes == n; k++) {
+		now_ms += 50;
+		if (k & 1)
+			mk_rfss(b, P25_TSBK_RFSS, SYSID, 4, 0x1010);
+		else
+			mk_net(b, WACN, SYSID);
+		roam_block(&f, -80, b);
+		roam_tick(&f);
+	}
+	CHECK(view(&f).state == P25_FOLLOW_HUNT && f.probe_good == 0 && tunes[n].hz == HZ_CC2,
+	      "strong verified candidate enters the normal hunt");
+	mk_net(b, WACN, SYSID);
+	p25_follow_tsbk(&f, b, NAC, now_ms);
+	CHECK(view(&f).state == P25_FOLLOW_HUNT && view(&f).cc == 1,
+	      "NET alone does not acquire a known-site neighbor");
+	mk_rfss(b, P25_TSBK_RFSS, SYSID, 4, 0x1010);
+	p25_follow_tsbk(&f, b, NAC, now_ms);
+	CHECK(view(&f).state == P25_FOLLOW_CONTROL && view(&f).cc == 1 && f.good == 1 && view(&f).cc_hz == HZ_CC2,
+	      "matching RFSS and site complete acquisition");
+	p25_follow_end(&f);
+}
+
+static void testRoamRssiReject(void)
+{
+	static p25_follow_t f;
+
+	for (unsigned why = 0; why < 4; why++) {
+		p25_follow_cfg_t cfg;
+		uint8_t b[P25_TSBK_BYTES];
+		unsigned n;
+
+		roam_setup(&f, &cfg);
+		if (!why) {
+			cfg.wacn = P25_FOLLOW_WACN_ANY;
+			cfg.sysid = P25_FOLLOW_SYSID_ANY;
+			cfg.nac = P25_NAC_ANY;
+		}
+		CHECK(roam_start_probe(&f), "reject rig reaches a probe");
+		n = ntunes;
+		for (unsigned k = 0; k < 7; k++) {
+			now_ms += 50;
+			if (why == 2 && (k & 1))
+				mk_rfss(b, P25_TSBK_RFSS, SYSID, 9, 0x1010);
+			else if (why == 2 || !(k & 1))
+				mk_net(b, why == 0 ? 0x12345 : why == 1 ? WACN : WACN, why == 1 ? SYSID + 1 : SYSID);
+			else
+				mk_rfss(b, P25_TSBK_RFSS, SYSID, 4, 0x1010);
+			if (why == 3)
+				roam_block_nac(&f, -80, 0x111, b);
+			else
+				roam_block(&f, -80, b);
+			roam_tick(&f);
+		}
+		CHECK(view(&f).state == P25_FOLLOW_CONTROL && view(&f).cc == 0 && f.good == 0 &&
+		      view(&f).cc_hz == HZ_CC1 && tunes[n].hz == HZ_CC1 && view(&f).wacn == WACN &&
+		      view(&f).sysid == SYSID && view(&f).rfss == 1 && view(&f).site == 3 && f.probe_good == UINT8_MAX,
+		      "wrong identity %u returns to the intact anchor", why);
+		n = ntunes;
+		for (unsigned k = 0; k < 4; k++) {
+			now_ms += 100;
+			roam_sample(&f, -120);
+			roam_tick(&f);
+		}
+		CHECK(ntunes == n, "failed probe %u does not flap", why);
+		p25_follow_end(&f);
+	}
+}
+
+static void testRoamRssiNoVoice(void)
+{
+	static p25_follow_t f;
+	p25_follow_cfg_t cfg;
+	uint8_t b[P25_TSBK_BYTES];
+	unsigned n;
+
+	roam_setup(&f, &cfg);
+	mk_iden(b, P25_OP_IDEN_UP, 1, 0, 851006250, 50);
+	p25_follow_tsbk(&f, b, NAC, now_ms);
+	mk_grant(b, P25_OP_GRP_V_GRANT, 0, 0x100A, 100, 4444);
+	p25_follow_tsbk(&f, b, NAC, now_ms);
+	retune(&f);
+	CHECK(view(&f).state == P25_FOLLOW_VOICE, "no-voice-roam rig enters voice");
+	n = ntunes;
+	for (unsigned k = 0; k < 30; k++) {
+		now_ms += 100;
+		roam_sample(&f, -120);
+		roam_tick(&f);
+	}
+	CHECK(view(&f).state == P25_FOLLOW_VOICE && ntunes == n && f.rssi_avg == 0, "voice never triggers RSSI roaming");
+	p25_follow_end(&f);
+}
+
+static bool roam_start_legacy_probe(p25_follow_t *f)
+{
+	unsigned n = ntunes;
+
+	for (unsigned k = 0; k < 170 && ntunes == n; k++) {
+		now_ms += 100;
+		roam_sample(f, -80);
+		roam_tick(f);
+	}
+	return ntunes == n + 1 && tunes[n].hz == HZ_CC2 && view(f).cc_hz == HZ_CC1 && view(f).roam_probe;
+}
+
+static void testRoamLegacyProbeBlocksPtt(void)
+{
+	static p25_follow_t f;
+	p25_follow_cfg_t cfg;
+	p25_follow_view_t v;
+
+	roam_setup_flags(&f, &cfg, P25_FOLLOW_TX | P25_FOLLOW_NO_REG | P25_FOLLOW_ALL_GROUPS);
+	CHECK(roam_start_legacy_probe(&f), "TX legacy rig reaches a probe");
+	v = view(&f);
+	CHECK(v.roam_probe && p25_follow_can_talk(&v, cfg.flags) == P25_TALK_NO_CC, "legacy probe blocks PTT");
+	p25_follow_ptt(&f, true, now_ms);
+	CHECK(!f.acc.ptt && f.view.req == P25_REQ_IDLE && f.acc.pend == 0xFF,
+	      "PTT down during a legacy probe creates no request");
+	now_ms += P25_FOLLOW_ROAM_PROBE_MS;
+	roam_tick(&f);
+	v = view(&f);
+	CHECK(!v.roam_probe && v.cc_hz == HZ_CC1 && p25_follow_can_talk(&v, cfg.flags) == P25_TALK_OK,
+	      "legacy probe timeout restores PTT");
+	p25_follow_ptt(&f, true, now_ms);
+	CHECK(f.acc.ptt && f.view.req == P25_REQ_WAIT && f.acc.pend == P25_ISP_GRP_V_REQ,
+	      "PTT down is accepted after a legacy probe");
+	p25_follow_ptt(&f, false, now_ms);
+	CHECK(!f.acc.ptt && f.view.req == P25_REQ_IDLE && f.acc.pend == 0xFF,
+	      "PTT release cleans up after a legacy probe");
+	p25_follow_end(&f);
+}
+
+static void testRoamLegacyUnitNoTx(void)
+{
+	static p25_follow_t f;
+	p25_follow_cfg_t cfg;
+	p25_follow_view_t v;
+
+	roam_setup_flags(&f, &cfg, P25_FOLLOW_TX | P25_FOLLOW_NO_REG);
+	CHECK(roam_start_legacy_probe(&f), "TX legacy rig reaches a probe for unit no-TX");
+	lc_net(&f, P25_DUID_LDU1, P25_WACN_NO_TX);
+	v = view(&f);
+	CHECK(!f.acc.blocked && v.reg != P25_REG_BLOCKED && v.roam_probe && v.sys_ok &&
+	      v.wacn == WACN && v.sysid == SYSID && v.rfss == 1 && v.site == 3 && v.cc_hz == HZ_CC1,
+	      "LDU1 no-TX link control preserves the anchor during a legacy probe");
+	now_ms += P25_FOLLOW_ROAM_PROBE_MS;
+	roam_tick(&f);
+	v = view(&f);
+	CHECK(v.state == P25_FOLLOW_CONTROL && v.cc_hz == HZ_CC1 && !v.roam_probe &&
+	      !f.acc.blocked && v.reg != P25_REG_BLOCKED && v.sys_ok,
+	      "legacy probe timeout preserves the anchor after unit no-TX");
+	p25_follow_end(&f);
+}
+
+static void testRoamLegacyIdentity(void)
+{
+	static p25_follow_t f;
+
+	for (unsigned why = 0; why < 5; why++) {
+		p25_follow_cfg_t cfg;
+		uint8_t b[P25_TSBK_BYTES];
+
+		roam_setup(&f, &cfg);
+		if (!why) {
+			cfg.wacn = P25_FOLLOW_WACN_ANY;
+			cfg.sysid = P25_FOLLOW_SYSID_ANY;
+			cfg.nac = P25_NAC_ANY;
+		}
+		CHECK(roam_start_legacy_probe(&f), "legacy identity rig reaches a probe %u", why);
+		if (why != 4) {
+			mk_rfss(b, P25_TSBK_RFSS, SYSID, why == 3 ? 9 : 4, 0x1010);
+			roam_block(&f, 0, b);
+			roam_tick(&f);
+		}
+		if (why != 4) {
+			if (why == 1) {
+				mk_net(b, WACN, SYSID);
+				roam_block_nac(&f, 0, 0x111, b);
+			} else if (why == 2) {
+				mk_net(b, P25_WACN_NO_TX, SYSID);
+				roam_block(&f, 0, b);
+			} else {
+				mk_net(b, WACN, SYSID);
+				roam_block(&f, 0, b);
+			}
+			roam_tick(&f);
+		}
+		if (why) {
+			now_ms += P25_FOLLOW_ROAM_PROBE_MS;
+			roam_tick(&f);
+		}
+		CHECK(f.probe_good == (why == 0 ? 0 : UINT8_MAX) && view(&f).state == P25_FOLLOW_CONTROL &&
+		      !view(&f).roam_probe && view(&f).cc_hz == HZ_CC1 && view(&f).wacn == WACN &&
+		      view(&f).sysid == SYSID && view(&f).rfss == 1 && view(&f).site == 3,
+		      "legacy identity %u preserves the anchor and returns without a site swap", why);
+		p25_follow_end(&f);
+	}
+}
+
+static void testRoamLegacyReset(void)
+{
+	static p25_follow_t f;
+	p25_follow_cfg_t cfg;
+	uint8_t b[P25_TSBK_BYTES];
+
+	for (unsigned success = 0; success < 2; success++) {
+		roam_setup(&f, &cfg);
+		f.probe_good = 0;
+		CHECK(roam_start_legacy_probe(&f), "legacy reset rig reaches a probe %u", success);
+		f.rssi_avg = -120 * 8;
+		f.probe_rssi = -90 * 8;
+		f.rssi_weak = true;
+		if (success) {
+			mk_rfss(b, P25_TSBK_RFSS, SYSID, 4, 0x1010);
+			roam_block(&f, 0, b);
+			roam_tick(&f);
+			mk_net(b, WACN, SYSID);
+			roam_block(&f, 0, b);
+			roam_tick(&f);
+		} else {
+			now_ms += P25_FOLLOW_ROAM_PROBE_MS;
+			roam_tick(&f);
+		}
+		CHECK(f.rssi_avg == 0 && f.probe_rssi == 0 && !f.rssi_weak && f.probe_good == 0 &&
+		      !view(&f).roam_probe && view(&f).cc_hz == HZ_CC1 && view(&f).wacn == WACN &&
+		      view(&f).sysid == SYSID && view(&f).rfss == 1 && view(&f).site == 3,
+		      "legacy probe exit %u resets RSSI and keeps verified neighbor", success);
+		p25_follow_end(&f);
+	}
+}
+
+static void testRoamProbeRetuneLoss(void)
+{
+	static p25_follow_t f;
+	p25_follow_cfg_t cfg;
+
+	roam_setup(&f, &cfg);
+	CHECK(roam_start_legacy_probe(&f), "retune loss rig reaches a probe");
+	now_ms += P25_FOLLOW_ROAM_PROBE_MS;
+	roam_tick(&f);
+	CHECK(view(&f).state == P25_FOLLOW_CONTROL && view(&f).cc_hz == HZ_CC1 && !view(&f).roam_probe,
+	      "probe retune returns to the anchor");
+	now_ms += P25_FOLLOW_CC_LOST_MS - P25_FOLLOW_ROAM_PROBE_MS;
+	roam_tick(&f);
+	CHECK(view(&f).state == P25_FOLLOW_HUNT && view(&f).cc_lost == 1,
+	      "probe retunes do not postpone anchor control-channel loss");
+	p25_follow_end(&f);
+}
+
+static void testRoamRssiInvalidSettings(void)
+{
+	static p25_follow_t f;
+	static const int8_t bad_rssi[] = { -126, -59, 1 };
+	static const uint8_t bad_hyst[] = { 31, 255 };
+
+	for (unsigned k = 0; k < sizeof bad_rssi / sizeof bad_rssi[0]; k++) {
+		p25_follow_cfg_t cfg;
+
+		roam_setup(&f, &cfg);
+		cfg.roam_rssi_dbm = bad_rssi[k];
+		roam_sample(&f, bad_rssi[k] < -125 ? -106 : -70);
+		CHECK(f.rssi_weak == (bad_rssi[k] < -125), "invalid RSSI threshold %d uses the default", bad_rssi[k]);
+		p25_follow_end(&f);
+	}
+	for (unsigned k = 0; k < sizeof bad_hyst / sizeof bad_hyst[0]; k++) {
+		p25_follow_cfg_t cfg;
+
+		roam_setup(&f, &cfg);
+		cfg.roam_rssi_dbm = -90;
+		cfg.roam_hyst_db = bad_hyst[k];
+		roam_sample(&f, -95);
+		for (unsigned n = 0; n < 16; n++)
+			roam_sample(&f, -80);
+		CHECK(!f.rssi_weak, "invalid hysteresis %u uses the default", bad_hyst[k]);
+		p25_follow_end(&f);
+	}
+}
+
+static void testRoamRfssOnlyCannotAcquire(void)
+{
+	static p25_follow_t f;
+	p25_follow_cfg_t cfg;
+	uint8_t b[P25_TSBK_BYTES];
+	unsigned n;
+
+	roam_setup(&f, &cfg);
+	CHECK(roam_start_probe(&f), "RFSS-only rig reaches an RSSI probe");
+	n = ntunes;
+	for (unsigned k = 0; k < 8 && view(&f).state != P25_FOLLOW_HUNT; k++) {
+		now_ms += 50;
+		if (k & 1)
+			mk_rfss(b, P25_TSBK_RFSS, SYSID, 4, 0x1010);
+		else
+			mk_net(b, WACN, SYSID);
+		roam_block(&f, -80, b);
+		roam_tick(&f);
+	}
+	CHECK(view(&f).state == P25_FOLLOW_HUNT && view(&f).cc == 1 && f.probe_good == 0 && view(&f).wacn == WACN,
+	      "RFSS-only rig reaches the known-WACN candidate hunt");
+	n = ntunes;
+	mk_rfss(b, P25_TSBK_RFSS, SYSID, 4, 0x1010);
+	p25_follow_tsbk(&f, b, NAC, now_ms);
+	CHECK(view(&f).state == P25_FOLLOW_HUNT && view(&f).cc == 1 && f.good == 0 && ntunes == n,
+	      "RFSS alone cannot acquire a candidate with known view WACN");
+	p25_follow_end(&f);
+}
+#endif
+
 int main(void)
 {
 	pulse_init();
@@ -2904,6 +3616,29 @@ int main(void)
 	testAirSystem();
 	testAirLoss();
 	testManualHold();
+#if CONFIG_P25_DISCOVERY
+	testRoamProbeBlocksPtt();
+	testRoamPttDefersRssiProbe();
+	testRoamRssiDefaultsAndOverrides();
+	testRoamRssiConverges();
+	testRoamPeriodicProbe();
+	testRoamPeriodicTimeout();
+	testRoamVerifiedWeaker();
+	testRoamRejectKeepsProbeGood();
+	testRoamRssiDebounce();
+	testRoamRssiFreshness();
+	testRoamRssiRecoveryPeriodic();
+	testRoamRssiAcquire();
+	testRoamRssiReject();
+	testRoamRssiNoVoice();
+	testRoamLegacyProbeBlocksPtt();
+	testRoamLegacyUnitNoTx();
+	testRoamLegacyIdentity();
+	testRoamLegacyReset();
+	testRoamProbeRetuneLoss();
+	testRoamRssiInvalidSettings();
+	testRoamRfssOnlyCannotAcquire();
+#endif
 	printf("p25TrunkTest: %d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;
 }

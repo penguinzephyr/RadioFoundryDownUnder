@@ -9340,6 +9340,18 @@ static void radio_to_settings(const radio_settings_t *s, uint32_t now_ms)
 	settings_end(now_ms);
 }
 
+#if CONFIG_P25 && CONFIG_P25_DISCOVERY
+static void p25_roam_settings(const radio_sm_t *sm)
+{
+	radio_p25_settings_t p;
+
+	radio_p25_settings(&p);
+	p.roam_rssi_dbm = sm->set.roam_rssi_dbm;
+	p.roam_hyst_db = sm->set.roam_hyst_db;
+	radio_p25_set_settings(&p);
+}
+#endif
+
 static void use_settings(radio_sm_t *sm, const radio_settings_t *s, uint32_t now_ms)
 {
 #if CONFIG_DMR
@@ -9353,6 +9365,9 @@ static void use_settings(radio_sm_t *sm, const radio_settings_t *s, uint32_t now
 #endif
 	sm->set = *s;
 	clamp_settings(&sm->set);
+#if CONFIG_P25 && CONFIG_P25_DISCOVERY
+	p25_roam_settings(sm);
+#endif
 	apply_tot(sm);
 #if CONFIG_DMR_ROAMING
 	roam_cfg_t rc;
@@ -9915,6 +9930,9 @@ void radio_sm_init(radio_sm_t *sm, uint32_t now_ms)
 #endif
 #if CONFIG_P25
 	radio_p25_init(pcm_audio());	// starts the full-rate voice path too, on the modem's PCM stream where the board has none
+#if CONFIG_P25_DISCOVERY
+	p25_roam_settings(sm);
+#endif
 #elif CONFIG_IMBE
 	radio_imbe_pcm_init(pcm_audio());
 	imbeVoiceSetSpkGainQ8(radio_voice_gain_q8());
