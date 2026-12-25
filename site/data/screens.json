@@ -74,6 +74,13 @@
     "P25_TRUNK"
    ]
   },
+  "p25_roam_home": {
+   "group": "home",
+   "needs": [
+    "P25_DISCOVERY",
+    "P25_HOME_LAYOUTS"
+   ]
+  },
   "p25_home_call": {
    "group": "home",
    "needs": [
