@@ -45,7 +45,7 @@ jobs:
         run: |
           set -euo pipefail
           # Down Under tags use a different version scheme from the firmware's calendar label.
-          common=(BOARD=dm32 RELEASE= -j"$(nproc)"
+          common=(BOARD=dm32 RELEASE= -j"$(nproc)" CONFIG_P25_ALIAS=y
             CONFIG_POCSAG=y CONFIG_PAGER_TRIGGER=y CONFIG_P25_DISCOVERY=y CONFIG_BENCH_DIAG=y CONFIG_PAGER_TX=y
             CONFIG_WATERFALL=y CONFIG_SYSTEM_STATS=y CONFIG_SMARTSCAN=y)
           regular=(BUILD=build/dm32 CONFIG_YSF=n CONFIG_ACARS=y)
@@ -65,7 +65,7 @@ jobs:
         run: |
           set -euo pipefail
           rt3s=(BOARD=mduv380 RELEASE= BUILD=build/rt3s -j"$(nproc)"
-            CONFIG_P25=y CONFIG_P25_TRUNK=y CONFIG_YSF=y CONFIG_P25_DISCOVERY=n
+            CONFIG_P25=y CONFIG_P25_TRUNK=y CONFIG_P25_ALIAS=y CONFIG_YSF=y CONFIG_P25_DISCOVERY=n
             CONFIG_POCSAG=y CONFIG_PAGER_TRIGGER=n CONFIG_PAGER_TX=n
             CONFIG_HOSTLINK=y CONFIG_DEBUGLINK=y CONFIG_BENCH_DIAG=y
             CONFIG_ACARS=n CONFIG_WATERFALL=n CONFIG_SYSTEM_STATS=n CONFIG_SMARTSCAN=n CONFIG_USB_NETWORK=n)
@@ -100,6 +100,7 @@ jobs:
                   SimpleNamespace(image=str(path), manifest=None, release=None), None)
               assert board.id == expected and manifest["image"]["file"] == path.name
               assert not manifest["codec"]["included"] and merged is None
+              assert "P25_ALIAS" in manifest["features"].split(","), f"{path}: clear P25 aliases are disabled"
           PYVERIFY
           (cd dist && sha256sum -c SHA256SUMS)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

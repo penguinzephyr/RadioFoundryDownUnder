@@ -448,6 +448,14 @@ static const flow_t flows[] = {
 #if CONFIG_P25_ALIAS
 	{ "P25 clear OTA alias names the caller", "dlmode:p25 p25rx:12345,123,g", "p25alias:STATION",
 	  "screen=home shows=STATION", 0, false },
+	{ "P25 decoded alias keeps the programmed talkgroup name", "p25t:3,91 p25rx:9991234,91", "p25alias:UNIT",
+	  "screen=home shows=UNIT shows=World hides=Q1ABC", 0, false },
+	{ "P25 missing alias falls back to the local callsign", "p25t:3,91 p25rx:9991234,91 p25alias:UNIT", "p25alias:",
+	  "screen=home shows=Q1ABC shows=World hides=UNIT", 0, false },
+	{ "P25 missing alias and callsign fall back to the source ID", "p25t:3,91 p25rx:3101234,91", "p25alias:",
+	  "screen=home shows=ID_3101234 shows=World", 0, false },
+	{ "P25 alias does not replace encrypted-call status", "p25t:3,91 p25rx:9991234,91,e", "p25alias:UNIT",
+	  "screen=home shows=Encrypted:_not_played hides=UNIT", 0, false },
 	{ "P25 new caller cannot inherit an OTA alias", "dlmode:p25 p25rx:12345,123,g p25alias:STATION",
 	  "p25rx:67890,123,g", "screen=home hides=STATION", 0, false },
 #endif
@@ -3027,7 +3035,7 @@ static int check_p25_home_layouts(void)
 		sim_reset(geom, SIM_MAP_K);
 		if (!sim_run(setup, err, sizeof err) ||
 		    !sim_run(site ? "ok 7 2 up up ok ok back back back" : "ok 7 2 up up ok back back back", err, sizeof err) ||
-		    !sim_run("p25alias:STATION expect:shows=STATION expect:hides=Q1ABC "
+		    !sim_run("p25alias:STATION expect:shows=STATION expect:shows=Main_Ops expect:shows=ID_9991234 expect:hides=Q1ABC "
 			     "p25rxend p25t:2,201 expect:shows=Last_heard expect:shows=STATION "
 			     "p25t:3,201 p25rx:9991234,201 expect:shows=Q1ABC expect:hides=STATION", err, sizeof err)) {
 			printf("FAIL P25 OTA alias Home layout %u: %s\n", site, err);
