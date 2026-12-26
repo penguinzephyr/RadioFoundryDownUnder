@@ -12,6 +12,12 @@
 
 #include <stdbool.h>
 
+// The prompt FIFO also feeds the transmit mixer. Its speaker boost must be absent for every transmission.
+static inline int dm32_pcm_gain_db(bool pcm, bool transmitting, int boost_db)
+{
+	return pcm && !transmitting ? boost_db : 0;
+}
+
 typedef struct {
 	bool fm;		// FM mode (else DMR)
 	bool transmitting;

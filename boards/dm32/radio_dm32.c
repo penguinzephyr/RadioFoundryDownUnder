@@ -28,6 +28,10 @@
 
 #define UHF_FROM_HZ		DM32_UHF_FROM_HZ	// PA / LNA band split (8.5, power_levels.h)
 #define MIC_GAIN_DB		11u		// GCR_ADCL at init (9.1)
+#ifndef DM32_PCM_BOOST_DB
+#define DM32_PCM_BOOST_DB	6
+#endif
+_Static_assert(DM32_PCM_BOOST_DB >= 0 && DM32_PCM_BOOST_DB <= 12, "DM32_PCM_BOOST_DB must be 0..12");
 // DMR bursts on the shared RF-burst task (dmr_rfburst.h), timed from the RF TX interrupt (hardware-dm32.md 8.5). The PA
 // keys up from the power cal table (radio/pa_keyup.h): a drive boost sized for the step, then the
 // step's drive. A low step's drive alone took 3-4 ms to full power; with the boost every step is up by the first
@@ -207,6 +211,7 @@ static uint8_t amp_users;	// AMP_* bits (the debug link's board.amp_users)
 static void speaker_source(void);
 static void rx_gate(void);
 static void speaker_pcm(bool on);
+static void pcm_gain_apply(void);
 static void ring_play(void);
 static void amp(uint8_t who, bool on);
 static void audio(bool on);
@@ -813,6 +818,7 @@ static bool tx(uint32_t hz, radio_bw_t bw, uint8_t power, const subtone_t *tone)
 	fd6818_set_freq(&fd, synth_hz(mode == RADIO_MODE_DMR && have_rx ? rx_hz : hz));
 	hrc_dac_b_power(true);
 	transmitting = true;
+	pcm_gain_apply();	// the codec also feeds APRS TX: speaker gain must not change transmitted deviation
 	rx_gate();	// closed before the FD6818 switches to TX
 	if (mode == RADIO_MODE_DMR) {
 		// 8.5 "Enter DMR TX": the PA select and drive wait for each burst's sequence. Between bursts the radio
@@ -882,6 +888,7 @@ static void tx_end(bool keep)
 	}
 	transmitting = false;
 	ring_play();
+	pcm_gain_apply();
 	if (have_rx) {
 		retune(keep);
 	}
@@ -1021,6 +1028,7 @@ static void status(radio_status_t *st)
 // BOARD_FM_AF_GATED: the mute comes before PTB15 turns to the codec, the unmute after it turns to the FD6818
 static void speaker_source(void)
 {
+	pcm_gain_apply();
 	dm32_audio_route_t r = dm32_audio_route((dm32_audio_state_t){
 		.fm = mode == RADIO_MODE_FM, .transmitting = transmitting, .pcm = pcm_on, .rx_audio = rx_audio,
 		.aprs_listen = aprs_listen,
@@ -1041,6 +1049,17 @@ static void speaker_source(void)
 		hrc7000_audio_bits(&modem, r.fm_play ? C7_AUDIO_FM_PLAY : 0, r.fm_play ? 0 : C7_AUDIO_FM_PLAY);
 		hrc_irq_restore(s);
 	}
+}
+
+static void pcm_gain_apply(void)
+{
+#ifndef BOARD_VOLUME_HEADER
+	// Software-volume boards own their DAC curve. On an analog-knob board, boost only speaker PCM outside TX.
+	uint8_t code = hrc7000_dac_code(dm32_pcm_gain_db(pcm_on, transmitting, DM32_PCM_BOOST_DB));
+	if (code != modem.dac_gain) {
+		hrc7000_set_dac_gain(&modem, code);
+	}
+#endif
 }
 
 #if CONFIG_APRS_AFSK

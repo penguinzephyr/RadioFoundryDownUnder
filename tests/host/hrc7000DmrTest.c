@@ -1150,6 +1150,13 @@ static void test_dac_gain(void)
 	CHECK(buf[C7_CODEC + C7_CODEC_GCR_DACL] == 0x89u);
 	hrc7000_set_dac_gain(&dev, hrc7000_dac_code(12));
 	CHECK(buf[C7_CODEC + C7_CODEC_GCR_DACL] == (0x80u | 52u));
+	// Speaker boost, then the unboosted TX level, survive the chip's mode reinitialization in both directions.
+	hrc7000_set_dac_gain(&dev, hrc7000_dac_code(6));
+	hrc7000_power_on_init(&dev, 128, 20);
+	CHECK(buf[C7_CODEC + C7_CODEC_GCR_DACL] == 0xBAu && dev.dac_gain == 58u);
+	hrc7000_set_dac_gain(&dev, hrc7000_dac_code(0));
+	hrc7000_fm_rx(&dev, false);
+	CHECK(buf[C7_CODEC + C7_CODEC_GCR_DACL] == 0x80u && dev.dac_gain == 0u);
 }
 
 // Codec mixer route for CPU-made FM TX audio: the last mixer write on is MIX_2 mix_rec (MIX_3 went first), the mic
