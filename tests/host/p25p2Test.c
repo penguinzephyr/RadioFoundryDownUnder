@@ -501,7 +501,7 @@ static void pdu_active(uint8_t *pdu, uint8_t svc, uint32_t src, uint16_t grp, bo
 }
 
 enum { T_IDLE, T_PTT, T_V4, T_V2, T_ACTIVE, T_ACTIVE_NSB, T_END, T_HANG, T_PTT_ENC, T_ACTIVE_ENC, T_PTT2,
-	T_ALIAS, T_ALIAS_BAD };
+	T_ALIAS, T_ALIAS_BAD, T_ACTIVE2 };
 
 // One burst at position pos: its content (ISCH left for later)
 static void tx_burst(uint8_t *b, uint8_t pos, int type, bool scramble_sig)
@@ -541,6 +541,7 @@ static void tx_burst(uint8_t *b, uint8_t pos, int type, bool scramble_sig)
 	case T_PTT_ENC: pdu_ptt(pdu, 0x84, 1234567, 100); break;
 	case T_PTT2: pdu_ptt(pdu, P25_ALGID_CLEAR, 7654321, 100); break;
 	case T_ACTIVE: pdu_active(pdu, 0, 1234567, 100, false, P25P2_MAC_ACTIVE); break;
+	case T_ACTIVE2: pdu_active(pdu, 0, 7654321, 100, false, P25P2_MAC_ACTIVE); break;
 	case T_ACTIVE_ENC: pdu_active(pdu, P25_SVC_PROTECTED, 1234567, 100, false, P25P2_MAC_ACTIVE); break;
 	case T_ACTIVE_NSB: pdu_active(pdu, 0, 1234567, 100, true, P25P2_MAC_ACTIVE); break;
 	case T_HANG: pdu_active(pdu, 0, 1234567, 100, false, P25P2_MAC_HANGTIME); break;
@@ -787,7 +788,7 @@ static void testTalker(void)
 {
 	static const int sf0[6] = { T_IDLE, T_IDLE, T_PTT, T_PTT, T_V4, T_ACTIVE };
 	static const int sfv[6] = { T_V4, T_V4, T_V4, T_V2, T_V4, T_ACTIVE };
-	static const int sf2[6] = { T_PTT2, T_PTT2, T_V4, T_V2, T_V4, T_ACTIVE };
+	static const int sf2[6] = { T_PTT2, T_PTT2, T_V4, T_V2, T_V4, T_ACTIVE2 };
 	static const int sfe[6] = { T_V4, T_V4, T_V2, T_END, T_END, T_IDLE };
 
 	new_channel(p25p2_seed(sys.wacn, sys.sysid, sys.nac));
@@ -795,7 +796,8 @@ static void testTalker(void)
 	tx_superframe(sf0);
 	tx_superframe(sfv);
 	tx_superframe(sf2);
-	tx_superframe(sfv);
+	static const int sfv2[6] = { T_V4, T_V4, T_V4, T_V2, T_V4, T_ACTIVE2 };
+	tx_superframe(sfv2);
 	tx_superframe(sfe);
 	tx_isch(0);
 	start_rx(&sys);
@@ -821,8 +823,8 @@ static void testSeed(void)
 	run(0, 0, 300, 0);
 	CHECK(saw_why(P25P2_WHY_NO_SEED) && rx.stats.why[P25P2_WHY_NO_SEED] >= 1, "seed unknown first");
 	CHECK(rx.have_seed && rx.seed == tx_seed && rx.stats.seeds >= 1, "seed learned from the channel");
-	// Voice from the first superframe after the SACCH with the broadcast: 18 + 18 + 10 frames
-	CHECK(got.voice == 46 && voice_first == 18 && !got.voice_wrong, "voice after the seed: %d from %d, %d wrong",
+	// Wait for a complete ESS after acquiring the seed.
+	CHECK(got.voice == 16 && voice_first == 48 && !got.voice_wrong, "voice after the seed: %d from %d, %d wrong",
 	      got.voice, voice_first, got.voice_wrong);
 	CHECK(got.ends == 1 && got.end_why == P25P2_WHY_HANGTIME && rx.why == P25P2_WHY_HANGTIME, "hang time: %d %d",
 	      got.ends, got.end_why);
@@ -851,14 +853,29 @@ static void testEncrypted(void)
 	CHECK(saw_why(P25P2_WHY_ENCRYPTED) && !saw_why(P25P2_WHY_NONE), "reason: encrypted");
 	CHECK(got.ends == 1 && got.end_why == P25P2_WHY_IDLE && rx.why == P25P2_WHY_IDLE, "idle ends it");
 
-	// Late entry: the encryption sync behind the first whole group of four 4V bursts says so (the frames before
-	// go out: nothing said otherwise yet)
+
+	// Late entry waits for the encryption sync before forwarding voice.
 	start_rx(&sys);
 	run(4, 0, 200, 0);	// from the first 4V
 	CHECK(got.call.have_alg && got.call.algid == 0x84 && got.call.kid == 0x1234 && rx.stats.ess >= 1,
 	      "late entry: algorithm from the ESS (%02X, %u)", got.call.algid, rx.stats.ess);
-	CHECK(saw_why(P25P2_WHY_ENCRYPTED) && got.voice <= 18, "late entry: encrypted after at most a superframe (%d)",
+	CHECK(saw_why(P25P2_WHY_ENCRYPTED) && got.voice == 0, "late entry: no unconfirmed encrypted voice (%d)",
 	      got.voice);
+
+	// A clear source replaces an encrypted source without a MAC_PTT boundary.
+	{
+		static const int replacement[6] = { T_V4, T_V4, T_V4, T_V2, T_V4, T_ACTIVE2 };
+		new_channel(p25p2_seed(sys.wacn, sys.sysid, sys.nac));
+		ess_make(P25_ALGID_CLEAR, 0);
+		tx_superframe(sf0);
+		tx_superframe(replacement);
+		tx_superframe(replacement);
+		tx_isch(0);
+		start_rx(&sys);
+		run(0, 0, 200, 0);
+		CHECK(got.starts == 2 && got.ends_none == 1 && got.call.src == 7654321 && got.voice > 0,
+		      "new source resets encrypted call state");
+	}
 
 	// Service options alone (a clear algorithm nowhere): the voice channel user message
 	{
@@ -1136,7 +1153,7 @@ static void testSoftmodem(uint32_t rate)
 	(void)sm_hard;
 	(void)sm_soft;
 	// At 8 kHz a symbol is 1.33 samples: a few bits of the 64 frames come out wrong (11), none at 48 kHz
-	CHECK(got.voice >= exp_n - 24 && !got.voice_far && got.voice_bits <= (rate < 48000 ? got.voice / 2 : 0) &&
+	CHECK(got.voice >= exp_n - 30 && !got.voice_far && got.voice_bits <= (rate < 48000 ? got.voice / 2 : 0) &&
 		      rx.stats.ess >= 2,
 	      "through the soft modem at %u Hz: %d of %d voice frames, %d bits off, %d far off, %u ESS", rate, got.voice,
 	      exp_n, got.voice_bits, got.voice_far, rx.stats.ess);

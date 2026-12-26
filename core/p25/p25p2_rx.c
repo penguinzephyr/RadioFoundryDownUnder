@@ -172,7 +172,15 @@ static void signaling(p25p2_rx_t *rx, uint8_t *b, uint8_t pos, int duid)
 		set_why(rx, p25p2_call_encrypted(&rx->call) ? P25P2_WHY_ENCRYPTED : P25P2_WHY_NONE);
 		break;
 	case P25P2_MAC_ACTIVE:
-		call_merge(rx, &in);
+		// A new source without a PTT boundary must not inherit the previous
+		// talker's encryption state or playback session.
+		if (rx->active && rx->call.have_src && in.have_src && in.src != rx->call.src) {
+			call_end(rx, P25P2_WHY_NONE);
+			call_merge(rx, &in);
+			call_start(rx);
+		} else {
+			call_merge(rx, &in);
+		}
 		if (rx->active && p25p2_call_encrypted(&rx->call))
 			set_why(rx, P25P2_WHY_ENCRYPTED);
 		break;
@@ -249,7 +257,8 @@ static void voice(p25p2_rx_t *rx, uint8_t *b, uint8_t pos, int duid)
 			rx->stats.voice_bad++;
 			nbad++;
 		}
-		if (!p25p2_call_encrypted(&rx->call) && rx->sink->voice)
+		if (rx->call.have_alg &&
+		    !p25p2_call_encrypted(&rx->call) && rx->sink->voice)
 			rx->sink->voice(frame, res.errors, rx->ctx);
 	}
 	judge(rx, 2 * nbad >= (four ? 4 : 2));

@@ -193,10 +193,9 @@ The engine always holds one reason, so the UI can explain any silence and the fo
 | `P25P2_WHY_IDLE` | MAC_IDLE | yes |
 | `P25P2_WHY_HANGTIME` | MAC_HANGTIME: the talker let go, the channel held for a reply | yes |
 
-Encrypted voice is never handed on. Encryption shows through the same call fields as Phase 1 (`algid`, `svc`), so
-the follower's skip of encrypted calls applies to Phase 2. On a late entry, before a MAC_PTT, the ESS or a voice
-channel user message is read, the first voice frames of an encrypted call go out; the ESS marks the call within one
-superframe.
+Voice is handed on only after MAC_PTT or a valid ESS confirms a clear algorithm. Protected service options
+also block playback. On late entry, voice before the first valid ESS is discarded. A new source resets the
+previous call's encryption state.
 
 `p25p2_stats_t` counts bursts, ISCHs, slips, failures of each code, voice frames, ESS, seeds heard, calls, signal
 losses and each time a reason was entered.

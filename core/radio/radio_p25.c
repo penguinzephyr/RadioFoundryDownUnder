@@ -628,7 +628,7 @@ static void p2_fields(p25_p2_t *p, const p25p2_call_t *c)
 	p->dst = c->have_dst ? c->dst : 0;
 	p->unit = c->have_dst && !c->group;
 	p->enc = p25p2_call_encrypted(c);
-	p->known = c->have_alg || c->have_svc;
+	p->known = c->have_alg;
 	// A late entry may get encryption sync before a group address. Wait for
 	// the destination and latch a mismatch until the radio task retunes.
 	if (p->cfg.rx_tgid) {
@@ -662,7 +662,12 @@ static void p2_start(const p25p2_call_t *c, void *ctx)
 
 static void p2_update(const p25p2_call_t *c, void *ctx)
 {
-	p2_fields(ctx, c);
+	p25_p2_t *p = ctx;
+	p2_fields(p, c);
+	if ((p->enc || p->wrong) && p->begun) {
+		voice_play_end();
+		p->begun = false;
+	}
 }
 
 static void p2_voice(const uint8_t frame[P25P2_VOICE_BYTES], uint8_t errs, void *ctx)
