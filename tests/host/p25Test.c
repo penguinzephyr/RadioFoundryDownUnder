@@ -673,6 +673,37 @@ static void alias_source(p25_call_rx_t *c, uint32_t src)
 	c->rx.unit(&u, c->rx.ctx);
 }
 
+static void testMotorolaTerminators(void)
+{
+	static const uint8_t msg[] = { 0x12, 0x34, 0x56, 0x78, 0x01, 0x02, 0x03, 0x24, 0x1f, 0x60, 0xfc, 0x79, 0xbe, 0x8d, 0x89, 0xc9, 0x23, 0x92, 0x0c, 0x16, 0xff, 0x23, 0xf5, 0xc4, 0x23, 0x4c, 0x1a };
+	p25_call_rx_t c;
+	uint8_t unit_air[P25_UNIT_BYTES_MAX] = { 0 };
+	uint8_t lc[P25_LC_BYTES] = { 0x15, 0x90, 0, 123, 5, 1, 0, 0x30 };
+	p25_rx_unit_t u = { .duid = P25_DUID_TDULC, .nac = 0x293, .air = unit_air };
+	p25_call_rx_init(&c, P25_NAC_ANY, &cs_sink, &c);
+	alias_source(&c, 0x010203);
+	p25_tdulc_put(unit_air, lc);
+	c.rx.unit(&u, c.rx.ctx);
+	CHECK(c.active, "Motorola terminator header keeps the call open");
+	for (unsigned block = 0; block < 5; block++) {
+		memset(lc, 0, sizeof lc);
+		lc[0] = 0x17;
+		lc[1] = 0x90;
+		lc[2] = block + 1;
+		lc[3] = 0x30;
+		for (unsigned i = 0; i < 44; i++) {
+			unsigned from = block * 44 + i, to = 28 + i;
+			if (from < sizeof msg * 8 && (msg[from / 8] & (0x80u >> (from % 8))))
+				lc[to / 8] |= (uint8_t)(0x80u >> (to % 8));
+		}
+		p25_tdulc_put(unit_air, lc);
+		c.rx.unit(&u, c.rx.ctx);
+		if (block < 4)
+			CHECK(c.active, "partial Motorola terminator keeps the call open");
+	}
+	CHECK(!c.active && !strcmp(cs.call.alias, "TEST UNIT"), "Motorola alias is published before the final terminator");
+}
+
 static void testUserAlias(void)
 {
 	p25_call_rx_t c;
@@ -755,6 +786,7 @@ int main(void)
 	testCallLayer();
 #if CONFIG_P25_ALIAS
 	testUserAlias();
+	testMotorolaTerminators();
 #endif
 	printf("p25Test: %d checks, %d failed\n", checks, failures);
 	return failures ? 1 : 0;

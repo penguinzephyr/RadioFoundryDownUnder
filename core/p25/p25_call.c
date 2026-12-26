@@ -86,11 +86,37 @@ static bool user_alias(p25_call_rx_t *c, const uint8_t *raw, uint16_t nac)
 }
 #endif
 
+#if CONFIG_P25_ALIAS
+static bool motorola_alias(p25_call_rx_t *c, const uint8_t *raw, uint16_t nac)
+{
+	p25_moto_name_t name;
+	if (c->moto_nac != nac) {
+		memset(&c->moto, 0, sizeof c->moto);
+		c->moto_nac = nac;
+	}
+	if (!p25_moto_lc(&c->moto, raw, c->stats.units * 180u, &name))
+		return false;
+	if (!c->active || !c->call.have_lc || c->call.lc.src != name.src ||
+	    c->call.lc.tgid != name.group || c->call.nac != nac ||
+	    !strcmp(c->call.alias, name.text))
+		return false;
+	memcpy(c->call.alias, name.text, sizeof c->call.alias);
+	return true;
+}
+#endif
+
 static void on_unit(const p25_rx_unit_t *u, void *ctx)
 {
 	p25_call_rx_t *c = ctx;
 	uint8_t buf[P25_HDR_BYTES];
 	bool fresh = false, changed = false;
+#if CONFIG_P25_ALIAS
+	bool moto_term = false;
+	uint8_t moto_lc[P25_LC_BYTES];
+	if (c->active && u->duid == P25_DUID_TDULC && p25_tdulc_get(u->air, moto_lc) >= 0)
+		moto_term = !(moto_lc[0] & 0xc0) && moto_lc[1] == 0x90 &&
+			   (moto_lc[0] == 0x15 || moto_lc[0] == 0x17);
+#endif
 
 	c->stats.units++;
 	if (p25_unit_sys_no_tx(u))
@@ -99,7 +125,11 @@ static void on_unit(const p25_rx_unit_t *u, void *ctx)
 	// A conventional channel on a blocked system's control channel (a trunked one's follower checks the status itself)
 	if (!c->rx.trunk && p25_tsdu_sys_no_tx(u))
 		c->stats.sys_no_tx++;
-	if (c->sink->unit)
+	if (c->sink->unit
+#if CONFIG_P25_ALIAS
+	    && !moto_term
+#endif
+	   )
 		c->sink->unit(u, c->ctx);
 	// A stray header or late-entry voice unit on the control channel has no grant and may have no terminator.
 	if (c->control_only)
@@ -144,7 +174,7 @@ static void on_unit(const p25_rx_unit_t *u, void *ctx)
 				c->call.lc = lc;
 				c->call.have_lc = true;
 #if CONFIG_P25_ALIAS
-			} else if (user_alias(c, raw, u->nac)) {
+			} else if (user_alias(c, raw, u->nac) || motorola_alias(c, raw, u->nac)) {
 				changed = true;
 #endif
 			}
@@ -167,9 +197,23 @@ static void on_unit(const p25_rx_unit_t *u, void *ctx)
 	case P25_DUID_TDU:
 	case P25_DUID_TDULC:
 #if CONFIG_P25_ALIAS
+		// Motorola can carry successive alias blocks in terminators. Keep the voice channel
+		// until the sequence completes or the receiver loses signal.
+		if (moto_term) {
+			bool updated = motorola_alias(c, moto_lc, u->nac);
+			if (updated && c->sink->update)
+				c->sink->update(&c->call, c->ctx);
+			if (c->moto.header)
+				return;
+#if CONFIG_P25_TRUNK
+			if (c->sink->unit)
+				c->sink->unit(u, c->ctx);
+#endif
+		} else
 		if (u->duid == P25_DUID_TDULC) {
 			uint8_t raw[P25_LC_BYTES];
-			if (p25_tdulc_get(u->air, raw) >= 0 && user_alias(c, raw, u->nac) && c->sink->update)
+			if (p25_tdulc_get(u->air, raw) >= 0 &&
+			    (user_alias(c, raw, u->nac) || motorola_alias(c, raw, u->nac)) && c->sink->update)
 				c->sink->update(&c->call, c->ctx);
 		}
 #endif
@@ -211,6 +255,10 @@ static void on_unit(const p25_rx_unit_t *u, void *ctx)
 
 static void on_lost(void *ctx)
 {
+#if CONFIG_P25_ALIAS
+	p25_call_rx_t *c = ctx;
+	memset(&c->moto, 0, sizeof c->moto);
+#endif
 	call_end(ctx);
 }
 

@@ -100,11 +100,24 @@ static void judge(p25p2_rx_t *rx, bool bad)
 	rx->win_n = rx->win_bad = 0;
 }
 
+typedef struct {
+	p25p2_rx_t *rx;
+#if CONFIG_P25_ALIAS
+	bool complete;
+	p25_moto_name_t name;
+#endif
+} msg_ctx_t;
+
 static void each_msg(const uint8_t *m, uint8_t len, void *ctx)
 {
-	p25p2_rx_t *rx = ctx;
-
-	rx->sink->msg(m, len, rx->ctx);
+	msg_ctx_t *msg = ctx;
+	p25p2_rx_t *rx = msg->rx;
+#if CONFIG_P25_ALIAS
+	if (p25_moto_mac(&rx->moto, m, len, (uint32_t)rx->stats.bursts * 30u, &msg->name))
+		msg->complete = true;
+#endif
+	if (rx->sink->msg)
+		rx->sink->msg(m, len, rx->ctx);
 }
 
 static void signaling(p25p2_rx_t *rx, uint8_t *b, uint8_t pos, int duid)
@@ -133,7 +146,15 @@ static void signaling(p25p2_rx_t *rx, uint8_t *b, uint8_t pos, int duid)
 	}
 	rx->stats.pdus++;
 	judge(rx, false);
-	p25p2_pdu_parse(pdu, facch, &in, rx->sink->msg ? each_msg : NULL, rx);
+	msg_ctx_t msg = { .rx = rx };
+	p25p2_pdu_parse(pdu, facch, &in, each_msg, &msg);
+#if CONFIG_P25_ALIAS
+	if (msg.complete && rx->active && rx->call.have_src && rx->call.src == msg.name.src &&
+	    rx->call.have_dst && rx->call.dst == msg.name.group) {
+		memcpy(in.alias, msg.name.text, sizeof in.alias);
+		in.have_alias = true;
+	}
+#endif
 	if (in.have_sys) {
 		// The channel's own word on the system: it scrambles with this, whatever the grant said
 		rx->stats.seeds++;
@@ -162,6 +183,11 @@ static void signaling(p25p2_rx_t *rx, uint8_t *b, uint8_t pos, int duid)
 		call_end(rx, P25P2_WHY_IDLE);
 		break;
 	case P25P2_MAC_HANGTIME:
+#if CONFIG_P25_ALIAS
+		// Alias fragments may arrive in the final signaling while the call is still active.
+		if (in.have_alias)
+			call_merge(rx, &in);
+#endif
 		call_end(rx, P25P2_WHY_HANGTIME);
 		call_merge(rx, &in);	// the call's identity, for the reply
 		break;

@@ -16,6 +16,7 @@
 #include "../config.h"
 #include "../air/air_framer.h"
 #include "p25p2.h"
+#include "p25_motorola.h"
 
 // Why the slot gives no voice. The engine keeps one; the UI turns it into words, the follower acts on the ends
 typedef enum {
@@ -96,6 +97,9 @@ typedef struct {
 	uint8_t ess_n;		// 4V bursts since the last 2V
 	uint8_t ess[P25P2_ESS_HEX + P25P2_ESS_PAR];
 	bool active;		// in a call
+#if CONFIG_P25_ALIAS
+	p25_moto_t moto;
+#endif
 	p25p2_call_t call;
 	p25p2_why_t why;
 	uint8_t win_n, win_bad;

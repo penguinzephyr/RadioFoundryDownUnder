@@ -29,8 +29,8 @@ An alias names the current source on the followed logical channel; the message c
 before an active, identified call are discarded. A changed caller clears the old name before accepting new
 metadata. A retune, new slot or call end resets receiver assembly. Message bounds and null padding are checked
 before any name is published. A sequence check keeps the radio view's source and name consistent.
-Home and the last played call use the same names as FDMA. Protected and Motorola proprietary alias formats are
-not decoded. Live-system compatibility is unconfirmed.
+Home and the last played call use the same names as FDMA. Motorola aliases use the separate
+[Motorola decoder](p25-motorola-alias.md). Protected aliases are not decoded. Live-system compatibility is unconfirmed.
 
 The wire layout was cross-checked against the published `sdr-p25` 0.1.0 message documentation, licensed MIT or
 Apache-2.0, which identifies BBAD-A-1 section 3.99. No implementation code was copied:

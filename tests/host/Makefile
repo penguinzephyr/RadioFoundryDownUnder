@@ -128,8 +128,12 @@ fecTest: fecTest.c $(FEC) $(wildcard $(CORE)/fec/*.h)
 	$(CC) $(CFLAGS) -Wshadow -o $@ fecTest.c $(FEC)
 
 # P25 data units, their FEC and a call through the framer (core/p25)
-P25     := $(CORE)/p25/p25_unit.c $(CORE)/p25/p25_rx.c $(CORE)/p25/p25_call.c
+P25     := $(CORE)/p25/p25_motorola.c $(CORE)/p25/p25_unit.c $(CORE)/p25/p25_rx.c $(CORE)/p25/p25_call.c
 TESTS   += p25Test
+TESTS   += p25MotorolaTest
+p25MotorolaTest: p25MotorolaTest.c $(CORE)/p25/p25_motorola.c $(wildcard $(CORE)/p25/p25_motorola*.h)
+	$(CC) $(CFLAGS) -Wshadow -DCONFIG_P25=1 -o $@ p25MotorolaTest.c $(CORE)/p25/p25_motorola.c
+
 p25Test: p25Test.c $(P25) $(CORE)/p25/p25.h $(CORE)/air/air_framer.c $(CORE)/air/air_framer.h $(FEC)
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_P25=1 -o $@ p25Test.c $(P25) $(CORE)/air/air_framer.c $(FEC)
 
@@ -311,6 +315,7 @@ run: $(TESTS)
 	./fecTest > fecTest.out || { cat fecTest.out; exit 1; }; tail -1 fecTest.out
 	./airFramerTest
 	./p25Test
+	./p25MotorolaTest
 	./fxpTest
 	./mbeTest > mbeTest.out || { cat mbeTest.out; exit 1; }; tail -1 mbeTest.out
 	./imbeEncTest > imbeEncTest.out || { cat imbeEncTest.out; exit 1; }; tail -1 imbeEncTest.out

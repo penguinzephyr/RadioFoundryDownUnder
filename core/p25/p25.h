@@ -10,6 +10,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "p25_motorola.h"
 
 #include "../fec/imbe_frame.h"
 #include "../config.h"
@@ -208,6 +209,8 @@ typedef struct {
 	p25_call_t call;
 	p25_call_stats_t stats;
 #if CONFIG_P25_ALIAS
+	p25_moto_t moto;
+	uint16_t moto_nac;
 	uint32_t alias_at;
 	uint16_t alias_nac;
 	uint8_t alias_part;	// expected Part B opcode, zero without Part A
