@@ -557,7 +557,7 @@ HRC_FLASHFUNC static const hal_baseband_t *copy(void)
 }
 
 // The chip from the halted engine to the session or the tap: the engine's queues become their memory
-HRC_FLASHFUNC static bool air_take(void)
+HRC_FLASHFUNC static bool air_take(const air_profile_t *profile)
 {
 	if (!active || air_on || hrc7000_dmr_is_transmitting(&eng) || eng.fm_rx != NULL) {
 		return false;	// not in DMR, a DMR transmission, or FM receive audio (APRS) holds the copy interrupt
@@ -568,7 +568,10 @@ HRC_FLASHFUNC static bool air_take(void)
 	lock(NULL);
 	eng.evq_tail = eng.evq_head;	// what the engine left is dropped
 	air_lost.seen = 0;		// the session's stats start at 0
-	hrc7000_air_init(AIR, eng.dev, &ops, &((air_mem_t *)(void *)eng.evq)->b, AIR_SM, copy());
+	const hal_baseband_t *session_copy = profile != NULL && brd != NULL && brd->session_copy != NULL ?
+		brd->session_copy(profile) : NULL;
+	hrc7000_air_init(AIR, eng.dev, &ops, &((air_mem_t *)(void *)eng.evq)->b, AIR_SM,
+			session_copy != NULL ? session_copy : copy());
 #if HRC7000_AIR_PCM
 	AIR->tx_path = brd != NULL ? brd->tx_path : NULL;
 #endif
@@ -610,7 +613,7 @@ HRC_FLASHFUNC static uint32_t air_fit(const air_profile_t *p)
 HRC_FLASHFUNC static bool air_open(const air_profile_t *p, air_event_cb_t cb, void *ctx)
 {
 	uint32_t f = air_fit(p) & ~(uint32_t)AIR_FIT_UNTESTED;
-	if (f == 0 || cb == NULL || !air_take()) {
+	if (f == 0 || cb == NULL || !air_take(p)) {
 		return false;
 	}
 	air_cb = cb;
@@ -700,7 +703,7 @@ const hal_air_t hrc_air = {
 
 HRC_FLASHFUNC bool hrc_tap_start(void)
 {
-	if (!air_take()) {
+	if (!air_take(NULL)) {
 		return false;
 	}
 	bool ok = hrc7000_air_tap_start(AIR);

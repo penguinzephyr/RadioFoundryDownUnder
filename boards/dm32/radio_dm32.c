@@ -449,6 +449,19 @@ static void air_rf(bool raw)
 #endif
 
 // burst_off() puts the FD6818 back on the RX frequency: the slots between our bursts hear a repeater's outbound
+#if CONFIG_AIR
+static bool legacy_p25_rx(const air_profile_t *p)
+{
+#if defined(BOARD_EXTERNAL_DESCRIPTOR)
+	(void)p;
+	return false;
+#else
+	// Issue #24 A/B build: give only P25 on the newer RF section the pre-integration receive settings.
+	return rf_b && p != NULL && (p->shape == AIR_SHAPE_C4FM || p->shape == AIR_SHAPE_HDQPSK);
+#endif
+}
+#endif
+
 #if CONFIG_AIR && !defined(BOARD_EXTERNAL_DESCRIPTOR)
 // The receive copy through this radio's RF chip: flat to about 2.7 kHz, and to 3.2 kHz with this measured inverse
 static const int16_t copy_eq[8] = { -711, 2291, -7732, 26366, -3784, 54, 342, -442 };
@@ -456,6 +469,11 @@ const hal_baseband_t dm32_copy = HRC_BASEBAND(3200u, copy_eq, 8, 3);
 #if !DM32_RF_B_COPY_EQ
 // Set-up B's copy isn't measured: flat, not the classic section's inverse (hardware-dm32.md 8.10)
 static const hal_baseband_t copy_flat = HRC_BASEBAND(3200u, NULL, 0, 0);
+
+static const hal_baseband_t *p25_session_copy(const air_profile_t *profile)
+{
+	return legacy_p25_rx(profile) ? &dm32_copy : NULL;
+}
 #endif
 #endif
 
@@ -466,7 +484,9 @@ static fd6818_air_t air_rx;	// the open session's receive words, kept while the 
 // (a trunked call, or the return to receive after transmitting)
 static void rx_profile(const air_profile_t *p)
 {
-	air_rx = p == NULL ? FD6818_AIR_OFF : p->shape == AIR_SHAPE_C4FM ? FD6818_AIR_C4FM : FD6818_AIR_OTHER;
+	// The raw-tap hook still selects the wide P25 filter. Leave the FD6818's baseline AF and AFC words in place.
+	air_rx = p == NULL || legacy_p25_rx(p) ? FD6818_AIR_OFF :
+		p->shape == AIR_SHAPE_C4FM ? FD6818_AIR_C4FM : FD6818_AIR_OTHER;
 	if (mode == RADIO_MODE_DMR) {
 		fd6818_set_air(&fd, air_rx);
 		if (have_rx && !transmitting && fd.bw_reg != digital_rx_bw()) {
@@ -521,7 +541,7 @@ static const hrc_dmr_board_t dmr_board = {
 #endif
 };
 #if CONFIG_AIR && !defined(BOARD_EXTERNAL_DESCRIPTOR) && !DM32_RF_B_COPY_EQ
-static const hrc_dmr_board_t dmr_board_b = { DMR_BOARD .copy = &copy_flat };
+static const hrc_dmr_board_t dmr_board_b = { DMR_BOARD .copy = &copy_flat, .session_copy = p25_session_copy };
 #endif
 
 // Per-burst keying off (task level): waits for the RF task to finish the burst it is in and leave the RF receiving
