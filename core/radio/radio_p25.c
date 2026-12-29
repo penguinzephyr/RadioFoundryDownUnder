@@ -531,6 +531,23 @@ static bool trunk_tunes(uint32_t hz)
 #if CONFIG_P25_DISCOVERY
 // The receive-only Roam session stays on one network, including during fallback.
 static uint32_t roam_ignored_sites[P25_FOLLOW_LEARN];
+static uint32_t roam_held_site;
+
+uint32_t radio_p25_roam_site_hold(void)
+{
+	return __atomic_load_n(&roam_held_site, __ATOMIC_RELAXED);
+}
+
+void radio_p25_roam_set_site_hold(uint32_t id)
+{
+	__atomic_store_n(&roam_held_site, id, __ATOMIC_RELAXED);
+}
+
+bool radio_p25_roam_site_excluded(uint8_t rfss, uint8_t site)
+{
+	uint32_t hold = radio_p25_roam_site_hold();
+	return radio_p25_roam_ignored(rfss, site) || (hold && hold != 1u + ((uint32_t)rfss << 8) + site);
+}
 
 void radio_p25_roam_clear_ignored(void)
 {
@@ -571,6 +588,7 @@ static const p25_follow_hooks_t follow_hooks = {	// no fallback yet (p25-trunkin
 	.tune = trunk_tune, .tunes = trunk_tunes, .send = trunk_send, .next_list = trunk_next_list,
 #if CONFIG_P25_DISCOVERY
 	.roam_ignored = radio_p25_roam_ignored,
+	.roam_site_hold = radio_p25_roam_site_hold,
 #endif
 };
 
@@ -1316,6 +1334,15 @@ bool radio_p25_begin_passive(const channel_t *ch, uint16_t number)
 #endif
 
 #if CONFIG_P25_DISCOVERY
+bool radio_p25_roam_request(bool measure, uint32_t now)
+{
+	if (!radio_p25_trunked() || !enter(&mem->trunk.in_radio, &mem->trunk.in_prov))
+		return false;
+	bool started = p25_follow_roam_request(&mem->trunk.f, measure, now);
+	leave(&mem->trunk.in_radio);
+	return started;
+}
+
 bool radio_p25_roam_neighbors(p25_roam_site_t out[], uint8_t *count)
 {
 	if (!radio_p25_trunked() || !enter(&mem->trunk.in_radio, &mem->trunk.in_prov))

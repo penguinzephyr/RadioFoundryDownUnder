@@ -11348,7 +11348,9 @@ static void discovery_leave(radio_sm_t *sm, uint32_t now)
 {
 	discovery_stop_audio(sm, now);
 	sm->view.discovery_listen_failed = false;
-	sm->view.p25_roaming = sm->view.p25_roam_no_site = false;
+	sm->view.p25_roaming = sm->view.p25_roam_no_site = sm->view.p25_roam_site_held = false;
+	sm->roam_pending = 0;
+	radio_p25_roam_set_site_hold(0);
 	radio_p25_roam_clear_ignored();
 #if CONFIG_P25_HOME_LAYOUTS
 	sm->view.p25_history = (radio_p25_history_t){0};
@@ -11479,6 +11481,8 @@ static void discovery_tick(radio_sm_t *sm, uint32_t now)
 				changed(sm);
 			}
 			roam_log_site(sm, &trunk.v);
+			if (sm->roam_pending && radio_p25_roam_request(sm->roam_pending == RADIO_ROAM_MEASURE, now))
+				sm->roam_pending = 0;
 			p25_roam_site_t neighbors[P25_FOLLOW_LEARN];
 			uint8_t count;
 			if (radio_p25_roam_neighbors(neighbors, &count) &&
@@ -11514,7 +11518,7 @@ static void discovery_tick(radio_sm_t *sm, uint32_t now)
 	if (sm->view.p25_roaming) {
 		for (unsigned i = 0; i < st.count; i++) {
 			p25_discovery_site_t site;
-			if (!p25_discovery_result(i, &site) || radio_p25_roam_ignored(site.rfss, site.site) ||
+			if (!p25_discovery_result(i, &site) || radio_p25_roam_site_excluded(site.rfss, site.site) ||
 			    (sm->view.p25_roam_wacn != UINT32_MAX &&
 			     (site.wacn != sm->view.p25_roam_wacn || site.sysid != sm->view.p25_roam_sysid)))
 				continue;
@@ -11995,6 +11999,40 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 	}
 #endif
 #if CONFIG_P25_DISCOVERY
+	if (req->type == RREQ_P25_ROAM_ACTION) {
+		if (!sm->view.p25_roaming)
+			return;
+		if (req->arg == RADIO_ROAM_MEASURE) {
+			if (sm->view.p25_neighbor_count)
+				sm->roam_pending = RADIO_ROAM_MEASURE;
+			return;
+		}
+		if (req->arg == RADIO_ROAM_TOGGLE_SITE_HOLD && sm->view.p25_roam_site_held) {
+			radio_p25_roam_set_site_hold(0);
+			sm->view.p25_roam_site_held = false;
+			changed(sm);
+			return;
+		}
+		if (!sm->view.discovery_listening || !sm->view.p25_roam_history_count)
+			return;
+		radio_p25_trunk_view_t trunk;
+		radio_p25_trunk_view(&trunk);
+		if (trunk.v.state != P25_FOLLOW_CONTROL && trunk.v.state != P25_FOLLOW_VOICE)
+			return;
+		uint8_t rfss = trunk.v.rfss, site = trunk.v.site;
+		if (rfss == UINT8_MAX || site == UINT8_MAX || radio_p25_roam_ignored(rfss, site))
+			return;
+		if (req->arg == RADIO_ROAM_TOGGLE_SITE_HOLD) {
+			radio_p25_roam_set_site_hold(1u + ((uint32_t)rfss << 8) + site);
+			sm->view.p25_roam_site_held = true;
+		} else if (req->arg == RADIO_ROAM_IGNORE_CURRENT && radio_p25_roam_toggle_ignored(rfss, site)) {
+			radio_p25_roam_set_site_hold(0);
+			sm->view.p25_roam_site_held = false;
+			sm->roam_pending = RADIO_ROAM_IGNORE_CURRENT;
+		}
+		changed(sm);
+		return;
+	}
 	if (req->type == RREQ_P25_ROAM_IGNORE) {
 		if (sm->view.p25_roaming) {
 			uint8_t rfss = (uint8_t)(req->arg >> 8), site = (uint8_t)req->arg;

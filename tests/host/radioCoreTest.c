@@ -18166,7 +18166,9 @@ static void roam_quality_packets(p25_follow_t *f, uint8_t site_id, unsigned coun
 
 static void test_roam_quality(void)
 {
-	static const p25_follow_hooks_t hooks = { .tune = roam_quality_tune, .roam_ignored = radio_p25_roam_ignored };
+	static const p25_follow_hooks_t hooks = {
+		.tune = roam_quality_tune, .roam_ignored = radio_p25_roam_ignored, .roam_site_hold = radio_p25_roam_site_hold,
+	};
 	static const p25_follow_cfg_t cfg = {
 		.roam = true, .wacn = TS_WACN, .sysid = TS_SYSID, .nac = P25_NAC_ANY, .home_hz = 419725000u,
 	};
@@ -18216,6 +18218,27 @@ static void test_roam_quality(void)
 	p25_follow_tick(&f, 11270);
 	CHECK(tuned == sites[0].hz);
 	CHECK(radio_p25_roam_toggle_ignored(1, 9) && !radio_p25_roam_ignored(1, 9));
+
+	p25_follow_retuned(&f, 11270);
+	roam_quality_packets(&f, 8, 4, 11280);
+	p25_follow_seed_neighbors(&f, &sites[1], 2);
+	p25_follow_hold(&f, 201, 11290);
+	radio_p25_roam_set_site_hold(1u + (1u << 8) + 8u);
+	CHECK(radio_p25_roam_site_excluded(1, 9) && !radio_p25_roam_site_excluded(1, 8));
+	CHECK(p25_follow_roam_request(&f, true, 11300));
+	CHECK(tuned == sites[1].hz);
+	p25_follow_retuned(&f, 11300);
+	roam_quality_packets(&f, 9, 48, 11400);
+	p25_follow_tick(&f, 12550);
+	CHECK(tuned == sites[2].hz);
+	p25_follow_retuned(&f, 12550);
+	roam_quality_packets(&f, 9, 48, 12600);
+	p25_follow_tick(&f, 13800);
+	CHECK(tuned == sites[0].hz && f.manual_tg == 201);
+	CHECK(radio_p25_roam_site_hold() == 1u + (1u << 8) + 8u);
+	radio_p25_roam_set_site_hold(0);
+	CHECK(!radio_p25_roam_site_excluded(1, 9) && f.manual_tg == 201);
+
 }
 
 static void test_discovery(void)
@@ -18404,6 +18427,13 @@ static void test_discovery(void)
 	run(1500);
 	req(RREQ_P25_HOLD, 0);
 	CHECK(sm.view.p25_hold_tg == 202);
+	req(RREQ_P25_ROAM_ACTION, RADIO_ROAM_TOGGLE_SITE_HOLD);
+	CHECK(sm.view.p25_roam_site_held && sm.view.p25_hold_tg == 202);
+	req(RREQ_P25_ROAM_ACTION, RADIO_ROAM_TOGGLE_SITE_HOLD);
+	CHECK(!sm.view.p25_roam_site_held && sm.view.p25_hold_tg == 202);
+	req(RREQ_P25_ROAM_ACTION, RADIO_ROAM_IGNORE_CURRENT);
+	run(150);
+	CHECK(radio_p25_roam_ignored(1, 8) && !sm.view.p25_roam_site_held && sm.view.p25_hold_tg == 202);
 #if CONFIG_P25_HOME_LAYOUTS
 	CHECK(sm.view.p25_history.recent[0].tg == 202 && sm.view.p25_history.recent[1].tg == 201);
 #endif

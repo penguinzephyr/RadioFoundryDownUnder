@@ -272,6 +272,12 @@ strength to break ties. The **Neighbors** list shows recent measurements. Select
 ignore that site until Roam stops. Press **OK** again to allow the site. If a sweep finds no eligible site, Roam
 reports that state and keeps searching.
 
+Select **Measure Neighbors** to sample up to three neighbors and return to the current site. If voice is playing,
+the measurement waits until the radio returns to the control channel. Select the action again to measure the next
+set. **Ignore Current Site** skips the current site for the rest of the session and looks for another.
+**Site Hold** keeps Roam on the current site, even if its signal drops. Select **Resume Roaming** to allow automatic
+site selection again. Talkgroup Hold can remain active throughout.
+
 Open **Custom Tools > P25T Roam**. **Scan source** defaults to **NSW Preset**. **Manual range** scans from the first to the last
 frequency in 6.25 kHz steps. A narrower range helps the radio find a site sooner. **NSW Preset** scans the 137
 listed control frequencies below 430 MHz, from 413.1125 to 423.7000 MHz. **VIC Preset** scans 88 listed control frequencies from 165.3750 to 168.1875 MHz. Turn on **Receive only** to start.

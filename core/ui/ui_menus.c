@@ -7144,7 +7144,7 @@ static void disc_enter(void) { disc_edit = 0; disc_site = -1; disc_listen_reques
 static void disc_leave(void) { disc_edit = 0; disc_site = -1; radio_req_discovery(0, 0); }
 static uint32_t roam_start = P25_DISCOVERY_START, roam_end = P25_DISCOVERY_END;
 static disc_source_t roam_source = DISC_SOURCE_NSW;
-enum { ROAM_RUN, ROAM_SOURCE, ROAM_START, ROAM_END, ROAM_SITE, ROAM_FREQ, ROAM_NEIGHBORS, ROAM_HISTORY, ROAM_HOLD, ROAM_GROUP, ROAM_ROWS };
+enum { ROAM_RUN, ROAM_SOURCE, ROAM_START, ROAM_END, ROAM_SITE, ROAM_FREQ, ROAM_NEIGHBORS, ROAM_HISTORY, ROAM_HOLD, ROAM_MEASURE, ROAM_IGNORE_CURRENT, ROAM_SITE_HOLD, ROAM_GROUP, ROAM_ROWS };
 static uint16_t p25_roam_count(void)
 {
 	return CONFIG_DMR && CONFIG_CHANNEL_LIST && CONFIG_CHANNEL_EDIT ? ROAM_ROWS : ROAM_GROUP;
@@ -7172,7 +7172,9 @@ static void p25_roam_item(uint16_t i, ui_item_t *it)
 		TRN(DISC_END_LABEL, "End frequency"), TRN(ROAM_CURRENT_SITE, "Current site"),
 		TRN(HOME_STATE_P25T_CONTROL, "Control channel"),
 		TRN(ROAM_NEIGHBORS_TITLE, "Neighbors"), TRN(ROAM_HISTORY_TITLE, "Site history"),
-		TRN(P25_HOLD_LABEL, "HOLD"), TRN(CHAN_LABEL_RX_GROUP_LIST, "RX group list"),
+		TRN(P25_HOLD_LABEL, "HOLD"), TRN(ROAM_MEASURE_NEIGHBORS, "Measure Neighbors"),
+		TRN(ROAM_IGNORE_CURRENT, "Ignore Current Site"), TRN(ROAM_SITE_HOLD, "Site Hold"),
+		TRN(CHAN_LABEL_RX_GROUP_LIST, "RX group list"),
 	};
 	const radio_view_t *v = ui_view();
 	p25_discovery_status_t st;
@@ -7209,6 +7211,10 @@ static void p25_roam_item(uint16_t i, ui_item_t *it)
 		break;
 	case ROAM_NEIGHBORS: sb_u32(&b, v->p25_neighbor_count, 1); break;
 	case ROAM_HISTORY: sb_u32(&b, v->p25_roam_history_count, 1); break;
+	case ROAM_SITE_HOLD:
+		if (v->p25_roam_site_held)
+			str_copy(it->label, sizeof it->label, TR(ROAM_RESUME, "Resume Roaming"));
+		break;
 	case ROAM_HOLD:
 		if (v->p25_hold_tg)
 			ui_p25_hold_name(v->p25_hold_tg, it->value, sizeof it->value);
@@ -7333,6 +7339,12 @@ static void p25_roam_select(uint16_t i, bool hold)
 #endif
 	} else if (i == ROAM_HOLD) {
 		ui_p25_hold_toggle();
+	} else if (i == ROAM_MEASURE) {
+		radio_req_p25_roam_action(RADIO_ROAM_MEASURE);
+	} else if (i == ROAM_IGNORE_CURRENT) {
+		radio_req_p25_roam_action(RADIO_ROAM_IGNORE_CURRENT);
+	} else if (i == ROAM_SITE_HOLD) {
+		radio_req_p25_roam_action(RADIO_ROAM_TOGGLE_SITE_HOLD);
 	} else if (i == ROAM_SOURCE && !ui_view()->p25_roaming) {
 		roam_source = (roam_source + 1) % DISC_SOURCE_COUNT;
 	} else if (i == ROAM_NEIGHBORS || i == ROAM_HISTORY) {

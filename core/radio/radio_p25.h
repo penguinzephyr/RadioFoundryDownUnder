@@ -193,6 +193,10 @@ bool radio_p25_in_force(radio_p25_settings_t *out);
 // no fit (P25 then receives nothing and refuses PTT)
 #if CONFIG_P25_DISCOVERY
 void radio_p25_roam_clear_ignored(void);
+uint32_t radio_p25_roam_site_hold(void);
+void radio_p25_roam_set_site_hold(uint32_t id);
+bool radio_p25_roam_site_excluded(uint8_t rfss, uint8_t site);
+bool radio_p25_roam_request(bool measure, uint32_t now);
 bool radio_p25_roam_ignored(uint8_t rfss, uint8_t site);
 bool radio_p25_roam_toggle_ignored(uint8_t rfss, uint8_t site);
 bool radio_p25_roam_neighbors(p25_roam_site_t out[], uint8_t *count);

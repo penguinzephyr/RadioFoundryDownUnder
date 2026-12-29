@@ -1150,6 +1150,7 @@ void radio_req_waterfall_pause(void) { post(RREQ_WATERFALL, -1, 0); }
 void radio_req_p25_hold(void) { post(RREQ_P25_HOLD, 0, 0); }
 #endif
 #if CONFIG_P25_DISCOVERY
+void radio_req_p25_roam_action(uint8_t action) { post(RREQ_P25_ROAM_ACTION, action, pdMS_TO_TICKS(50)); }
 void radio_req_p25_roam_ignore(uint8_t rfss, uint8_t site)
 {
 	post(RREQ_P25_ROAM_IGNORE, ((uint16_t)rfss << 8) | site, pdMS_TO_TICKS(50));

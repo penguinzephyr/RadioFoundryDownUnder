@@ -4118,6 +4118,21 @@ msgid "HOLD"
 msgstr "FIJO"
 
 #: core/ui/ui_menus.c
+msgctxt "ROAM_MEASURE_NEIGHBORS"
+msgid "Measure Neighbors"
+msgstr "Medir vecinos"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_IGNORE_CURRENT"
+msgid "Ignore Current Site"
+msgstr "Ignorar sitio actual"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_SITE_HOLD"
+msgid "Site Hold"
+msgstr "Retener sitio"
+
+#: core/ui/ui_menus.c
 msgctxt "DISC_FAILED"
 msgid "Failed"
 msgstr "Error"
@@ -4131,6 +4146,11 @@ msgstr "Sin sitio disponible"
 msgctxt "DISC_SCANNING"
 msgid "Scanning"
 msgstr "Escaneando"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_RESUME"
+msgid "Resume Roaming"
+msgstr "Reanudar itinerancia"
 
 #: core/ui/ui_menus.c
 msgctxt "ROAM_HISTORY_EMPTY"

@@ -26,6 +26,10 @@ TSBKs per second and uses RSSI to break ties. A weak-site survey requires at lea
 and runs at most once every 30 seconds. Probes never interrupt voice playback. Measurements stay with the learned
 neighbor and are shown for 60 seconds. OK on a neighbor toggles its session-only ignore state. An ignored RFSS/site
 is skipped on every frequency in the session's network, including during the fallback sweep.
+A manual neighbor measurement takes the next batch of up to three eligible neighbors, waits for the control
+channel between calls, and prefers returning to the current site regardless of the results. Site Hold restricts
+control acquisition and fallback to the selected RFSS/site. Ignoring the current site releases Site Hold and
+starts reacquisition without changing the talkgroup filter.
 After 60 seconds without acquisition, the radio
 resumes the configured discovery sweep for the same network. Roam publishes up to twelve learned control
 channels with their advertised RFSS and Site ID, and tracks the six most recent confirmed site acquisitions. A probe

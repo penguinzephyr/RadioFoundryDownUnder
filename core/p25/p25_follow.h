@@ -139,6 +139,7 @@ typedef struct {
 	void (*next_list)(void *ctx);
 #if CONFIG_P25_DISCOVERY
 	bool (*roam_ignored)(uint8_t rfss, uint8_t site);
+	uint32_t (*roam_site_hold)(void);	// zero or one plus the packed RFSS/site
 #endif
 } p25_follow_hooks_t;
 
@@ -283,7 +284,8 @@ typedef struct {
 	uint16_t quality_blocks;
 	uint8_t probe_index, probe_next, probe_count, probe_best, probe_blocks, probe_min_rate;
 	int16_t probe_rssi;
-	bool probe_net, probe_site;
+	uint8_t probe_cursor, probe_seen;
+	bool probe_net, probe_site, probe_manual;
 #endif
 	uint8_t phase;		// in a hunt: dwell, identity wait, backoff
 	uint8_t left_why;	// why left_ch / left_tg was left (LEAVE_* in p25_follow.c)
@@ -329,6 +331,7 @@ void p25_follow_tick(p25_follow_t *f, uint32_t now);
 // A copy of the view for another task
 void p25_follow_view(const p25_follow_t *f, p25_follow_view_t *out);
 #if CONFIG_P25_DISCOVERY
+bool p25_follow_roam_request(p25_follow_t *f, bool measure, uint32_t now);
 void p25_follow_seed_neighbors(p25_follow_t *f, const p25_roam_site_t *sites, uint8_t count);
 uint8_t p25_follow_neighbors(const p25_follow_t *f, p25_roam_site_t out[P25_FOLLOW_LEARN]);
 #endif

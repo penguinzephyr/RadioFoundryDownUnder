@@ -223,6 +223,7 @@ typedef enum {
 	RREQ_P25_HOLD,
 	RREQ_P25_ROAM,
 	RREQ_P25_ROAM_IGNORE,
+	RREQ_P25_ROAM_ACTION,
 	RREQ_P25_DISCOVERY_LISTEN, // result index
 	RREQ_P25_DISCOVERY, // arg: start Hz, preset, or 0 to stop; arg2: end Hz
 	RREQ_PAGER_TRIGGER, // capcode and saved P25 trunked channel, or channel zero to disarm
@@ -379,6 +380,7 @@ typedef struct {
 	int32_t roam_start;
 	uint32_t roam_end;
 	uint16_t roam_rx_group;
+	uint8_t roam_pending;
 #endif
 #if CONFIG_POCSAG
 	bool pager_held, pager_stopping;

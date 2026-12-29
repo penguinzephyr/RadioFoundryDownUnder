@@ -3201,6 +3201,15 @@ static int check_p25_roam_screen(void)
 		return 1;
 	}
 	sim_reset(sim_geom_find("240x320i10x5"), SIM_MAP_K);
+	if (!sim_run("p25 ok 8 8 ok p25t:2 p25site:ABC,253,247 p25neighbors "
+		     "up up expect:shows=Site_Hold ok expect:shows=Resume_Roaming "
+		     "up up expect:shows=Measure_Neighbors ok up up up ok expect:screen=p25-roam-neighbors "
+		     "expect:shows=38_TSBK/s back down down down down down "
+		     "expect:shows=Resume_Roaming ok expect:shows=Site_Hold up ok down down down expect:shows=Scanning", err, sizeof err)) {
+		printf("FAIL P25T Roam site controls: %s\n", err);
+		return 1;
+	}
+	sim_reset(sim_geom_find("240x320i10x5"), SIM_MAP_K);
 	if (!sim_run("p25 ok 8 8 up expect:shows=All_talkgroups ok expect:screen=chpick down ok expect:screen=p25-roam expect:shows=County ok up ok expect:shows=All_talkgroups", err, sizeof err)) {
 		printf("FAIL P25T Roam RX group: %s\n", err);
 		return 1;

@@ -4118,6 +4118,21 @@ msgid "HOLD"
 msgstr "BLOCCO"
 
 #: core/ui/ui_menus.c
+msgctxt "ROAM_MEASURE_NEIGHBORS"
+msgid "Measure Neighbors"
+msgstr "Misura siti vicini"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_IGNORE_CURRENT"
+msgid "Ignore Current Site"
+msgstr "Ignora sito attivo"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_SITE_HOLD"
+msgid "Site Hold"
+msgstr "Blocca sito"
+
+#: core/ui/ui_menus.c
 msgctxt "DISC_FAILED"
 msgid "Failed"
 msgstr "Errore"
@@ -4131,6 +4146,11 @@ msgstr "Nessun sito idoneo"
 msgctxt "DISC_SCANNING"
 msgid "Scanning"
 msgstr "Scansione"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_RESUME"
+msgid "Resume Roaming"
+msgstr "Riprendi roaming"
 
 #: core/ui/ui_menus.c
 msgctxt "ROAM_HISTORY_EMPTY"

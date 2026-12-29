@@ -707,7 +707,7 @@ typedef struct {
 	uint16_t p25_roam_sysid;
 	p25_roam_site_t p25_neighbors[P25_FOLLOW_LEARN], p25_roam_history[RADIO_P25_ROAM_HISTORY];
 	uint8_t p25_neighbor_count, p25_roam_history_count;
-	bool discovery_listening, discovery_listen_failed, p25_roaming, p25_roam_no_site;
+	bool discovery_listening, discovery_listen_failed, p25_roaming, p25_roam_no_site, p25_roam_site_held;
 #endif
 #if CONFIG_ACARS
 	acars_state_t acars_state;
@@ -752,6 +752,8 @@ void radio_req_p25_hold(void);
 #include "p25/p25_discovery.h"
 enum { RADIO_P25_DISCOVERY_NSW = -1, RADIO_P25_DISCOVERY_VIC = -2 };
 void radio_req_discovery(int32_t start, uint32_t end);
+enum { RADIO_ROAM_MEASURE = 1, RADIO_ROAM_IGNORE_CURRENT, RADIO_ROAM_TOGGLE_SITE_HOLD };
+void radio_req_p25_roam_action(uint8_t action);
 void radio_req_p25_roam_ignore(uint8_t rfss, uint8_t site);
 void radio_req_p25_roam(int32_t start, uint32_t end, uint16_t rx_group); // positive start Hz or a preset
 void radio_req_discovery_listen(unsigned index);

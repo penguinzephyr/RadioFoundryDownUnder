@@ -4120,6 +4120,21 @@ msgid "HOLD"
 msgstr "保持"
 
 #: core/ui/ui_menus.c
+msgctxt "ROAM_MEASURE_NEIGHBORS"
+msgid "Measure Neighbors"
+msgstr "测量周边站点"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_IGNORE_CURRENT"
+msgid "Ignore Current Site"
+msgstr "忽略当前站点"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_SITE_HOLD"
+msgid "Site Hold"
+msgstr "锁定站点"
+
+#: core/ui/ui_menus.c
 msgctxt "DISC_FAILED"
 msgid "Failed"
 msgstr "失败"
@@ -4133,6 +4148,11 @@ msgstr "无可选站点"
 msgctxt "DISC_SCANNING"
 msgid "Scanning"
 msgstr "正在扫描"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_RESUME"
+msgid "Resume Roaming"
+msgstr "恢复漫游"
 
 #: core/ui/ui_menus.c
 msgctxt "ROAM_HISTORY_EMPTY"

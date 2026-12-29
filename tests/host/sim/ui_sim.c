@@ -582,6 +582,23 @@ void radio_req_discovery(int32_t start, uint32_t end)
 	}
 }
 static radio_view_t view;
+void radio_req_p25_roam_action(uint8_t action)
+{
+	if (!view.p25_roaming)
+		return;
+	if (action == RADIO_ROAM_TOGGLE_SITE_HOLD) {
+		view.p25_roam_site_held = !view.p25_roam_site_held;
+	} else if (action == RADIO_ROAM_MEASURE) {
+		for (unsigned i = 0; i < view.p25_neighbor_count; i++) {
+			view.p25_neighbors[i].measured_ms = hal_millis();
+			view.p25_neighbors[i].rate = 38;
+			view.p25_neighbors[i].rssi = -84;
+		}
+	} else if (action == RADIO_ROAM_IGNORE_CURRENT) {
+		view.p25_roam_site_held = false;
+		sim_discovery_listening(false);
+	}
+}
 void radio_req_p25_roam_ignore(uint8_t rfss, uint8_t site)
 {
 	for (unsigned i = 0; i < view.p25_neighbor_count; i++) {
