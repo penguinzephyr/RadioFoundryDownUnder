@@ -4122,6 +4122,11 @@ msgctxt "DISC_FAILED"
 msgid "Failed"
 msgstr "Échec"
 
+#: core/ui/ui_menus.c
+msgctxt "ROAM_NO_SITE"
+msgid "No eligible site"
+msgstr "Aucun site admissible"
+
 #: core/ui/ui_menus.c core/ui/ui_screens.c
 msgctxt "DISC_SCANNING"
 msgid "Scanning"
@@ -4136,6 +4141,11 @@ msgstr "Aucun site visité"
 msgctxt "ROAM_NEIGHBORS_EMPTY"
 msgid "No neighbors learned"
 msgstr "Aucun voisin détecté"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_SITE_IGNORED"
+msgid "Ignored"
+msgstr "Ignoré"
 
 #: core/ui/ui_menus.c
 msgctxt "DISC_RUN_LABEL"
@@ -4281,6 +4291,11 @@ msgstr "Voisin annoncé"
 msgctxt "DISC_SECONDARY"
 msgid "Secondary CC"
 msgstr "CC secondaire"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_NEIGHBOR_HINT"
+msgid "OK ignore/allow"
+msgstr "OK ignorer/autoriser"
 
 #: core/ui/ui_menus.c
 msgctxt "PAGER_TRIGGER_ARM"

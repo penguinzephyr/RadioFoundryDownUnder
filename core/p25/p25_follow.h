@@ -25,6 +25,12 @@ typedef struct {
 	uint32_t hz;
 	uint16_t channel;
 	uint8_t rfss, site;
+#if CONFIG_P25_DISCOVERY
+	uint32_t measured_ms;
+	int16_t rssi;
+	uint8_t rate;
+	bool ignored;
+#endif
 } p25_roam_site_t;
 
 #define P25_FOLLOW_LEARN_DEFAULT 4
@@ -131,6 +137,9 @@ typedef struct {
 	// cfg.cc_more: no control channel of cfg.cc answered. The caller puts the list after it in cfg (ncc, cc, cc_more,
 	// cc_list), the first again after the last. From p25_follow_tick only, so it may take its time
 	void (*next_list)(void *ctx);
+#if CONFIG_P25_DISCOVERY
+	bool (*roam_ignored)(uint8_t rfss, uint8_t site);
+#endif
 } p25_follow_hooks_t;
 
 enum { P25_FOLLOW_OFF, P25_FOLLOW_HUNT, P25_FOLLOW_CONTROL, P25_FOLLOW_VOICE };
@@ -267,7 +276,14 @@ typedef struct {
 	uint32_t neighbor_hz[P25_FOLLOW_LEARN];
 	uint8_t neighbor_rfss[P25_FOLLOW_LEARN], neighbor_site[P25_FOLLOW_LEARN];
 	uint8_t roam_rfss, roam_site;	// last confirmed site, kept during a hunt
-	uint8_t probe_good;	// the last verified neighbor, or UINT8_MAX
+	uint32_t neighbor_ms[P25_FOLLOW_LEARN];
+	int16_t neighbor_rssi[P25_FOLLOW_LEARN];
+	uint8_t neighbor_rate[P25_FOLLOW_LEARN];
+	uint32_t quality_since, weak_survey_ms;
+	uint16_t quality_blocks;
+	uint8_t probe_index, probe_next, probe_count, probe_best, probe_blocks, probe_min_rate;
+	int16_t probe_rssi;
+	bool probe_net, probe_site;
 #endif
 	uint8_t phase;		// in a hunt: dwell, identity wait, backoff
 	uint8_t left_why;	// why left_ch / left_tg was left (LEAVE_* in p25_follow.c)

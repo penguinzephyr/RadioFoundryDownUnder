@@ -7185,6 +7185,7 @@ static void p25_roam_item(uint16_t i, ui_item_t *it)
 	switch (i) {
 	case ROAM_RUN:
 		sb_str(&b, linked ? TR(VALUE_ON, "On") : st.failed ? TR(DISC_FAILED, "Failed") :
+		       v->p25_roam_no_site ? TR(ROAM_NO_SITE, "No eligible site") :
 		       v->p25_roaming ? TR(DISC_SCANNING, "Scanning") : TR(VALUE_OFF, "Off"));
 		break;
 	case ROAM_SOURCE:
@@ -7286,11 +7287,31 @@ static void roam_list_item(uint16_t i, ui_item_t *it)
 	sb_init(&b, it->label, sizeof it->label);
 	roam_site_text(&b, site->rfss, site->site, roam_list_labels(sites, count)[i].label);
 	sb_init(&b, it->value, sizeof it->value);
-	if (site->hz)
+	if (!history && site->ignored) {
+		sb_str(&b, TR(ROAM_SITE_IGNORED, "Ignored"));
+	} else if (!history && site->measured_ms && ui_st.now_ms - site->measured_ms < 60000u) {
+		sb_u32(&b, site->rate, 1);
+		sb_str(&b, " TSBK/s");
+		if (site->rssi < 0) {
+			sb_str(&b, " ");
+			sb_i32(&b, site->rssi);
+			sb_str(&b, " dBm");
+		}
+	} else if (site->hz)
 		sb_freq(&b, site->hz);
 	else {
 		sb_str(&b, "CH ");
 		sb_hex(&b, site->channel, 4);
+	}
+}
+
+static void roam_neighbor_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	const radio_view_t *v = ui_view();
+	if (v->p25_roaming && i < roam_list_size(false)) {
+		const p25_roam_site_t *n = &v->p25_neighbors[i];
+		radio_req_p25_roam_ignore(n->rfss, n->site);
 	}
 }
 
@@ -7537,7 +7558,8 @@ static bool disc_key(const input_event_t *ev)
 }
 static const ui_scr_def_t p25_roam_neighbors_screen = {
 	.name = "p25-roam-neighbors", .flags = SF_LIST, .prefix = TRN(ROAM_NEIGHBORS_TITLE, "Neighbors"),
-	.count = roam_list_count, .item = roam_list_item,
+	.count = roam_list_count, .item = roam_list_item, .select = roam_neighbor_select,
+	.hint = TRN(ROAM_NEIGHBOR_HINT, "OK ignore/allow"),
 };
 static const ui_scr_def_t p25_roam_history_screen = {
 	.name = "p25-roam-history", .flags = SF_LIST, .prefix = TRN(ROAM_HISTORY_TITLE, "Site history"),

@@ -581,6 +581,15 @@ void radio_req_discovery(int32_t start, uint32_t end)
 		sim_discovery_listening(false);
 	}
 }
+static radio_view_t view;
+void radio_req_p25_roam_ignore(uint8_t rfss, uint8_t site)
+{
+	for (unsigned i = 0; i < view.p25_neighbor_count; i++) {
+		p25_roam_site_t *n = &view.p25_neighbors[i];
+		if (n->rfss == rfss && n->site == site)
+			n->ignored = !n->ignored;
+	}
+}
 void radio_req_p25_roam(int32_t start, uint32_t end, uint16_t rx_group)
 {
 	(void)rx_group;

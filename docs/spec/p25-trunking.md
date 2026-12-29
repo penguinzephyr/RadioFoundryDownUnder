@@ -20,8 +20,13 @@ verified WACN and System ID and permits site-specific NACs. The sweep uses eithe
 one of the regional presets shared with P25 Site Finder. **NSW Preset** covers 137 discrete control frequencies
 and remains the default for both tools. **VIC Preset** covers 88 listed control frequencies. Roam reuses its
 selected source during range recovery. The follower reuses the learned adjacent and secondary
-control channels and prioritizes the last verified neighbor during reacquisition. A probe lasts up to 350 ms before
-returning to the current site and runs only on the control channel. After 60 seconds without acquisition, the radio
+control channels. On loss of control or a weak decode window, the follower samples up to three learned neighbors for
+1.25 seconds each. Candidates must confirm the network and advertised site. The follower compares checksum-valid
+TSBKs per second and uses RSSI to break ties. A weak-site survey requires at least a 5 TSBK/s improvement to switch,
+and runs at most once every 30 seconds. Probes never interrupt voice playback. Measurements stay with the learned
+neighbor and are shown for 60 seconds. OK on a neighbor toggles its session-only ignore state. An ignored RFSS/site
+is skipped on every frequency in the session's network, including during the fallback sweep.
+After 60 seconds without acquisition, the radio
 resumes the configured discovery sweep for the same network. Roam publishes up to twelve learned control
 channels with their advertised RFSS and Site ID, and tracks the six most recent confirmed site acquisitions. A probe
 does not add a history entry. Learned neighbors and resolved frequencies survive a fallback sweep and seed the

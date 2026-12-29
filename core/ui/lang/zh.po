@@ -4124,6 +4124,11 @@ msgctxt "DISC_FAILED"
 msgid "Failed"
 msgstr "失败"
 
+#: core/ui/ui_menus.c
+msgctxt "ROAM_NO_SITE"
+msgid "No eligible site"
+msgstr "无可选站点"
+
 #: core/ui/ui_menus.c core/ui/ui_screens.c
 msgctxt "DISC_SCANNING"
 msgid "Scanning"
@@ -4138,6 +4143,11 @@ msgstr "无接收记录"
 msgctxt "ROAM_NEIGHBORS_EMPTY"
 msgid "No neighbors learned"
 msgstr "未发现周边站点"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_SITE_IGNORED"
+msgid "Ignored"
+msgstr "已忽略"
 
 #: core/ui/ui_menus.c
 msgctxt "DISC_RUN_LABEL"
@@ -4283,6 +4293,11 @@ msgstr "广播其他站点"
 msgctxt "DISC_SECONDARY"
 msgid "Secondary CC"
 msgstr "备用CC 信道"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_NEIGHBOR_HINT"
+msgid "OK ignore/allow"
+msgstr "OK 忽略/允许"
 
 #: core/ui/ui_menus.c
 msgctxt "PAGER_TRIGGER_ARM"

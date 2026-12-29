@@ -18144,6 +18144,80 @@ static void test_detour(void)
 #endif
 
 #if CONFIG_P25_DISCOVERY
+static void roam_quality_tune(uint32_t hz, uint8_t reason, uint32_t id, void *ctx)
+{
+	(void)reason;
+	(void)id;
+	*(uint32_t *)ctx = hz;
+}
+
+static void roam_quality_packets(p25_follow_t *f, uint8_t site_id, unsigned count, uint32_t at)
+{
+	uint8_t block[P25_TSBK_BYTES];
+	p25_tsbk_t m = { .kind = P25_TSBK_NET, .last = true, .u.net = { .wacn = TS_WACN, .sysid = TS_SYSID } };
+	p25_tsbk_make(&m, block);
+	p25_follow_tsbk(f, block, TS_NAC, at);
+	m = (p25_tsbk_t){ .kind = P25_TSBK_RFSS, .last = true,
+		.u.site = { .sysid = TS_SYSID, .rfss = 1, .site = site_id } };
+	p25_tsbk_make(&m, block);
+	for (unsigned i = 1; i < count; i++)
+		p25_follow_tsbk(f, block, TS_NAC, at);
+}
+
+static void test_roam_quality(void)
+{
+	static const p25_follow_hooks_t hooks = { .tune = roam_quality_tune, .roam_ignored = radio_p25_roam_ignored };
+	static const p25_follow_cfg_t cfg = {
+		.roam = true, .wacn = TS_WACN, .sysid = TS_SYSID, .nac = P25_NAC_ANY, .home_hz = 419725000u,
+	};
+	static const p25_roam_site_t sites[] = {
+		{ .rfss = 1, .site = 8, .channel = 0x1001, .hz = 419875000u },
+		{ .rfss = 1, .site = 9, .channel = 0x1002, .hz = 419925000u },
+		{ .rfss = 1, .site = 9, .channel = 0x1003, .hz = 419975000u },
+	};
+	p25_follow_t f;
+	uint32_t tuned = 0;
+	radio_p25_roam_clear_ignored();
+	p25_follow_begin(&f, &cfg, &hooks, &tuned, 0);
+	p25_follow_retuned(&f, 0);
+	roam_quality_packets(&f, 7, 4, 10);
+	p25_follow_hold(&f, 201, 20);
+	p25_follow_seed_neighbors(&f, sites, 3);
+	p25_follow_tick(&f, 3020);
+	CHECK(tuned == sites[0].hz);
+	p25_follow_retuned(&f, 3020);
+	roam_quality_packets(&f, 8, 12, 3100);
+	p25_follow_tick(&f, 4270);
+	CHECK(tuned == sites[1].hz);
+	p25_follow_retuned(&f, 4270);
+	roam_quality_packets(&f, 9, 45, 4350);
+	p25_follow_tick(&f, 5520);
+	CHECK(tuned == sites[2].hz);
+	p25_follow_retuned(&f, 5520);
+	p25_follow_tick(&f, 6770);
+	CHECK(tuned == sites[1].hz && f.manual_tg == 201);
+	p25_roam_site_t neighbors[P25_FOLLOW_LEARN];
+	CHECK(p25_follow_neighbors(&f, neighbors) == 3 && neighbors[1].rate == 36 &&
+	      neighbors[0].rate == 9 && neighbors[2].rate == 0);
+	p25_follow_retuned(&f, 6770);
+	roam_quality_packets(&f, 9, 4, 6780);
+	CHECK(f.view.state == P25_FOLLOW_CONTROL && f.view.site == 9 && f.manual_tg == 201);
+
+	CHECK(radio_p25_roam_toggle_ignored(1, 9));
+	p25_follow_begin(&f, &cfg, &hooks, &tuned, 7000);
+	p25_follow_retuned(&f, 7000);
+	roam_quality_packets(&f, 7, 4, 7010);
+	p25_follow_seed_neighbors(&f, sites, 3);
+	CHECK(p25_follow_neighbors(&f, neighbors) == 3 && neighbors[1].ignored && neighbors[2].ignored);
+	p25_follow_tick(&f, 10020);
+	CHECK(tuned == sites[0].hz);
+	p25_follow_retuned(&f, 10020);
+	roam_quality_packets(&f, 8, 12, 10100);
+	p25_follow_tick(&f, 11270);
+	CHECK(tuned == sites[0].hz);
+	CHECK(radio_p25_roam_toggle_ignored(1, 9) && !radio_p25_roam_ignored(1, 9));
+}
+
 static void test_discovery(void)
 {
 	setup_codeplug();
@@ -19011,6 +19085,7 @@ int main(void)
 	test_waterfall();
 #endif
 #if CONFIG_P25_DISCOVERY
+	test_roam_quality();
 	test_discovery();
 #endif
 #if CONFIG_POCSAG

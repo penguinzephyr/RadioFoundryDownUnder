@@ -11348,7 +11348,8 @@ static void discovery_leave(radio_sm_t *sm, uint32_t now)
 {
 	discovery_stop_audio(sm, now);
 	sm->view.discovery_listen_failed = false;
-	sm->view.p25_roaming = false;
+	sm->view.p25_roaming = sm->view.p25_roam_no_site = false;
+	radio_p25_roam_clear_ignored();
 #if CONFIG_P25_HOME_LAYOUTS
 	sm->view.p25_history = (radio_p25_history_t){0};
 #endif
@@ -11480,8 +11481,8 @@ static void discovery_tick(radio_sm_t *sm, uint32_t now)
 			roam_log_site(sm, &trunk.v);
 			p25_roam_site_t neighbors[P25_FOLLOW_LEARN];
 			uint8_t count;
-			if (trunk.v.state == P25_FOLLOW_CONTROL && trunk.v.site != UINT8_MAX &&
-			    radio_p25_roam_neighbors(neighbors, &count) &&
+			if (radio_p25_roam_neighbors(neighbors, &count) &&
+			    (count || trunk.v.state == P25_FOLLOW_CONTROL) &&
 			    (count != sm->view.p25_neighbor_count ||
 			     memcmp(neighbors, sm->view.p25_neighbors, count * sizeof neighbors[0]))) {
 				memcpy(sm->view.p25_neighbors, neighbors, count * sizeof neighbors[0]);
@@ -11513,16 +11514,18 @@ static void discovery_tick(radio_sm_t *sm, uint32_t now)
 	if (sm->view.p25_roaming) {
 		for (unsigned i = 0; i < st.count; i++) {
 			p25_discovery_site_t site;
-			if (!p25_discovery_result(i, &site) ||
+			if (!p25_discovery_result(i, &site) || radio_p25_roam_ignored(site.rfss, site.site) ||
 			    (sm->view.p25_roam_wacn != UINT32_MAX &&
 			     (site.wacn != sm->view.p25_roam_wacn || site.sysid != sm->view.p25_roam_sysid)))
 				continue;
+			sm->view.p25_roam_no_site = false;
 			sm->view.p25_roam_wacn = site.wacn;
 			sm->view.p25_roam_sysid = site.sysid;
 			discovery_listen(sm, i, now);
 			return;
 		}
 		if (!st.scanning) {
+			sm->view.p25_roam_no_site = true;
 			roam_restart_scan(sm, now);
 			return;
 		}
@@ -11992,6 +11995,20 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 	}
 #endif
 #if CONFIG_P25_DISCOVERY
+	if (req->type == RREQ_P25_ROAM_IGNORE) {
+		if (sm->view.p25_roaming) {
+			uint8_t rfss = (uint8_t)(req->arg >> 8), site = (uint8_t)req->arg;
+			if (radio_p25_roam_toggle_ignored(rfss, site)) {
+				for (unsigned i = 0; i < sm->view.p25_neighbor_count; i++) {
+					p25_roam_site_t *n = &sm->view.p25_neighbors[i];
+					if (n->rfss == rfss && n->site == site)
+						n->ignored = radio_p25_roam_ignored(rfss, site);
+				}
+				changed(sm);
+			}
+		}
+		return;
+	}
 	if (req->type == RREQ_P25_ROAM) {
 		if (!sm->discovery_held) {
 			discovery_enter(sm, req->arg, req->arg2, now_ms);
@@ -11999,6 +12016,7 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 				sm->roam_start = req->arg;
 				sm->roam_end = req->arg2;
 				sm->roam_rx_group = req->p25_roam_group;
+				radio_p25_roam_clear_ignored();
 				sm->view.p25_roam_wacn = UINT32_MAX;
 				sm->view.p25_neighbor_count = sm->view.p25_roam_history_count = 0;
 				sm->view.p25_roaming = true;
