@@ -11,7 +11,8 @@ that support it. The status bar shows P25T while the follower owns the receiver.
 The temporary configuration is receive-only and has no transmit frequency, registration, or affiliation.
 
 Custom Tools > P25 Site Finder defaults to **NSW Preset**, a sweep of 137 listed control frequencies.
-**VIC Preset** sweeps 88 listed control frequencies from 165.3750 to 168.1875 MHz.
+**VIC Preset** sweeps 88 listed control frequencies from 165.3750 to 168.1875 MHz. **SA Preset** sweeps
+51 primary control frequencies from 412.5625 to 422.1375 MHz, listed by [ScanSA](https://scansa.au/sites/).
 Presets tune the listed frequencies directly. Select **Manual range** to enter start and end frequencies
 (defaults 400 and 430 MHz) on a 6.25 kHz grid relative to the start. The end must align with the step. The radio checks the supported receive band at each tune. Start
 is refused while paging, scanning, in hotspot/bench mode, or tracking satellites. An active channel transmission

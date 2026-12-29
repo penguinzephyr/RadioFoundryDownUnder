@@ -18396,6 +18396,27 @@ static void test_discovery(void)
 	CHECK(st.total == 88 && st.scanning);
 	req(RREQ_P25_DISCOVERY, 0);
 
+	req(RREQ_P25_DISCOVERY, RADIO_P25_DISCOVERY_SA);
+	p25_discovery_status(&st);
+	CHECK(st.held && st.scanning && st.total == 51 && hw.rx_hz == 412562500u && !sm.view.p25_roaming);
+	previous = 0;
+	for (unsigned i = 0; i < 51; ++i) {
+		p25_discovery_status(&st);
+		CHECK(st.scanning && st.checked == i && st.hz > previous && hw.rx_hz == st.hz);
+		previous = st.hz;
+		run(250);
+	}
+	p25_discovery_status(&st);
+	CHECK(!st.scanning && !st.failed && st.checked == 51 && previous == 422137500u && hw.tx_calls == txs);
+	req(RREQ_P25_DISCOVERY, 0);
+
+	r.arg = RADIO_P25_DISCOVERY_SA;
+	radio_sm_request(&sm, &r, now);
+	CHECK(sm.view.p25_roaming && hw.rx_hz == 412562500u);
+	p25_discovery_status(&st);
+	CHECK(st.total == 51 && st.scanning && hw.tx_calls == txs);
+	req(RREQ_P25_DISCOVERY, 0);
+
 }
 #endif
 

@@ -56,6 +56,21 @@ static const uint32_t vic_control_hz[] = {
 #define VIC_CONTROL_COUNT (sizeof vic_control_hz / sizeof vic_control_hz[0])
 _Static_assert(VIC_CONTROL_COUNT == 88, "VIC preset channel count");
 
+// Primary control frequencies in Hz from the ScanSA site list.
+static const uint32_t sa_control_hz[] = {
+	412562500u, 412750000u, 412812500u, 412962500u, 412975000u, 412987500u,
+	413000000u, 413012500u, 413037500u, 413050000u, 413062500u, 413087500u,
+	413125000u, 413137500u, 413150000u, 413162500u, 413175000u, 413187500u,
+	413200000u, 413212500u, 413225000u, 413250000u, 413262500u, 413275000u,
+	413287500u, 413312500u, 413325000u, 413337500u, 413350000u, 413362500u,
+	413375000u, 413387500u, 413412500u, 413437500u, 413450000u, 420025000u,
+	420075000u, 420087500u, 420100000u, 420125000u, 420150000u, 420175000u,
+	420212500u, 420237500u, 420250000u, 422012500u, 422025000u, 422037500u,
+	422075000u, 422087500u, 422137500u,
+};
+#define SA_CONTROL_COUNT (sizeof sa_control_hz / sizeof sa_control_hz[0])
+_Static_assert(SA_CONTROL_COUNT == 51, "SA preset channel count");
+
 static const uint32_t *preset_hz;
 static p25_discovery_status_t status;
 static p25_discovery_site_t sites[P25_DISCOVERY_MAX];
@@ -184,6 +199,11 @@ bool p25_discovery_begin_nsw(const hal_air_t *air)
 bool p25_discovery_begin_vic(const hal_air_t *air)
 {
 	return begin_preset(air, vic_control_hz, VIC_CONTROL_COUNT);
+}
+
+bool p25_discovery_begin_sa(const hal_air_t *air)
+{
+	return begin_preset(air, sa_control_hz, SA_CONTROL_COUNT);
 }
 
 bool p25_discovery_open(void)

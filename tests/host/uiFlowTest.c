@@ -145,8 +145,8 @@ static const flow_t flows[] = {
 	{ "P25 Site Finder opens from Custom Tools", "p25", "ok 8 2",
 	  "screen=p25-discovery", 3, false },
 	{ "P25 Site Finder defaults to the NSW preset", "p25 ok 8 2",
-	  "expect:shows=NSW_Preset ok expect:shows=Scanning down down down down down down expect:shows=0/137 up up up up up up ok down ok expect:shows=VIC_Preset up ok expect:shows=Scanning down down down down down down expect:shows=0/88 up up up up up up ok down ok expect:shows=Manual_range ok",
-	  "screen=p25-discovery shows=NSW_Preset", 41, false },
+	  "expect:shows=NSW_Preset ok expect:shows=Scanning down down down down down down expect:shows=0/137 up up up up up up ok down ok expect:shows=VIC_Preset up ok expect:shows=Scanning down down down down down down expect:shows=0/88 up up up up up up ok down ok expect:shows=SA_Preset up ok expect:shows=Scanning down down down down down down expect:shows=0/51 up up up up up up ok down ok expect:shows=Manual_range ok",
+	  "screen=p25-discovery shows=NSW_Preset", 59, false },
 	{ "P25 Site Finder displays site details", "p25", "ok 8 2 ok down down down down down down down down down down ok",
 	  "screen=p25-discovery shows=NAC shows=Site_name shows=Example_Ridge", 15, false },
 	{ "P25 Site Finder shows Unknown for the same site on a different system", "p25",
@@ -3196,7 +3196,7 @@ static int check_p25_roam_screen(void)
 		return 1;
 	}
 	sim_reset(sim_geom_find("240x320i10x5"), SIM_MAP_K);
-	if (!sim_run("p25 ok 8 8 expect:shows=NSW_Preset ok expect:shows=Scanning expect:shows=413.112 ok down ok expect:shows=VIC_Preset up ok expect:shows=Scanning expect:shows=165.375 ok down ok expect:shows=Manual_range ok expect:shows=NSW_Preset", err, sizeof err)) {
+	if (!sim_run("p25 ok 8 8 expect:shows=NSW_Preset ok expect:shows=Scanning expect:shows=413.112 ok down ok expect:shows=VIC_Preset up ok expect:shows=Scanning expect:shows=165.375 ok down ok expect:shows=SA_Preset up ok expect:shows=Scanning expect:shows=412.562 ok down ok expect:shows=Manual_range ok expect:shows=NSW_Preset", err, sizeof err)) {
 		printf("FAIL P25T Roam scan source: %s\n", err);
 		return 1;
 	}

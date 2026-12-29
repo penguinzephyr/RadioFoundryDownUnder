@@ -4068,6 +4068,11 @@ msgid "VIC Preset"
 msgstr "Préréglage VIC"
 
 #: core/ui/ui_menus.c
+msgctxt "ROAM_SOURCE_SA"
+msgid "SA Preset"
+msgstr "Préréglage SA"
+
+#: core/ui/ui_menus.c
 msgctxt "ROAM_SOURCE_MANUAL"
 msgid "Manual range"
 msgstr "Plage manuelle"

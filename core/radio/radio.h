@@ -750,7 +750,7 @@ void radio_req_p25_hold(void);
 #endif
 #if CONFIG_P25_DISCOVERY
 #include "p25/p25_discovery.h"
-enum { RADIO_P25_DISCOVERY_NSW = -1, RADIO_P25_DISCOVERY_VIC = -2 };
+enum { RADIO_P25_DISCOVERY_NSW = -1, RADIO_P25_DISCOVERY_VIC = -2, RADIO_P25_DISCOVERY_SA = -3 };
 void radio_req_discovery(int32_t start, uint32_t end);
 void radio_req_p25_roam(int32_t start, uint32_t end, uint16_t rx_group); // positive start Hz or a preset
 void radio_req_discovery_listen(unsigned index);

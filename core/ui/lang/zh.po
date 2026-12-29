@@ -4070,6 +4070,11 @@ msgid "VIC Preset"
 msgstr "VIC 预设"
 
 #: core/ui/ui_menus.c
+msgctxt "ROAM_SOURCE_SA"
+msgid "SA Preset"
+msgstr "SA 预设"
+
+#: core/ui/ui_menus.c
 msgctxt "ROAM_SOURCE_MANUAL"
 msgid "Manual range"
 msgstr "自定范围"

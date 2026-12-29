@@ -7122,13 +7122,14 @@ static uint8_t disc_edit, disc_digits_len;
 static char disc_digits[12];
 static int disc_site = -1;
 static bool disc_listen_requested;
-typedef enum { DISC_SOURCE_NSW, DISC_SOURCE_VIC, DISC_SOURCE_MANUAL, DISC_SOURCE_COUNT } disc_source_t;
+typedef enum { DISC_SOURCE_NSW, DISC_SOURCE_VIC, DISC_SOURCE_SA, DISC_SOURCE_MANUAL, DISC_SOURCE_COUNT } disc_source_t;
 static disc_source_t disc_source = DISC_SOURCE_NSW;
 
 static const char *discovery_source_label(disc_source_t source)
 {
 	if (source == DISC_SOURCE_NSW) return TR(ROAM_SOURCE_NSW, "NSW Preset");
 	if (source == DISC_SOURCE_VIC) return TR(ROAM_SOURCE_VIC, "VIC Preset");
+	if (source == DISC_SOURCE_SA) return TR(ROAM_SOURCE_SA, "SA Preset");
 	return TR(ROAM_SOURCE_MANUAL, "Manual range");
 }
 
@@ -7136,6 +7137,7 @@ static int32_t discovery_source_start(disc_source_t source, uint32_t start)
 {
 	if (source == DISC_SOURCE_NSW) return RADIO_P25_DISCOVERY_NSW;
 	if (source == DISC_SOURCE_VIC) return RADIO_P25_DISCOVERY_VIC;
+	if (source == DISC_SOURCE_SA) return RADIO_P25_DISCOVERY_SA;
 	return (int32_t)start;
 }
 enum { DISC_RUN, DISC_SOURCE, DISC_START, DISC_END, DISC_STEP, DISC_FREQ, DISC_CHECKED, DISC_FOUND, DISC_PARTIAL, DISC_DROPPED, DISC_ROWS };

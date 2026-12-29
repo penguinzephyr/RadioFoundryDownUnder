@@ -18,7 +18,7 @@ from the control channel. Multi-block packet data units are excluded.
 P25T Roam uses the optional P25 discovery scanner for initial acquisition and range recovery. It locks to the first
 verified WACN and System ID and permits site-specific NACs. The sweep uses either the manual frequency range or
 one of the regional presets shared with P25 Site Finder. **NSW Preset** covers 137 discrete control frequencies
-and remains the default for both tools. **VIC Preset** covers 88 listed control frequencies. Roam reuses its
+and remains the default for both tools. **VIC Preset** covers 88 listed control frequencies. **SA Preset** covers 51 primary control frequencies. Roam reuses its
 selected source during range recovery. The follower reuses the learned adjacent and secondary
 control channels and prioritizes the last verified neighbor during reacquisition. A probe lasts up to 350 ms before
 returning to the current site and runs only on the control channel. After 60 seconds without acquisition, the radio

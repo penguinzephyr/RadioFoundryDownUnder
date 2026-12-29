@@ -568,12 +568,15 @@ static void sim_roaming(bool on);
 void radio_req_discovery(int32_t start, uint32_t end)
 {
 	if (start) {
-		bool nsw = start == RADIO_P25_DISCOVERY_NSW;
-		bool vic = start == RADIO_P25_DISCOVERY_VIC;
-		uint32_t first = nsw ? 413112500u : vic ? 165375000u : (uint32_t)start;
-		uint32_t last = nsw ? 423700000u : vic ? 168187500u : end;
+		uint32_t first, last, total;
+		switch (start) {
+		case RADIO_P25_DISCOVERY_NSW: first = 413112500u; last = 423700000u; total = 137u; break;
+		case RADIO_P25_DISCOVERY_VIC: first = 165375000u; last = 168187500u; total = 88u; break;
+		case RADIO_P25_DISCOVERY_SA: first = 412562500u; last = 422137500u; total = 51u; break;
+		default: first = (uint32_t)start; last = end; total = (last - first) / P25_DISCOVERY_STEP + 1u; break;
+		}
 		disc_sim = (p25_discovery_status_t){ .start = first, .end = last, .hz = first,
-			.total = nsw ? 137u : vic ? 88u : (last - first) / P25_DISCOVERY_STEP + 1u,
+			.total = total,
 			.held = true, .scanning = true, .count = 2 };
 	} else {
 		disc_sim.held = disc_sim.scanning = false;

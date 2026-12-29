@@ -11365,6 +11365,8 @@ static bool discovery_sweep_begin(int32_t source, uint32_t end)
 		return p25_discovery_begin_nsw(board.air);
 	if (source == RADIO_P25_DISCOVERY_VIC)
 		return p25_discovery_begin_vic(board.air);
+	if (source == RADIO_P25_DISCOVERY_SA)
+		return p25_discovery_begin_sa(board.air);
 	if (source <= 0) return false;
 	uint32_t start = (uint32_t)source;
 	return start <= end && (end - start) % P25_DISCOVERY_STEP == 0 &&
