@@ -2905,6 +2905,24 @@ static int check_satellite_path_endpoint_colors(void)
 }
 #endif
 
+#if CONFIG_P25_DISCOVERY
+static int check_p25_roam_lifecycle(void)
+{
+	char err[200] = "";
+	sim_reset(sim_geom_find("240x320i10x5"), SIM_MAP_K);
+	if (!sim_run("p25 ok 8 8 ok down down down down down down ok long:back expect:screen=home", err, sizeof err) ||
+	    !sim_view()->p25_roaming) {
+		printf("FAIL P25T Roam lifecycle after leaving: roaming=%u %s\n", (unsigned)sim_view()->p25_roaming, err);
+		return 1;
+	}
+	if (!sim_run("ok 8 8 ok expect:screen=p25-roam", err, sizeof err) || sim_view()->p25_roaming) {
+		printf("FAIL P25T Roam explicit stop: roaming=%u %s\n", (unsigned)sim_view()->p25_roaming, err);
+		return 1;
+	}
+	return 0;
+}
+#endif
+
 #if CONFIG_P25_DISCOVERY && CONFIG_P25_HOME_LAYOUTS
 static int check_p25_roam_screen(void)
 {
@@ -2974,6 +2992,9 @@ int main(void)
 {
 	if (check_name_is_id() != 0)
 		return 1;
+#if CONFIG_P25_DISCOVERY
+	fails += check_p25_roam_lifecycle();
+#endif
 #if CONFIG_P25_DISCOVERY && CONFIG_P25_HOME_LAYOUTS
 	fails += check_p25_roam_screen();
 #endif

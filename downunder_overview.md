@@ -21,7 +21,7 @@ preserving or obtaining the codec from your own radio.
 From **Home**, press **OK → 8 Custom Tools**. The menu shows the tools enabled in the build and supported
 by the radio. If another tool owns the receiver, a message such as **Receiver in use: Pager RX** tells you what
 to stop first. Tools that take over the receiver can start on FM or supported digital channels, including
-DMR and P25 trunking. They restore the previous channel on exit. Starting a receive tool can interrupt an
+DMR and P25 trunking. They restore the previous channel when the tool is stopped. Starting a receive tool can interrupt an
 active channel transmission. Release PTT before returning to the channel.
 
 ### 1. Pager RX
@@ -153,7 +153,7 @@ back to the scan. It retains the neighbor list until it confirms a different sit
    turning on **Receive only**.
 2. Check **Current site** and **Control channel** to see where the receiver is listening. **Neighbors**
    shows learned sites, and **Site history** retains the last six site visits. Starting a new session clears both lists.
-3. Turn off **Receive only**, or leave Roam, to restore your previous channel.
+3. Turn off **Receive only** to restore your previous channel. Leaving Roam does not stop reception.
 
 Roam is passive and sends no registration or affiliation. See the [Roam operating guide](docs/user/10-messages-and-signaling.md#p25t-roam).
 

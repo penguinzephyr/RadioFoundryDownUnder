@@ -26,14 +26,15 @@ resumes the configured discovery sweep for the same network. Roam publishes up t
 channels with their advertised RFSS and Site ID, and tracks the six most recent confirmed site acquisitions. A probe
 does not add a history entry. Learned neighbors and resolved frequencies survive a fallback sweep and seed the
 next follower when it reacquires the same site. Roam keeps learned entries while the site is unchanged and replaces
-the list after it confirms a different RFSS or Site ID. Starting a new session clears both lists. An optional codeplug RX group list
+the list after it confirms a different RFSS or Site ID. Starting a new session clears both lists. Leaving the Roam screen does not
+stop the receiver; switching Receive only off stops the session and restores the previous channel. An optional codeplug RX group list
 restricts grant following to its group contacts with valid 16-bit P25 talkgroup IDs.
 
 Talkgroup Hold adds a session-only receive filter while following all talkgroups. The context key toggles the
 current or most recently played group. The follower accepts only grants for that group while held and skips
 encrypted calls. Releasing the hold restores the configured all-talkgroup selection. The filter affects only
-incoming calls. It survives Roam site changes and fallback sweeps, and clears when leaving Roam or tuning away
-from a regular trunked channel.
+incoming calls. It survives Roam site changes and fallback sweeps, and clears when Receive only is switched off or
+when tuning away from a regular trunked channel.
 
 State:
 

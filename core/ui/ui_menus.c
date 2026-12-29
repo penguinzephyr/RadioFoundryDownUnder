@@ -7132,6 +7132,8 @@ enum { DISC_RUN, DISC_SOURCE, DISC_START, DISC_END, DISC_STEP, DISC_FREQ, DISC_C
 enum { DS_LISTEN, DS_RATE, DS_TALKGROUP, DS_NAME, DS_FREQ, DS_NAC, DS_WACN, DS_SYS, DS_RFSS, DS_SITE, DS_LRA, DS_SSC, DS_CHANNEL, DS_ADVERTISED, DS_RSSI, DS_VALID, DS_INVALID, DS_ROWS };
 static void disc_enter(void) { disc_edit = 0; disc_site = -1; disc_listen_requested = false; }
 static void disc_leave(void) { disc_edit = 0; disc_site = -1; radio_req_discovery(0, 0); }
+// Roam owns the receiver until Receive only is switched off, including while Home is open.
+static void roam_leave(void) { disc_edit = 0; disc_site = -1; }
 static uint32_t roam_start = P25_DISCOVERY_START, roam_end = P25_DISCOVERY_END;
 static disc_source_t roam_source = DISC_SOURCE_NSW;
 enum { ROAM_RUN, ROAM_SOURCE, ROAM_START, ROAM_END, ROAM_SITE, ROAM_FREQ, ROAM_NEIGHBORS, ROAM_HISTORY, ROAM_HOLD, ROAM_GROUP, ROAM_ROWS };
@@ -7535,7 +7537,7 @@ static const ui_scr_def_t p25_roam_history_screen = {
 };
 static const ui_scr_def_t p25_roam_screen = {
 	.name = "p25-roam", .flags = SF_LIST | SF_FIELD | SF_NO_STRIP, .prefix = TRN(ROAM_TITLE, "P25T Roam"),
-	.count = p25_roam_count, .item = p25_roam_item, .select = p25_roam_select, .key = disc_key, .enter = disc_enter, .leave = disc_leave,
+	.count = p25_roam_count, .item = p25_roam_item, .select = p25_roam_select, .key = disc_key, .enter = disc_enter, .leave = roam_leave,
 };
 static const ui_scr_def_t disc_screen = {
 	.name = "p25-discovery", .flags = SF_LIST | SF_FIELD | SF_NO_STRIP, .prefix = TRN(DISC_TITLE, "P25 Site Finder"),
