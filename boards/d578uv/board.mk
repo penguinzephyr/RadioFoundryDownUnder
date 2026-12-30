@@ -20,8 +20,8 @@ MCU_DEFS   += $(D578UV_DEFS)
 # trip and an assertion's second capture, 2568, 712 words
 MCU_DEFS   += -DRADIO_TASK_STACK=696 -DHOSTLINK_TASK_STACK=612 -DUI_TASK_STACK_WORDS=498 -DSTART_TASK_STACK=712
 MCU_DEFS   += -DINPUT_TASK_STACK=202 -DUSB_TASK_STACK=218
-# The debug log ring (core/debuglink/dlog.h): 576 B, about 8 lines, so Bluetooth and DMR privacy both fit the RAM
-MCU_DEFS   += -DDLOG_RING_BYTES=576
+# The debug log ring (core/debuglink/dlog.h): 512 B, about 7 lines, so Bluetooth, DMR privacy and pager preferences fit in RAM
+MCU_DEFS   += -DDLOG_RING_BYTES=512
 BOARD_DIRS := boards/d578uv drivers/display/st7735 drivers/flash/spi_nand drivers/flash/nand_store drivers/input/quadrature drivers/modem/sct drivers/audio/sample_tap \
               drivers/rf/rfbus drivers/rf/subaudio drivers/rf/qa4818 drivers/gps/nmea_line drivers/gps/gps_rx \
               platform/gd32f30x/gps_uart drivers/bcast/ktamfm drivers/bcast/rda5807m drivers/bus/i2c_gpio drivers/bluetooth drivers/bluetooth/cmd_at

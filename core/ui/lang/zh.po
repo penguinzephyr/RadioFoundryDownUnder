@@ -4300,9 +4300,29 @@ msgid "Channel number"
 msgstr "信道号"
 
 #: core/ui/ui_menus.c
-msgctxt "PAGER_TRIGGER_NEEDS_SETUP"
-msgid "Set a capcode and channel first"
-msgstr "请先设置 RIC 地址和 信道"
+msgctxt "PAGER_TRIGGER_KEYWORDS"
+msgid "Keywords"
+msgstr "关键字"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_TRIGGER_BEEP"
+msgid "Page beep"
+msgstr "消息提示音"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_BEEP_ON_MATCH"
+msgid "Matches only"
+msgstr "仅匹配"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_BEEP_ON_ALL"
+msgid "All pages"
+msgstr "全部"
+
+#: core/ui/ui_menus.c
+msgctxt "PAGER_TRIGGER_NEEDS_MATCH"
+msgid "Set a capcode or keyword, and a channel"
+msgstr "请设置 RIC 地址或关键字和信道"
 
 #: core/ui/ui_menus.c
 msgctxt "PAGER_TRIGGER_BAD_CHANNEL"
@@ -4316,8 +4336,8 @@ msgstr "请输入 0 到 2097151 的 RIC 地址"
 
 #: core/ui/ui_menus.c
 msgctxt "PAGER_TRIGGER_TITLE"
-msgid "POCSAG Trigger"
-msgstr "POCSAG 切换"
+msgid "Pager Trigger"
+msgstr "Pager 切换"
 
 #: core/ui/ui_menus.c
 msgctxt "PAGER_TRIGGER_PAUSED"

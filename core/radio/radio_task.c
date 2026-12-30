@@ -681,7 +681,8 @@ void radio_core_locks(void)
 #endif
 }
 
-void radio_core_start(void)
+// Keep radio initialization's frame off the other startup work (stack-check).
+void __attribute__((noinline)) radio_core_start(void)
 {
 	view_lock = RTOS_MUTEX();
 	requests = RTOS_QUEUE(RADIO_QUEUE_LEN, sizeof(radio_req_t));
@@ -1172,6 +1173,24 @@ void radio_req_pager_trigger(uint32_t ric, uint16_t channel)
 }
 
 void radio_req_pager_resume(void) { post(RREQ_PAGER_RESUME, 0, pdMS_TO_TICKS(50)); }
+
+void radio_req_pager_keywords(const char *list)
+{
+	if (pager_lock == NULL)
+		return;
+	xSemaphoreTake(pager_lock, portMAX_DELAY);
+	pager_keywords_set(list);
+	xSemaphoreGive(pager_lock);
+}
+
+void radio_req_pager_beep(uint8_t mode)
+{
+	if (pager_lock == NULL)
+		return;
+	xSemaphoreTake(pager_lock, portMAX_DELAY);
+	pager_beep_set(mode);
+	xSemaphoreGive(pager_lock);
+}
 
 bool radio_pager_trigger_page(pager_message_t *out)
 {

@@ -251,6 +251,11 @@ TESTS   += fxpTest
 fxpTest: fxpTest.c $(CORE)/dsp/fxp.h
 	$(CC) $(CFLAGS) -Wshadow -o $@ fxpTest.c
 
+# FLEX 1600 framing, correction and reassembly on synthetic frames
+TESTS   += flexTest
+flexTest: flexTest.c flex_gen.h $(CORE)/pocsag/flex.c $(CORE)/pocsag/flex.h $(CORE)/pocsag/pocsag.c $(CORE)/pocsag/pager.c $(CORE)/pocsag/pager.h
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -DCONFIG_FLEX=1 -DCONFIG_PAGER_TRIGGER=1 -o $@ flexTest.c $(CORE)/pocsag/flex.c $(CORE)/pocsag/pocsag.c $(CORE)/pocsag/pager.c
+
 # POCSAG framing and sampled bit recovery
 TESTS   += pocsagTest
 pocsagTest: pocsagTest.c $(CORE)/pocsag/pocsag.c $(CORE)/pocsag/pocsag.h $(CORE)/pocsag/pager.c $(CORE)/pocsag/pager.h $(CORE)/pocsag/pager_alias.h $(CORE)/pocsag/pager_alias_bank.h
@@ -353,6 +358,7 @@ run: $(TESTS)
 	./imbeEncTest > imbeEncTest.out || { cat imbeEncTest.out; exit 1; }; tail -1 imbeEncTest.out
 	./mbe2400Test > mbe2400Test.out || { cat mbe2400Test.out; exit 1; }; tail -1 mbe2400Test.out
 	for v in $(VOICE_SETS); do ./imbeVoiceGen --check $(VOICE)/$$v.pcm $(VOICE)/$$v.imbe || exit 1; done
+	./flexTest
 	./pocsagTest
 	./airSoftmodemTest > airSoftmodemTest.out || { cat airSoftmodemTest.out; exit 1; }; tail -1 airSoftmodemTest.out
 	./airRxChannelTest > airRxChannelTest.out || { cat airRxChannelTest.out; exit 1; }; tail -1 airRxChannelTest.out
@@ -477,9 +483,9 @@ radioCoreTestP25NoCodec: $(RCP25) $(wildcard $(CORE)/radio/*.h) $(wildcard $(COR
 TESTS   += radioCoreTestP25T
 RCP25T  := $(RCP25) $(CORE)/p25/p25_pattern.c $(CORE)/p25/p25_tsbk.c $(CORE)/p25/p25_follow.c
 TESTS += radioCoreTestDiscovery
-radioCoreTestDiscovery: Makefile $(RCP25T) $(CORE)/pocsag/pager.c $(CORE)/pocsag/pocsag.c $(CORE)/p25/p25_discovery.c $(CORE)/acars/acars.c $(wildcard $(CORE)/p25/*.h) $(wildcard $(CORE)/radio/*.h)
+radioCoreTestDiscovery: Makefile $(RCP25T) $(CORE)/pocsag/pager.c $(CORE)/pocsag/pocsag.c $(CORE)/pocsag/flex.c flex_gen.h $(CORE)/p25/p25_discovery.c $(CORE)/acars/acars.c $(wildcard $(CORE)/p25/*.h) $(wildcard $(CORE)/radio/*.h)
 	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
-		-DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_DISCOVERY=1 -DCONFIG_UI_COLOR=1 -DCONFIG_UI_SETTINGS=1 -DCONFIG_PAGER_TRIGGER=1 -DCONFIG_WATERFALL=1 -DCONFIG_ACARS=1 -DCONFIG_SMARTSCAN=1 -DCONFIG_POCSAG=1 -DCONFIG_AIR_RAW=1 -DHAL_VOCODER_LEND_BYTES=0x4000 -o $@ $(RCP25T) $(CORE)/p25/p25_discovery.c $(CORE)/acars/acars.c $(CORE)/pocsag/pager.c $(CORE)/pocsag/pocsag.c -lm
+		-DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_DISCOVERY=1 -DCONFIG_UI_COLOR=1 -DCONFIG_UI_SETTINGS=1 -DCONFIG_PAGER_TRIGGER=1 -DCONFIG_WATERFALL=1 -DCONFIG_ACARS=1 -DCONFIG_SMARTSCAN=1 -DCONFIG_POCSAG=1 -DCONFIG_FLEX=1 -DCONFIG_AIR_RAW=1 -DHAL_VOCODER_LEND_BYTES=0x4000 -o $@ $(RCP25T) $(CORE)/p25/p25_discovery.c $(CORE)/acars/acars.c $(CORE)/pocsag/pager.c $(CORE)/pocsag/pocsag.c $(CORE)/pocsag/flex.c -lm
 
 radioCoreTestP25T: $(RCP25T) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/dmr/call/*.h) $(CORE)/dmr/dmrDataService.h \
                    $(CORE)/ui/ui_svc.h $(wildcard $(CORE)/p25/*.h) $(wildcard $(CORE)/air/*.h)

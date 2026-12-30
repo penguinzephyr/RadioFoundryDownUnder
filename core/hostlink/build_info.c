@@ -184,6 +184,9 @@ static const char features[] =
 #if CONFIG_POCSAG
 	"POCSAG,"
 #endif
+#if CONFIG_FLEX
+	"FLEX,"
+#endif
 #if CONFIG_PAGER_TX
 	"PAGER_TX,"
 #endif

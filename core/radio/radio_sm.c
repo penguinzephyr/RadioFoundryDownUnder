@@ -434,7 +434,7 @@ static void apply_tot(radio_sm_t *sm)
 }
 
 static uint8_t master_power = SETTINGS_UNSET8;	// the settings' power for "default" channels
-// The radio task's copy of the settings for the few places that read more than one field (data_init, cw_begin,
+// The startup and radio tasks' copy of the settings for the few places that read more than one field (data_init, cw_begin,
 // reload). Static: off the radio task's stack; one copy, since none of them calls another (RAM is tight on some radios)
 static settings_t st_copy;
 
@@ -10267,16 +10267,16 @@ static bool imbe_mic_gate(bool tx_start)
 
 void radio_sm_init(radio_sm_t *sm, uint32_t now_ms)
 {
-	settings_t st;
-	settings_read(&st);	// a zone add or delete a power cut interrupted is settled first (radio_core_start)
+	settings_t *st = &st_copy;	// the radio task is created after initialization
+	settings_read(st);	// a zone add or delete a power cut interrupted is settled first (radio_core_start)
 #if CONFIG_POSITION
 	position_init();
-	position_load(&st);
+	position_load(st);
 #endif
 
 	memset(sm, 0, sizeof(*sm));
 #if CONFIG_DMR_AES
-	radio_aes_start(st.aes_mi_res);
+	radio_aes_start(st->aes_mi_res);
 #endif
 #if CONFIG_SFR
 	direct_sm = sm;
@@ -10312,9 +10312,9 @@ void radio_sm_init(radio_sm_t *sm, uint32_t now_ms)
 	sm->view.volume_step = RADIO_VOLUME_DEFAULT;
 	sm->base_squelch = RADIO_SQUELCH_DEFAULT;
 	sm->view.squelch = RADIO_SQUELCH_DEFAULT;
-	settings_to_radio(&st, &sm->set);	// as saved (docs/spec/settings-store.md 3)
+	settings_to_radio(st, &sm->set);	// as saved (docs/spec/settings-store.md 3)
 #if CONFIG_DMR
-	sm->dmr_killed = (st.t3_kill & SETTINGS_T3_KILLED) != 0;	// a kill holds in a build without trunking too
+	sm->dmr_killed = (st->t3_kill & SETTINGS_T3_KILLED) != 0;	// a kill holds in a build without trunking too
 	sm->view.dmr.killed = sm->dmr_killed;
 #endif
 #if CONFIG_DMR_TRUNK
@@ -10324,7 +10324,7 @@ void radio_sm_init(radio_sm_t *sm, uint32_t now_ms)
 	roam_cfg_t rc;
 	roam_cfg_of(&sm->set, &rc);
 	roam_init(&sm->roam, &rc);
-	memcpy(sm->roam_zones, st.roam_zones, sizeof(sm->roam_zones));
+	memcpy(sm->roam_zones, st->roam_zones, sizeof(sm->roam_zones));
 	sm->roam_dirty = true;
 #endif
 	sm->view.tot_s = sm->set.tot_s;
@@ -10344,16 +10344,16 @@ void radio_sm_init(radio_sm_t *sm, uint32_t now_ms)
 
 #if CONFIG_DUAL_WATCH
 	vfo_defaults(&sm->vfo_ch);	// the second VFO first, then moved to vfo_other
-	restore_vfo(sm, &st, 1);
+	restore_vfo(sm, st, 1);
 	sm->vfo_other = (radio_vfo_t){ sm->vfo_ch, sm->vfo_seeded, sm->vfo_talk_id, sm->vfo_talk_private };
 	sm->vfo_seeded = false;
 	sm->vfo_talk_id = 0;
 	sm->vfo_talk_private = false;
 #endif
 	vfo_defaults(&sm->vfo_ch);
-	restore_vfo(sm, &st, 0);
+	restore_vfo(sm, st, 0);
 #if CONFIG_DUAL_WATCH
-	vfo_use(sm, st.vfo_index);
+	vfo_use(sm, st->vfo_index);
 #endif
 
 	sm->board_mode = RADIO_MODE_FM;
@@ -10404,13 +10404,14 @@ void radio_sm_init(radio_sm_t *sm, uint32_t now_ms)
 
 	// The saved zone and channel; else zone 0 and its first channel; if zone 0 has none, the first zone that has one
 	load_own_id(sm);
-	select_position(sm, st.zone_index, st.channel, st.zone_pos);
-	apply_prefs(sm, &st);
+	settings_read(st);	// data_init can reuse the scratch settings copy
+	select_position(sm, st->zone_index, st->channel, st->zone_pos);
+	apply_prefs(sm, st);
 #if CONFIG_DMR
 	sm->hs_power = sm->view.hs_power = default_power();
 	sm->hs_rf_level = RADIO_HS_RF_OWN;
 #endif
-	if (!sm->have_channels || (st.vfo && VFO_AVAILABLE)) {
+	if (!sm->have_channels || (st->vfo && VFO_AVAILABLE)) {
 		if (VFO_AVAILABLE) {
 			enter_vfo(sm, now_ms);
 		} else {
@@ -11561,7 +11562,7 @@ static void pager_enter(radio_sm_t *sm, uint32_t hz, uint32_t baud, uint32_t now
 	    sm->satellite_session || sm->satellite_pending ||
 #endif
 	    !board.baseband || !board_in_band(hz, false) || radio_listen_band(hz) ||
-	    (baud != 512 && baud != 1200 && baud != 2400)) {
+	    (baud != 512 && baud != 1200 && baud != 2400 && !(CONFIG_FLEX && baud == 1600))) {
 		pager_fail();
 		changed(sm);
 		return;
@@ -11630,20 +11631,24 @@ static bool pager_target_start(radio_sm_t *sm, uint32_t now_ms)
 	return tune_receive(sm, true, now_ms);
 }
 
-static bool pager_trigger(radio_sm_t *sm, uint16_t previous, uint32_t now_ms)
+// The oldest page since `previous` with the trigger capcode or a keyword, armed or not
+static const pager_message_t *pager_match(const radio_sm_t *sm, uint16_t previous)
 {
-	if (!sm->view.pager_trigger_target)
-		return false;
 	const pager_view_t *v = pager_view();
 	const pager_message_t *match = NULL;
 	for (unsigned i = v->status.count; i > 0; --i) {
 		const pager_message_t *m = &v->messages[i - 1u];
 		if (m->id == previous)
 			break;
-		if (m->page.ric == sm->pager_trigger_ric)
+		if (m->page.ric == sm->pager_trigger_ric || pager_keywords_match(m->page.text))
 			match = m;
 	}
-	if (!match)
+	return match;
+}
+
+static bool pager_trigger(radio_sm_t *sm, const pager_message_t *match, uint32_t now_ms)
+{
+	if (!sm->view.pager_trigger_target || !match)
 		return false;
 
 	uint16_t target = sm->view.pager_trigger_target;
@@ -11920,7 +11925,8 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 #endif
 #if CONFIG_PAGER_TRIGGER
 	if (req->type == RREQ_PAGER_TRIGGER) {
-		if ((uint32_t)req->arg <= 0x1FFFFFu && req->arg2 <= UINT16_MAX) {
+		if (((uint32_t)req->arg <= 0x1FFFFFu || (uint32_t)req->arg == PAGER_TRIGGER_NO_RIC) &&
+		    req->arg2 <= UINT16_MAX) {
 			sm->pager_trigger_ric = (uint32_t)req->arg;
 			sm->view.pager_trigger_target = (uint16_t)req->arg2;
 			sm->view.pager_trigger_failed = false;
@@ -13221,11 +13227,18 @@ void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms)
 #if CONFIG_PAGER_TRIGGER
 			pager_allow_empty(sm->view.pager_trigger_target ? sm->pager_trigger_ric + 1u : 0);
 			uint16_t previous = pager_view()->status.last_id;
-			if (pager_poll() && !pager_trigger(sm, previous, now_ms))
+			if (pager_poll()) {
+				const pager_message_t *match = pager_match(sm, previous);
+				uint8_t mode = pager_beep_get();
+				bool sound = mode == PAGER_BEEP_ALL || (mode == PAGER_BEEP_MATCH && match);
+				pager_trigger(sm, match, now_ms);
+				if (sound)
+					beep(sm, BEEP_MESSAGE);
+			}
 #else
 			if (pager_poll())
-#endif
 				beep(sm, BEEP_MESSAGE);
+#endif
 		}
 		changed(sm);
 		return;
