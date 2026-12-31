@@ -247,7 +247,7 @@ in Site Finder or **Receive only** in Roam.
 
 ## Build profiles and releases
 
-Stable version tags on `downunder` trigger two DM-32UV builds, a 5 W Retevis RT3S build, and a Baofeng DM-1701 build in GitHub Actions.
+Stable version tags on `downunder` trigger two DM-32UV builds, a 5 W Retevis RT3S build, a Baofeng DM-1701 build, and a Radioddity DB25-D Pro build in GitHub Actions.
 
 | Release asset (example version) | Profile |
 | --- | --- |
@@ -255,6 +255,7 @@ Stable version tags on `downunder` trigger two DM-32UV builds, a 5 W Retevis RT3
 | `rfdownunder_dm32uv_ysf_v0.6.bin` | YSF (System Fusion/C4FM) firmware with ACARS RX and the Spanish display language disabled. Waterfall, TFTP, SNMP, and live web control are enabled. |
 | `rfdownunder_rt3s_v0.6.bin` | 5 W Retevis RT3S firmware with Pager RX, P25T, and YSF. Pager TX and POCSAG Trigger are disabled. |
 | `rfdownunder_dm1701_v0.6.bin` | Baofeng DM-1701 firmware with Pager RX, P25T, and YSF. Pager TX, POCSAG Trigger, and satellite tracking are disabled. |
+| `rfdownunder_db25dpro_v0.6.bin` | Radioddity DB25-D Pro install image with the board’s default features. |
 
 The Web Flasher's **Target firmware version** picker offers stable releases of the regular image and defaults
 to the latest stable release. To install the YSF image, download
