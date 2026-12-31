@@ -4651,6 +4651,9 @@
     "DB25-D PRO",
     "db25d"
    ],
+   "downunder_download": {
+    "model": "db25dpro"
+   },
    "rom_base": 50331648,
    "app_base": 50380800,
    "flash_end": 51380224,
@@ -4841,6 +4844,9 @@
     "DM-1701",
     "dm1701"
    ],
+   "downunder_download": {
+    "model": "dm1701"
+   },
    "rom_base": 134217728,
    "app_base": 134266880,
    "flash_end": 135266304,
@@ -5159,6 +5165,11 @@
     "DM-32",
     "dm32"
    ],
+   "downunder_download": {
+    "model": "dm32uv",
+    "legacy": "rfoundry_dm32",
+    "pages": true
+   },
    "rom_base": 50331648,
    "app_base": 50380800,
    "flash_end": 51380224,
@@ -6197,6 +6208,10 @@
     "MD-UV380 10W",
     "mduv380"
    ],
+   "downunder_download": {
+    "model": "rt3s",
+    "legacy": "rfoundry_rt3s"
+   },
    "rom_base": 134217728,
    "app_base": 134266880,
    "flash_end": 135266304,

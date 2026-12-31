@@ -225,6 +225,7 @@ BOARD_SCHEMA = {
                       "variant_pattern": _opt(str), "variant_check": _opt(str)}),
     # summary: what works, then at most one short clause of what is open; plain text, no links (the README, the
     # user manual's radio table and the site show it)
+    "downunder_download": _opt({"model": _req(str), "legacy": _opt(str), "pages": _opt(bool)}),
     "status": _req({"level": _req(LEVELS), "summary": _req(str), "release": _req(RELEASES)}),
     "build_options": _opt(("list", {"name": _req(str), "title": _req(str), "help": _req(str),
                                     "values": _req(("list", {"id": _req(str), "title": _req(str), "text": _req(str),
@@ -1808,6 +1809,7 @@ def rfoundry_view(boards):
             "image_stamp": "core/app" in b.mk.get("CORE_BASE_DIRS", "core/app").split(),
             "platform": b.platform.id, "platform_stubs": list(b.platform.data["stubs"]), "family": fl["family"],
             "link": b.link, "release": d["status"]["release"], "debuglink_names": b.debuglink_names(),
+            **({"downunder_download": d["downunder_download"]} if "downunder_download" in d else {}),
             # rom_base: the MCU flash's first byte (the platform's flash_base), where the open-firmware CPS's area 5
             # offsets start (docs/spec/open-firmware-cps.md 3)
             "rom_base": b.platform.data["flash_base"],

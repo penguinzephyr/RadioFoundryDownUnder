@@ -20,6 +20,11 @@ aprs_tocall = "3"
 # build option value's board_name), and the id always counts
 debuglink_aliases = ["DM-32"]
 
+[downunder_download]
+model = "dm32uv"
+legacy = "rfoundry_dm32"
+pages = true
+
 [docs]
 hardware = "docs/spec/hardware-dm32.md"
 codec = "docs/spec/codec-dm32.md"

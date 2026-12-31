@@ -11,6 +11,7 @@ import os
 import sys
 import urllib.request
 
+from . import boards
 from . import manifest as mf
 
 DEFAULT_REPO = "radiofoundry/radiofoundry"
@@ -67,6 +68,18 @@ def fetch(board_id, version=None, repo=DEFAULT_REPO, dest=None, log=print):
         raise ReleaseError("release %s not found in %s" % (version or "latest", repo))
     assets = {a["name"]: a["browser_download_url"] for a in info.get("assets", [])}
     want_bin, want_json = mf.image_name(board_id, tag), mf.image_name(board_id, tag, "json")
+    try:
+        download = getattr(boards.get(board_id), "downunder_download", None)
+    except KeyError:
+        download = None
+    if download and (want_bin not in assets or want_json not in assets):
+        stems = [f"rfdownunder_{download['model']}_{tag}"]
+        if "legacy" in download:
+            stems.append(download["legacy"])
+        for stem in stems:
+            if {stem + ".bin", stem + ".json"} <= assets.keys():
+                want_bin, want_json = stem + ".bin", stem + ".json"
+                break
     if want_bin not in assets or want_json not in assets:
         boards_there = sorted({n.split("-")[1] for n in assets if n.startswith("rfoundry-") and n.endswith(".json")})
         raise ReleaseError("release %s has no image for %s (it has: %s)"

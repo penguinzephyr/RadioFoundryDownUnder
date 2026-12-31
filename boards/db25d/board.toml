@@ -18,6 +18,9 @@ aprs_tocall = "B"
 # build option value's board_name), and the id always counts
 debuglink_aliases = ["DB25-D PRO"]
 
+[downunder_download]
+model = "db25dpro"
+
 [docs]
 hardware = "docs/spec/hardware-db25d.md"
 
