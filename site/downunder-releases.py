@@ -22,8 +22,10 @@ def gh(*args):
 def main():
     root = Path(sys.argv[1])
     repo = sys.argv[2]
-    board = sys.argv[3]
-    download = boards.get(board).downunder_download
+    (mirrored,) = [board for board in boards.BOARDS.values()
+                   if getattr(board, "downunder_download", {}).get("pages")]
+    board = mirrored.id
+    download = mirrored.downunder_download
     hosted_name = f"rfoundry_{board}.bin"
     releases = json.loads(gh("api", "--paginate", "--slurp", f"repos/{repo}/releases?per_page=100"))
     versions = []

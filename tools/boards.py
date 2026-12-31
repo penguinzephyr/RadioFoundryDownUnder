@@ -225,7 +225,7 @@ BOARD_SCHEMA = {
                       "variant_pattern": _opt(str), "variant_check": _opt(str)}),
     # summary: what works, then at most one short clause of what is open; plain text, no links (the README, the
     # user manual's radio table and the site show it)
-    "downunder_download": _opt({"model": _req(str), "legacy": _opt(str)}),
+    "downunder_download": _opt({"model": _req(str), "legacy": _opt(str), "pages": _opt(bool)}),
     "status": _req({"level": _req(LEVELS), "summary": _req(str), "release": _req(RELEASES)}),
     "build_options": _opt(("list", {"name": _req(str), "title": _req(str), "help": _req(str),
                                     "values": _req(("list", {"id": _req(str), "title": _req(str), "text": _req(str),

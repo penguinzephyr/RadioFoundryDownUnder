@@ -5167,7 +5167,8 @@
    ],
    "downunder_download": {
     "model": "dm32uv",
-    "legacy": "rfoundry_dm32"
+    "legacy": "rfoundry_dm32",
+    "pages": true
    },
    "rom_base": 50331648,
    "app_base": 50380800,
