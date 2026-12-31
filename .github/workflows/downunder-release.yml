@@ -5,7 +5,7 @@ name: Down Under firmware release
 on:
   pull_request:
     branches: [integration]
-    paths: [.github/workflows/downunder-release.yml, tools/release.py]
+    paths: [.github/workflows/downunder-release.yml, .github/workflows/release.yml, tools/release.py]
   push:
     tags: ["v[0-9]*", "dm32_b_testfix_[0-9]*"]
     branches: [downunder]
