@@ -675,7 +675,13 @@ static void p2_start(const p25p2_call_t *c, void *ctx)
 
 static void p2_update(const p25p2_call_t *c, void *ctx)
 {
-	p2_fields(ctx, c);
+	p25_p2_t *p = ctx;
+#if CONFIG_P25_ALIAS
+	if ((c->have_src && p->src && c->src != p->src) ||
+	    (c->have_dst && p->dst && c->dst != p->dst) || p25p2_call_encrypted(c))
+		p2_alias("", ctx);
+#endif
+	p2_fields(p, c);
 }
 
 static void p2_voice(const uint8_t frame[P25P2_VOICE_BYTES], uint8_t errs, void *ctx)
