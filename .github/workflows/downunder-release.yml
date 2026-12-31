@@ -78,6 +78,18 @@ jobs:
             CONFIG_ACARS=n CONFIG_WATERFALL=n CONFIG_SYSTEM_STATS=n CONFIG_SMARTSCAN=n CONFIG_USB_NETWORK=n)
           $RUN make "${rt3s[@]}" all stack-check
           $RUN make -s "${rt3s[@]}" print-config > build/rt3s/release-config
+      - name: Build Baofeng DM-1701 with Pager RX
+        env:
+          RUN: ${{ steps.arm.outputs.run }}
+        run: |
+          set -euo pipefail
+          dm1701=(BOARD=dm1701 BUILD=build/dm1701 RELEASE= CONFIG_LANG_ES=n -j"$(nproc)"
+            CONFIG_P25=y CONFIG_P25_TRUNK=y CONFIG_YSF=y CONFIG_P25_DISCOVERY=n
+            CONFIG_POCSAG=y CONFIG_PAGER_TRIGGER=n CONFIG_PAGER_TX=n
+            CONFIG_HOSTLINK=y CONFIG_DEBUGLINK=y CONFIG_ACARS=n CONFIG_WATERFALL=n
+            CONFIG_SYSTEM_STATS=n CONFIG_SMARTSCAN=n CONFIG_SATELLITE_TLE=n)
+          $RUN make "${dm1701[@]}" all stack-check
+          $RUN make -s "${dm1701[@]}" print-config > build/dm1701/release-config
       - name: Package and verify firmware and CLI manifests
         run: |
           set -euo pipefail
@@ -88,21 +100,23 @@ jobs:
             features=$(awk -F= '/^[A-Z0-9_]+=y$/ {print $1}' "$directory/release-config" | paste -sd, -)
             test -n "$features"
             python3 tools/release.py --board "$board" --version "$version" \
-              --bin "$directory/rfoundry_$board.bin" --asset-stem "$asset" --features "$features" --out dist
+              --bin "$directory/rfoundry_$board.bin" --asset-stem "rfdownunder_${asset}_${version}" --features "$features" --out dist
           }
-          package dm32 build/dm32 rfoundry_dm32
-          package dm32 build/dm32-ysf rfoundry_dm32_ysf
-          package mduv380 build/rt3s rfoundry_rt3s
+          package dm32 build/dm32 dm32uv
+          package dm32 build/dm32-ysf dm32uv_ysf
+          package mduv380 build/rt3s rt3s
+          package dm1701 build/dm1701 dm1701
           cp LICENSE dist/
-          PYTHONPATH=tools/rfoundry python3 - <<'PYVERIFY'
+          PYTHONPATH=tools/rfoundry python3 - "$version" <<'PYVERIFY'
+          import sys
           from pathlib import Path
           from types import SimpleNamespace
 
           from rfoundry.cli import load_image
 
-          for name, expected in (("rfoundry_dm32", "dm32"), ("rfoundry_dm32_ysf", "dm32"),
-                                 ("rfoundry_rt3s", "mduv380")):
-              path = Path("dist") / (name + ".bin")
+          for name, expected in (("dm32uv", "dm32"), ("dm32uv_ysf", "dm32"),
+                                 ("rt3s", "mduv380"), ("dm1701", "dm1701")):
+              path = Path("dist") / f"rfdownunder_{name}_{sys.argv[1]}.bin"
               board, manifest, _, merged = load_image(
                   SimpleNamespace(image=str(path), manifest=None, release=None), None)
               assert board.id == expected and manifest["image"]["file"] == path.name
@@ -134,12 +148,15 @@ jobs:
           set -euo pipefail
           cd dist
           sha256sum -c SHA256SUMS
-          assets=(rfoundry_dm32.{bin,json} rfoundry_dm32_ysf.{bin,json} rfoundry_rt3s.{bin,json} SHA256SUMS LICENSE)
+          assets=(SHA256SUMS LICENSE)
+          for model in dm32uv dm32uv_ysf rt3s dm1701; do
+            assets+=("rfdownunder_${model}_${GITHUB_REF_NAME}.bin" "rfdownunder_${model}_${GITHUB_REF_NAME}.json")
+          done
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --clobber
           else
             release_flags=()
-            notes="The regular Baofeng DM-32UV image includes all eight Custom Tools. The DM-32UV YSF image disables ACARS RX. Spanish display language is off in all three builds. The 5 W Retevis RT3S image includes Pager RX, P25T, and YSF. Firmware ships without the codec. Flash at your own risk."
+            notes="The regular Baofeng DM-32UV image includes all eight Custom Tools. The DM-32UV YSF image disables ACARS RX. Spanish display language is off in all four builds. The 5 W Retevis RT3S and Baofeng DM-1701 images include Pager RX, P25T, and YSF. Firmware ships without the codec. Flash at your own risk."
             if [[ "$GITHUB_REF_NAME" == *-dev* || "$GITHUB_REF_NAME" == dm32_b_testfix_* ]]; then
               release_flags+=(--prerelease)
             fi
@@ -155,9 +172,11 @@ jobs:
 
           ## Downloads
 
-          - `rfoundry_dm32.bin` for the regular Baofeng DM-32UV build with ACARS RX.
-          - `rfoundry_dm32_ysf.bin` for the DM-32UV build with YSF. ACARS RX is disabled in this image.
-          - `rfoundry_rt3s.bin` for the 5 W Retevis RT3S with Pager RX, P25T, and YSF.
+          - `rfdownunder_dm32uv_v0.6.bin` for the regular Baofeng DM-32UV build with ACARS RX.
+          - `rfdownunder_dm32uv_ysf_v0.6.bin` for the DM-32UV build with YSF. ACARS RX is disabled in this image.
+          - `rfdownunder_rt3s_v0.6.bin` for the 5 W Retevis RT3S with Pager RX, P25T, and YSF.
+
+          - `rfdownunder_dm1701_v0.6.bin` for the Baofeng DM-1701 with Pager RX, P25T, and YSF.
 
           Each image has a CLI manifest and is listed in `SHA256SUMS`. Firmware ships without the codec.'
             fi

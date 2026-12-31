@@ -129,8 +129,8 @@ def main(argv=None):
     ap.add_argument("--sign-old-key", action="store_true", help="--sign-key is the key the radios in use hold, not "
                     "this build's: the release that changes the key")
     args = ap.parse_args(argv)
-    if args.asset_stem is not None and not re.fullmatch(r"[a-zA-Z0-9_-]+", args.asset_stem):
-        ap.error("--asset-stem must contain only letters, digits, underscores, and hyphens")
+    if args.asset_stem is not None and not re.fullmatch(r"[a-zA-Z0-9_-]+(?:[.][a-zA-Z0-9_-]+)*", args.asset_stem):
+        ap.error("--asset-stem must contain only letters, digits, underscores, hyphens, and interior dots")
 
     try:
         board = boards.get(args.board)
