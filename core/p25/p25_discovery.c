@@ -1,62 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
 #include "config.h"
-#if CONFIG_P25_DISCOVERY
+#if CONFIG_P25_DISCOVERY || CONFIG_P25_PROBE
 #include "p25_discovery.h"
+#include "finder/finder_presets.h"
 #include "air/air_session.h"
 #include <string.h>
 
-// NSW control frequencies in Hz, deduplicated from the supplied list below 430 MHz.
-static const uint32_t nsw_control_hz[] = {
-	413112500u, 413187500u, 415050000u, 415112500u, 415387500u, 416075000u,
-	416100000u, 416112500u, 416125000u, 416137500u, 416162500u, 416175000u,
-	416187500u, 416250000u, 416262500u, 416287500u, 416300000u, 416312500u,
-	416337500u, 416412500u, 416462500u, 416475000u, 416487500u, 416512500u,
-	416525000u, 416537500u, 416700000u, 416812500u, 416875000u, 416887500u,
-	416925000u, 416950000u, 417262500u, 417337500u, 417450000u, 417475000u,
-	417512500u, 418525000u, 418650000u, 418675000u, 418825000u, 418925000u,
-	419000000u, 419012500u, 419025000u, 419037500u, 419050000u, 419062500u,
-	419075000u, 419087500u, 419100000u, 419112500u, 419125000u, 419137500u,
-	419150000u, 419162500u, 419175000u, 419187500u, 419200000u, 419212500u,
-	419225000u, 419237500u, 419350000u, 419400000u, 419437500u, 419475000u,
-	419500000u, 419512500u, 419525000u, 419537500u, 419550000u, 419562500u,
-	419575000u, 419587500u, 419600000u, 419612500u, 419625000u, 419637500u,
-	419650000u, 419662500u, 419675000u, 419687500u, 419700000u, 419712500u,
-	419725000u, 419737500u, 419775000u, 419912500u, 420275000u, 420287500u,
-	420300000u, 420312500u, 420325000u, 420337500u, 420350000u, 420362500u,
-	420375000u, 420387500u, 420400000u, 420412500u, 420425000u, 420437500u,
-	420462500u, 420475000u, 420487500u, 420500000u, 421512500u, 421525000u,
-	421625000u, 421675000u, 422250000u, 422262500u, 422275000u, 422287500u,
-	422300000u, 422312500u, 422325000u, 422337500u, 422350000u, 422375000u,
-	422387500u, 422400000u, 422412500u, 422425000u, 422437500u, 422450000u,
-	422462500u, 422475000u, 422500000u, 423512500u, 423562500u, 423575000u,
-	423587500u, 423600000u, 423625000u, 423687500u, 423700000u,
-};
-#define NSW_CONTROL_COUNT (sizeof nsw_control_hz / sizeof nsw_control_hz[0])
-_Static_assert(NSW_CONTROL_COUNT == 137, "NSW preset channel count");
+// The NSW and VIC preset lists are in core/finder/finder_presets.c, shared with Signal Finder
 
-// VIC Preset frequencies, including entries outside the 12.5 kHz grid.
-static const uint32_t vic_control_hz[] = {
-	165375000u, 165412500u, 165487500u, 165625000u, 165712500u, 165725000u,
-	165912500u, 165925000u, 165950000u, 165970000u, 165975000u, 166112500u,
-	166125000u, 166187500u, 166200000u, 166225000u, 166250000u, 166262500u,
-	166275000u, 166300000u, 166312500u, 166325000u, 166337500u, 166350000u,
-	166362500u, 166375000u, 166387500u, 166400000u, 166412500u, 166425000u,
-	166437500u, 166450000u, 166462500u, 166475000u, 166487500u, 166500000u,
-	166512500u, 166525000u, 166537500u, 166550000u, 166562000u, 166562500u,
-	166575000u, 166587500u, 166600000u, 166612500u, 166625000u, 166637500u,
-	166650000u, 166662500u, 166675000u, 166687500u, 167600000u, 167612500u,
-	167625000u, 167637500u, 167662500u, 167750000u, 167762500u, 167800000u,
-	167812500u, 167825000u, 167837500u, 167850000u, 167862500u, 167875000u,
-	167900000u, 167912500u, 167925000u, 167937500u, 167950000u, 167962500u,
-	167975000u, 167987500u, 168000000u, 168012500u, 168050000u, 168062500u,
-	168075000u, 168087500u, 168100000u, 168112500u, 168125000u, 168137500u,
-	168150000u, 168162500u, 168175000u, 168187500u,
-};
-#define VIC_CONTROL_COUNT (sizeof vic_control_hz / sizeof vic_control_hz[0])
-_Static_assert(VIC_CONTROL_COUNT == 88, "VIC preset channel count");
-
-static const uint32_t *preset_hz;
+static const finder_preset_t *preset;	// the preset being swept, or NULL for a range
 static p25_discovery_status_t status;
 static p25_discovery_site_t sites[P25_DISCOVERY_MAX];
 static p25_discovery_detail_t details[P25_DISCOVERY_DETAILS];
@@ -150,58 +103,63 @@ static void unit(const p25_rx_unit_t *u, void *ctx)
 	} else if (u->duid == P25_DUID_PDU && p25_mbt_status(u, blk)) block(blk, u);
 }
 
-bool p25_discovery_begin(const hal_air_t *air, uint32_t start, uint32_t end)
+// The provider, with transmit taken out of what it fits: nothing here keys the radio
+static bool use_provider(const hal_air_t *air)
 {
-	if (status.held || !air || !air->fit || !air->open || !air->close ||
-	    !(air->fit(&p25_air_mode.profile) & AIR_FIT_RX) || !start || end < start) return false;
+	if (!air || !air->fit || !air->open || !air->close || !(air->fit(&p25_air_mode.profile) & AIR_FIT_RX))
+		return false;
 	provider = air;
 	memset(&receive_only, 0, sizeof receive_only);
 	receive_only.fit = fit_rx;
 	receive_only.open = air->open;
 	receive_only.close = air->close;
 	receive_only.rx_restart = air->rx_restart;
+	return true;
+}
+
+bool p25_discovery_begin(const hal_air_t *air, uint32_t start, uint32_t end)
+{
+	if (status.held || !start || end < start || !use_provider(air)) return false;
 	status = (p25_discovery_status_t){ .start = start, .end = end, .hz = start,
 		.total = (end - start) / P25_DISCOVERY_STEP + 1u, .held = true, .scanning = true };
 	used = 0;
-	preset_hz = NULL;
+	preset = NULL;
 	return true;
 }
 
-static bool begin_preset(const hal_air_t *air, const uint32_t *frequencies, unsigned count)
+static bool begin_preset(const hal_air_t *air, unsigned which)
 {
-	if (!p25_discovery_begin(air, frequencies[0], frequencies[count - 1]))
+	const finder_preset_t *p = &finder_presets[which];
+	if (!p25_discovery_begin(air, p->hz[0], p->hz[p->count - 1u]))
 		return false;
-	status.total = count;
-	preset_hz = frequencies;
+	status.total = p->count;
+	preset = p;
 	return true;
 }
 
-bool p25_discovery_begin_nsw(const hal_air_t *air)
-{
-	return begin_preset(air, nsw_control_hz, NSW_CONTROL_COUNT);
-}
+bool p25_discovery_begin_nsw(const hal_air_t *air) { return begin_preset(air, FINDER_PRESET_NSW_PSN); }
+bool p25_discovery_begin_vic(const hal_air_t *air) { return begin_preset(air, FINDER_PRESET_VIC_PSN); }
 
-bool p25_discovery_begin_vic(const hal_air_t *air)
-{
-	return begin_preset(air, vic_control_hz, VIC_CONTROL_COUNT);
-}
-
-bool p25_discovery_open(void)
+static bool open_at(uint32_t hz)
 {
 	static const air_session_ops_t ops = {0};
 	memset(&candidate, 0, sizeof candidate);
-	candidate.site.hz = status.hz;
+	candidate.site.hz = hz;
 	__atomic_store_n(&signal, false, __ATOMIC_RELEASE);
 	p25_rx_init(&rx, P25_NAC_ANY, unit, NULL, NULL);
 	rx.trunk = true;
 	return air_session_open(&session, &receive_only, &p25_air_mode, &rx, frame, NULL, P25_UNIT_SYMS_MAX, &ops, NULL);
 }
 
+bool p25_discovery_open(void) { return open_at(status.hz); }
+
 bool p25_discovery_signal(void) { return __atomic_load_n(&signal, __ATOMIC_ACQUIRE); }
 
-void p25_discovery_finish_frequency(int16_t rssi)
+// The look's end: the session closed (provider callbacks have stopped before the candidate is read), its RSSI and the
+// control channel's advertised frequency filled in. True: a site, named without conflict
+static bool settle(int16_t rssi)
 {
-	air_session_close(&session); // provider callbacks have stopped before reading the candidate
+	air_session_close(&session);
 	p25_discovery_site_t *s = &candidate.site;
 	if (!s->rssi) s->rssi = rssi;
 	for (unsigned k = 0; k < candidate.n; ++k) {
@@ -211,7 +169,25 @@ void p25_discovery_finish_frequency(int16_t rssi)
 			s->advertised_hz = p25_chan_hz(s->channel, d->u.plan.base * 5u,
 						      (uint16_t)(d->u.plan.spacing * 25u), d->u.plan.slots);
 	}
-	if (candidate.net && candidate.rfss && !candidate.conflict) {
+	return candidate.net && candidate.rfss && !candidate.conflict;
+}
+
+bool p25_discovery_probe_open(const hal_air_t *air, uint32_t hz)
+{
+	return !status.held && use_provider(air) && open_at(hz);
+}
+
+bool p25_discovery_probe_close(int16_t rssi, p25_discovery_site_t *out)
+{
+	bool site = settle(rssi);
+	*out = candidate.site;
+	return site;
+}
+
+void p25_discovery_finish_frequency(int16_t rssi)
+{
+	p25_discovery_site_t *s = &candidate.site;
+	if (settle(rssi)) {
 		if (candidate.dropped && status.dropped != UINT16_MAX) ++status.dropped;
 		unsigned i;
 		for (i = 0; i < status.count; ++i)
@@ -235,9 +211,9 @@ void p25_discovery_finish_frequency(int16_t rssi)
 		}
 	} else if (p25_discovery_signal()) ++status.partial;
 	++status.checked;
-	if (preset_hz) {
+	if (preset) {
 		if (status.checked < status.total)
-			status.hz = preset_hz[status.checked];
+			status.hz = preset->hz[status.checked];
 		else
 			status.scanning = false;
 	} else if (status.end - status.hz < P25_DISCOVERY_STEP) status.scanning = false;

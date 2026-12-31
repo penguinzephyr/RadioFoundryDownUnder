@@ -234,6 +234,7 @@ typedef enum {
 	RREQ_ACARS,		// receive on arg Hz, zero stops
 	RREQ_WATERFALL,		// center/step, center 0 stops, -1 toggles pause
 	RREQ_SMARTSCAN,
+	RREQ_FINDER,		// Signal Finder: arg start Hz, or -1 - preset; 0 stops. arg2 end Hz; finder_modes, finder_step
 	// New request types go above
 
 	RREQ_COUNT		// KEEP LAST: sizes req_flags[] (radio_sm.c)
@@ -265,6 +266,10 @@ typedef struct {
 	uint8_t type;		// radio_req_type_t
 #if CONFIG_P25_DISCOVERY
 	uint16_t p25_roam_group;
+#endif
+#if CONFIG_SIGNAL_FINDER
+	uint8_t finder_modes;	// FINDER_BIT
+	uint32_t finder_step;	// Hz, for a range
 #endif
 	int32_t arg;
 	uint32_t arg2;
@@ -372,6 +377,10 @@ typedef struct {
 	uint8_t ts_pending;		// RREQ_DMR_TS that came during a transmission without PTT: applied at its end
 	uint8_t board_mode;		// radio_mode_t the board was last put in
 	uint8_t vol_step;		// the volume step of a radio without a knob
+#if CONFIG_SIGNAL_FINDER
+	bool finder_held, finder_open;
+	uint32_t finder_since;
+#endif
 #if CONFIG_P25_DISCOVERY
 	bool discovery_held, discovery_open, discovery_exit;
 	uint32_t discovery_since;

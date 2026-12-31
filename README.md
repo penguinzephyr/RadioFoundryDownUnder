@@ -38,6 +38,7 @@ enables every Custom Tools entry below. The optional RT3S build script uses a se
 | **6 System Stats** | Open the tool to see CPU load, heap and codeplug usage, uptime, last reset, and battery readings. Open **Details** for storage, stack, and modem counters. | `CONFIG_SYSTEM_STATS=y` |
 | **7 SmartScan** | Select **Zones**, then toggle **Scanning**. Recently active channels stay hot for five minutes by default and get an extra check after every four normal stops. | `CONFIG_SMARTSCAN=y` |
 | **8 P25T Roam** | Choose **Manual range** or **NSW Preset** and optionally select an **RX group list**. Turn on **Receive only** to follow unencrypted group calls across sites on the same system. Open **Neighbors** or **Site history** to see learned sites and recent visits. | `CONFIG_P25_DISCOVERY=y` |
+| **9 Signal Finder** | Choose **Manual range** or a preset (**NSW Preset**, **VIC Preset**, **UHF CB (AU)**), turn the modes you want on, then start **RX-only scan**. Each result shows the frequency, the mode and what was identified: P25 NAC and site, NXDN RAN, YSF DG-ID, or an FM carrier's strength. DMR is not written yet. | `CONFIG_SIGNAL_FINDER=y` |
 
 **POCSAG Trigger:** In **Pager RX → POCSAG Trigger**, enter a capcode and a saved channel number, then select
 **Arm trigger**. A matching page displays in full and pauses paging while the radio listens on the saved channel.

@@ -295,6 +295,35 @@ registration. A call grant can be missed during a neighbor check.
 
 ![Call Focus Home display while P25T Roam follows a site](../ux/screens/240x320i10x5/p25_roam_home.png)
 
+## Signal Finder
+
+On builds with Signal Finder, open **Custom Tools > Signal Finder** to find out what is on the air across a range of
+frequencies. On each frequency the radio listens for each mode you turn on and lists what it identifies. The radio
+only receives while Signal Finder is in use.
+
+1. Choose a **Scan source**. **Manual range** sweeps from **Start frequency** to **End frequency** in the selected
+   **Step** (6.25, 12.5 or 25 kHz). A preset sweeps a published list instead: **NSW Preset** and **VIC Preset**
+   for the NSW and Victorian public safety P25 control channels, **UHF CB (AU)** for the 80 Australian UHF CB
+   channels. Choosing a preset also sets the modes it is meant for.
+2. Turn each mode on or off. A mode this radio can't receive shows **Not on this radio**.
+3. Select **RX-only scan** to start. **Scanning frequency** and **Frequencies checked** show the progress.
+
+Each result shows the frequency and mode, then what the radio identified:
+
+| Mode | Result |
+|---|---|
+| P25 | NAC, and the system and site when a control channel was found |
+| NXDN | RAN |
+| YSF | DG-ID |
+| FM | signal strength in dBm |
+
+A frequency where a digital mode was identified is not listed again as FM. DMR is not available yet. Results stay in
+RAM until the next sweep or a restart. Select **RX-only scan** again or leave the screen to stop and return to your
+channel. Stop any other receiver tool first.
+
+Each frequency takes about a third of a second per mode with nothing on it, and up to four seconds when a P25 control
+channel answers. A narrow range finishes sooner.
+
 ## Waterfall
 
 Open **8 Custom Tools → 4 Waterfall** on a build with `CONFIG_WATERFALL=y`. Set **Center frequency** and **Span**,

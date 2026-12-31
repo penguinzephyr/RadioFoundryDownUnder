@@ -13,6 +13,14 @@
 ## turns features off only for hardware it lacks, or when the image doesn't fit; then the most obscure large features
 ## go first. Bench diagnostics (BENCH_DIAG) stay off.
 
+# Down Under's Custom Tools on any radio (docs/build-config.md, Down Under tools): DU_TOOLS=y turns on every tool
+# whose parent features this radio has. Where the image doesn't fit, the board's DU_MAKE_ROOM (boards/<radio>/config.mk,
+# one switch a line with its reason) turns features off to make room, unless the command line sets them
+CONFIG_DU_TOOLS ?= n
+ifeq ($(CONFIG_DU_TOOLS),y)
+$(foreach f,$(DU_MAKE_ROOM),$(eval CONFIG_$(f) ?= n))
+endif
+
 # analog FM receive and transmit
 CONFIG_FM ?= y
 # CTCSS / DCS encode and decode (needs FM)
@@ -156,7 +164,7 @@ CONFIG_DIAG ?= y
 # the PCM stream's levels, with DEBUGLINK and DMR; a board without an audio tap answers unavailable), raw air interface
 # sessions (debug link, with P25, NXDN or YSF; docs/spec/debuglink.md), Settings > Advanced > Backlight tests (raw PWM
 # duty, brightness and rate, on a radio with a display; docs/testing/backlight-curve.md) and P25 test patterns
-# (with P25 and the settings menu; docs/spec/p25.md). Untranslated
+# (with P25 and the settings menu; docs/spec/p25.md). Untranslated. Pager TX also enables raw air sessions through AIR_RAW below.
 CONFIG_BENCH_DIAG ?= n
 # 16x32 font, only useful on 240 px and wider displays
 CONFIG_FONT_XL ?= n
@@ -201,7 +209,7 @@ CONFIG_UI_SETTINGS ?= y
 # channel / zone scan, VFO band scan, dual watch, nuisance delete (docs/spec/radio-features.md)
 CONFIG_SCAN ?= y
 # Adaptive multi-zone scan in Custom Tools
-CONFIG_SMARTSCAN ?= n
+CONFIG_SMARTSCAN ?= $(if $(filter y,$(CONFIG_SCAN)),$(CONFIG_DU_TOOLS),n)
 # the dual watch screens: two channels on Home, which one PTT uses and which one a call came in on; the radio core's
 # dual watch across zones and with the VFO, PTT on the selected channel (needs SCAN; docs/ux/dual-watch.md)
 CONFIG_DUAL_WATCH ?= $(CONFIG_SCAN)
@@ -350,15 +358,22 @@ CONFIG_AIR := $(if $(filter y,$(CONFIG_P25) $(CONFIG_NXDN) $(CONFIG_YSF)),y,n)
 CONFIG_IMBE := $(if $(filter y,$(BOARD_NO_PCM)),$(if $(filter y,$(BOARD_MODEM_PCM)),$(if $(filter y,$(CONFIG_P25) $(CONFIG_YSF)),y,n),n),$(if $(filter y,$(CONFIG_P25) $(CONFIG_YSF)),y,n))
 CONFIG_MBE2400 := n
 CONFIG_MBE := $(if $(filter y,$(CONFIG_IMBE) $(CONFIG_MBE2400)),y,n)
-# Experimental receive-only paging through the existing discriminator tap.
-CONFIG_POCSAG ?= n
+# Down Under's Custom Tools. Off unless DU_TOOLS=y (above), and then only where their parents are on, so a radio
+# without a parent leaves the tool off rather than failing the build.
+# Experimental receive-only paging through the existing discriminator tap (needs an air-framed mode)
+CONFIG_POCSAG ?= $(if $(filter y,$(CONFIG_AIR)),$(CONFIG_DU_TOOLS),n)
 CONFIG_PAGER_TRIGGER ?= $(CONFIG_POCSAG)
-CONFIG_PAGER_TX ?= n
-CONFIG_WATERFALL ?= n
-CONFIG_ACARS ?= n
+# Pager TX transmits pages through the raw air sessions (AIR_RAW below), which need the debug link and an air-framed mode.
+# It brings them in without the rest of the bench diagnostics (the backlight test's 2 KB table, the audio probe)
+CONFIG_PAGER_TX ?= $(if $(and $(filter y,$(CONFIG_DEBUGLINK)),$(filter y,$(CONFIG_AIR))),$(CONFIG_DU_TOOLS),n)
+CONFIG_WATERFALL ?= $(if $(filter y,$(CONFIG_FM)),$(CONFIG_DU_TOOLS),n)
+CONFIG_ACARS ?= $(if $(and $(filter y,$(CONFIG_AM_RX)),$(filter y,$(CONFIG_APRS_RX))),$(CONFIG_DU_TOOLS),n)
 # Optional on-radio CPU, heap and codeplug occupancy diagnostics
-CONFIG_SYSTEM_STATS ?= n
-CONFIG_P25_DISCOVERY ?= n
+CONFIG_SYSTEM_STATS ?= $(CONFIG_DU_TOOLS)
+CONFIG_P25_DISCOVERY ?= $(if $(filter y,$(CONFIG_P25_TRUNK)),$(CONFIG_DU_TOOLS),n)
+# Signal Finder (core/finder, docs/spec/signal-finder.md): sweeps a range or a preset and tries each mode the radio can
+# receive (P25, NXDN, YSF, DMR, FM) on each frequency. Needs FM or an air-framed mode
+CONFIG_SIGNAL_FINDER ?= $(if $(filter y,$(CONFIG_FM) $(CONFIG_AIR)),$(CONFIG_DU_TOOLS),n)
 # the soft modem's adaptive receive options (air_profile_t.rx_opts, docs/spec/air-interface.md 6.3): an equalizer and
 # a CTCSS / DCS remover a mode's profile may ask for, in memory the mode's engine lends. On with YSF, the mode that
 # asks for them (needs an air-framed mode, and SUBTONE for the tone and code lists: without it YSF runs without them)
@@ -384,7 +399,7 @@ CONFIG_GPS_SKY ?= $(CONFIG_GPS)
 
 FEATURES := USB_SERIAL_REQUEST FM SUBTONE DMR DMR_PRIVACY DMR_AES DMR_GPS DMR_SMS DMR_TMS DMR_ARS DMR_LRRP DMR_EMERGENCY DMR_ROAMING DMR_TRUNK DMR_TRUNK_TX DMR_TRUNK_SUPL DMR_TRUNK_GW VOICE_CAPTURE DMR_IP_GATEWAY ZONE_SHARE DMR_UDP_COMPRESS NET_TCP NET_KISS NET_HTTP NET_WEBCTL NET_RIGCTL NET_APRSIS NET_USRP MDNS TFTP TFTP_IDDB IDDB_COMPACT DMR_CONTROL_STATION SNMP SFR TASK_STACKS \
 	USB HOSTLINK USB_NETWORK NET_PPP HOTSPOT HOTSPOT_SPLIT DEBUGLINK DEBUGLINK_DMRIP DEBUG_MEM CPS_OPENFW CPS_FAST VFO DIAG BENCH_DIAG FONT_XL FONT_AA FONT_BIG LANG_ES LANG_IT LANG_FR LANG_PT LANG_ZH LANG_DEFAULT_ES LANG_DEFAULT_IT LANG_DEFAULT_FR LANG_DEFAULT_PT LANG_DEFAULT_ZH UI_COLOR UI_SETTINGS SCAN DUAL_WATCH BEEP SIG_TONES FM_TX_TONES DTMF \
-	RX_EXT VOX REF_TRIM SPEAKER_SELECT VIBRATE BT BT_AUDIO BT_HOSTLINK FOTA FOTA_UNSIGNED BT01 GPS STUB_ENTRY NAND_STORAGE CRASH_LOG CRASH_SCREEN SUPPORT_INFO FAULT_TRACE AM_RX BCAST_FM APRS APRS_AFSK APRS_RX APRS_IGATE GPS_SKY SATELLITE_TLE KEY_ASSIGN CHANNEL_LIST CHANNEL_EDIT ZONE_EDIT CONTACT_EDIT P25 P25_TRUNK P25_PHASE2 NXDN NXDN_SCRAMBLER YSF AIR_RX_ADAPT P25_HOME_LAYOUTS POCSAG PAGER_TRIGGER PAGER_TX P25_DISCOVERY WATERFALL ACARS SYSTEM_STATS SMARTSCAN
+	RX_EXT VOX REF_TRIM SPEAKER_SELECT VIBRATE BT BT_AUDIO BT_HOSTLINK FOTA FOTA_UNSIGNED BT01 GPS STUB_ENTRY NAND_STORAGE CRASH_LOG CRASH_SCREEN SUPPORT_INFO FAULT_TRACE AM_RX BCAST_FM APRS APRS_AFSK APRS_RX APRS_IGATE GPS_SKY SATELLITE_TLE KEY_ASSIGN CHANNEL_LIST CHANNEL_EDIT ZONE_EDIT CONTACT_EDIT P25 P25_TRUNK P25_PHASE2 NXDN NXDN_SCRAMBLER YSF AIR_RX_ADAPT P25_HOME_LAYOUTS POCSAG PAGER_TRIGGER PAGER_TX P25_DISCOVERY WATERFALL ACARS SYSTEM_STATS SMARTSCAN SIGNAL_FINDER
 
 # The panel's width in pixels: the display class the board's board.toml names (hardware.gallery = "160x128", the width
 # first). Empty when it names none, which counts as a narrow panel
@@ -491,6 +506,7 @@ $(if $(call feature_on,ACARS),$(if $(and $(call feature_on,AM_RX),$(call feature
 $(if $(and $(call feature_on,WATERFALL),$(if $(call feature_on,FM),,x)),$(error CONFIG_WATERFALL=y needs CONFIG_FM=y))
 $(if $(and $(call feature_on,PAGER_TRIGGER),$(if $(call feature_on,POCSAG),,x)),$(error CONFIG_PAGER_TRIGGER=y needs CONFIG_POCSAG=y))
 $(if $(and $(call feature_on,P25_DISCOVERY),$(if $(call feature_on,P25_TRUNK),,x)),$(error CONFIG_P25_DISCOVERY=y needs CONFIG_P25_TRUNK=y))
+$(if $(and $(call feature_on,SIGNAL_FINDER),$(if $(or $(call feature_on,FM),$(call feature_on,AIR)),,x)),$(error CONFIG_SIGNAL_FINDER=y needs CONFIG_FM=y or an air-framed mode))
 $(if $(and $(call feature_on,P25_TRUNK),$(if $(call feature_on,P25),,x)),$(error CONFIG_P25_TRUNK=y needs CONFIG_P25=y))
 $(if $(call feature_on,P25_HOME_LAYOUTS),$(if $(and $(call feature_on,P25_TRUNK),$(call feature_on,UI_COLOR),$(call feature_on,UI_SETTINGS)),,$(error CONFIG_P25_HOME_LAYOUTS=y needs CONFIG_P25_TRUNK=y, CONFIG_UI_COLOR=y and CONFIG_UI_SETTINGS=y)))
 $(if $(and $(call feature_on,P25_PHASE2),$(if $(and $(call feature_on,P25_TRUNK),$(call feature_on,DMR)),,x)),$(error CONFIG_P25_PHASE2=y needs CONFIG_P25_TRUNK=y and CONFIG_DMR=y))
@@ -668,8 +684,9 @@ CONFIG_BATTERY_SAVE := $(if $(and $(call feature_on,FM),$(call part_on,BATTERY_S
 CONFIG_CRASH_REPORT := $(if $(and $(call feature_on,CRASH_SCREEN),$(call feature_on,DMR),$(call part_on,CRASH_REPORT)),y,n)
 # the bench diagnostics' parts (BENCH_DIAG above)
 CONFIG_AUDIO_PROBE := $(if $(and $(call feature_on,BENCH_DIAG),$(call feature_on,DEBUGLINK),$(call feature_on,DMR)),y,n)
-CONFIG_AIR_RAW := $(if $(and $(call feature_on,BENCH_DIAG),$(call feature_on,DEBUGLINK),$(call feature_on,AIR)),y,n)
-$(if $(and $(call feature_on,PAGER_TX),$(if $(call feature_on,AIR_RAW),,x)),$(error CONFIG_PAGER_TX=y needs CONFIG_AIR_RAW=y))
+# the raw air sessions: with the bench diagnostics, or with Pager TX, which transmits through them
+CONFIG_AIR_RAW := $(if $(and $(or $(call feature_on,BENCH_DIAG),$(call feature_on,PAGER_TX)),$(call feature_on,DEBUGLINK),$(call feature_on,AIR)),y,n)
+$(if $(and $(call feature_on,PAGER_TX),$(if $(call feature_on,AIR_RAW),,x)),$(error CONFIG_PAGER_TX=y needs CONFIG_DEBUGLINK=y and an air-framed mode (P25, NXDN or YSF)))
 CONFIG_BACKLIGHT_TEST := $(if $(and $(call feature_on,BENCH_DIAG),$(call part_on,BACKLIGHT_TEST)),y,n)
 
 # Derived: the shared packet data / CSBK code is built when any data feature is on (the emergency alarm is a CSBK)

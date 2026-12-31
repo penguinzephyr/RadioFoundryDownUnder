@@ -146,15 +146,17 @@ below are for an STM32F4 radio.
 | `CONFIG_P25_PHASE2` | = P25_TRUNK | P25 Phase 2 (TDMA) voice channel receive (`docs/spec/p25-phase2.md`): the follower takes a grant on a two-slot carrier, and the receive engine on the soft modem decodes the slot's signaling and voice, which plays through the DMR vocoder. Needs P25_TRUNK and DMR |
 | `CONFIG_NXDN` | = DMR | NXDN conventional voice at 4800 and 9600 bit/s (`docs/spec/nxdn.md`): the frame codec, receive, the call layer and its engine, and the air interface under them. The radio core's NXDN mode (the VFO's mode tile, a temporary mode change, the debug link), RAM settings, the home screen; NXDN conventional channels in the codeplug (`docs/spec/nxdn-codeplug.md`); voice through the DMR side's vocoder path. Needs `DMR`. With P25 on and no lending vocoder it shares P25's engine memory |
 | `CONFIG_NXDN_SCRAMBLER` | = NXDN | 15-bit NXDN Scrambler for conventional voice calls. Needs `NXDN`. |
-| `CONFIG_POCSAG` | n | experimental receive-only pager (see [POCSAG](spec/pocsag.md)); needs P25 or NXDN and a board discriminator tap |
+| `CONFIG_DU_TOOLS` | n | every Custom Tool this radio has the parent features for: `POCSAG`, `PAGER_TRIGGER`, `PAGER_TX`, `P25_DISCOVERY`, `SIGNAL_FINDER`, `WATERFALL`, `ACARS`, `SYSTEM_STATS`, `SMARTSCAN`. A tool whose parent is off stays off instead of failing the build. Where the image would not fit, the board's `DU_MAKE_ROOM` turns features off first ([Down Under tools](#down-under-tools)) |
+| `CONFIG_POCSAG` | = DU_TOOLS with an air-framed mode | experimental receive-only pager (see [POCSAG](spec/pocsag.md)); needs P25 or NXDN and a board discriminator tap |
 | `CONFIG_P25_HOME_LAYOUTS` | y with P25 trunking and color settings on a large portrait display | Optional Call focus and Site focus [Home layouts](user/07-channels-zones-vfo.md#p25-trunked-channels) for large portrait displays |
-| `CONFIG_P25_DISCOVERY` | n | passive [P25 site finder](spec/p25-discovery.md); needs P25 trunking receive decoder |
-| `CONFIG_ACARS` | n | experimental receive-only VHF ACARS inbox, regional presets, and diagnostics. Live decoding may fail. Needs AM RX, APRS RX and an AM PCM route ([ACARS RX](spec/acars.md)) |
-| `CONFIG_WATERFALL` | n | receive-only RSSI waterfall in Custom Tools. Needs FM and a receiver that reports RSSI ([RSSI waterfall](spec/waterfall.md)) |
-| `CONFIG_SMARTSCAN` | n | adaptive multi-zone scanning in Custom Tools. Requires `CONFIG_SCAN=y` ([SmartScan](spec/radio-features.md#smartscan)) |
-| `CONFIG_SYSTEM_STATS` | n | read-only CPU, heap, stack, storage, uptime, reset, battery, and modem statistics under Custom Tools ([System Stats](spec/ui.md#system-stats)) |
+| `CONFIG_P25_DISCOVERY` | = DU_TOOLS with P25_TRUNK | passive [P25 site finder](spec/p25-discovery.md); needs P25 trunking receive decoder |
+| `CONFIG_SIGNAL_FINDER` | = DU_TOOLS with FM or an air-framed mode | receive-only [Signal Finder](spec/signal-finder.md) in Custom Tools: sweeps a range or a preset and tries each mode the radio receives (P25, NXDN, YSF, FM; DMR not written) on each frequency. Needs FM or an air-framed mode. Its P25 module needs `P25_TRUNK` |
+| `CONFIG_ACARS` | = DU_TOOLS with AM_RX and APRS_RX | experimental receive-only VHF ACARS inbox, regional presets, and diagnostics. Live decoding may fail. Needs AM RX, APRS RX and an AM PCM route ([ACARS RX](spec/acars.md)) |
+| `CONFIG_WATERFALL` | = DU_TOOLS with FM | receive-only RSSI waterfall in Custom Tools. Needs FM and a receiver that reports RSSI ([RSSI waterfall](spec/waterfall.md)) |
+| `CONFIG_SMARTSCAN` | = DU_TOOLS with SCAN | adaptive multi-zone scanning in Custom Tools. Requires `CONFIG_SCAN=y` ([SmartScan](spec/radio-features.md#smartscan)) |
+| `CONFIG_SYSTEM_STATS` | = DU_TOOLS | read-only CPU, heap, stack, storage, uptime, reset, battery, and modem statistics under Custom Tools ([System Stats](spec/ui.md#system-stats)) |
 | `CONFIG_PAGER_TRIGGER` | y with POCSAG | Receive-only handoff to a saved channel after a matching POCSAG page ([POCSAG](spec/pocsag.md)) |
-| `CONFIG_PAGER_TX` | n | on-radio alphanumeric paging at 512, 1200, or 2400 bit/s. Needs `CONFIG_BENCH_DIAG=y` and a compatible raw-air provider ([POCSAG TX](spec/pocsag-tx.md)) |
+| `CONFIG_PAGER_TX` | = DU_TOOLS with DEBUGLINK and an air-framed mode | on-radio alphanumeric paging at 512, 1200, or 2400 bit/s. Brings in the raw air sessions (`AIR_RAW`) without the rest of `BENCH_DIAG`. Needs `DEBUGLINK`, an air-framed mode and a compatible raw-air provider ([POCSAG TX](spec/pocsag-tx.md)) |
 | `CONFIG_YSF` | = DMR | YSF (C4FM) voice (`docs/spec/ysf.md`) in both of its submodes, DN and VW, which have no switches of their own: the frame codec, receive, the call layer and its engine, and the air interface under them. The radio core's YSF mode (the VFO's mode tile, a temporary mode change, the debug link), RAM DG-IDs, the home screen, positions in DN calls, the radio ID made from the MCU's unique ID; YSF channels in the codeplug (`docs/spec/ysf-codeplug.md`); DN's voice through the DMR side's vocoder path, VW's through the full-rate codec and voice path P25 uses too, which YSF brings where P25 is off. Needs `DMR`. Runs in P25's memory, or with no lending vocoder in a block it shares with NXDN |
 | `CONFIG_AIR_RX_ADAPT` | = YSF | the soft modem's adaptive receive options: an equalizer and a CTCSS / DCS remover that a mode's profile asks for in `rx_opts`, in memory its engine lends (`docs/spec/air-interface.md` 6.3). On with YSF, the mode that asks for them; P25 and NXDN don't. Needs P25, NXDN or YSF (an air-framed mode) and `SUBTONE` (the standard tone and code lists) |
 | `CONFIG_SFR` | = DMR (n where the modem can't) | single frequency repeater: MMDVM SFR (the hotspot, duplex with RX = TX) and Standalone SFR (the repeater and user roles of a channel, `docs/spec/sfr.md`), with the user's Dual-path RX mode and the repeater's periodic CW ID (`sfr.md` 4) |
@@ -235,7 +237,7 @@ down).
 | `CONFIG_DMR_SIGNALING` | DMR, on a radio that transmits: CSBK call alert and radio check, answered and sent |
 | `CONFIG_BATTERY_SAVE` | FM, except on a second SoC: receiver duty cycling on an idle FM channel (`docs/spec/radio-features.md` 5.4) |
 | `CONFIG_CRASH_REPORT` | `CRASH_SCREEN` and DMR, on a radio that transmits: the crash log's packed record as one UDP datagram (port 4090) to a codeplug contact (`docs/spec/crash-log.md` 5); brings in the DMR data core |
-| `CONFIG_AUDIO_PROBE`, `CONFIG_AIR_RAW`, `CONFIG_BACKLIGHT_TEST` | `BENCH_DIAG`, as its row above says |
+| `CONFIG_AUDIO_PROBE`, `CONFIG_AIR_RAW`, `CONFIG_BACKLIGHT_TEST` | `BENCH_DIAG`, as its row above says; `AIR_RAW` also with `PAGER_TX` |
 
 ## Board values and variables
 
@@ -266,6 +268,7 @@ them. A board sets its own in `board.mk`; the command line overrides.
 | `BOARD_PACKET_MODEM`, `BOARD_SLOPE_TAP`, `BOARD_VOLUME_B`, `BOARD_KNOB_FILTER`, `BOARD_TEMP`, `BOARD_HELD_STAR_QUICK`, `BOARD_CHARGE`, `BOARD_NXDN_MODEM`, `BOARD_RX_SETTLES`, `BOARD_POWER_BUTTON`, `BOARD_AIR_PCM_TX` | a board's own | `y` in a board's `board.mk`: hardware traits few radios share (`hal/hal_traits.h`): a DMR modem the MCU talks to in packets, which plays the voice itself (`CAP_MODEM_VOICE` and that modem's hooks), an air tap that gives the demodulator's slope (`hal_baseband_t.rx_slope_hz`), a second volume knob (`hal_power_t.volume_b`), a volume knob whose readings move with the knob at rest ([radio-features.md](spec/radio-features.md) 4.2, "Knob filter"), temperature sensors the board lists (`board_t.temp`: the debug link's `sensors` view and SNMP's rfoundryTempTable), a hand mic whose held * and # are Quick and Context on a radio with no key lock (`board_t.no_key_lock`, [ui.md](spec/ui.md)), a charger the board reads or a power switch read at start (`hal_power_t.charging`, `switch_at_start`), a modem that runs NXDN itself (`board_t.nxdn`), a receiver that settles through the first half of a burst heard right after one of ours (`hrc7000_t.rx_settles`, [modem-hrc7000.md](spec/modem-hrc7000.md) 5.4), a held power button instead of a switch on the volume knob ([radio-features.md](spec/radio-features.md) 5.5), a measured sample path that P25 and NXDN are sent through with their own pulse (`hrc_dmr_board_t.tx_path`, [modem-hrc7000.md](spec/modem-hrc7000.md#shaped-transmit)). Each reaches C as `RFOUNDRY_<TRAIT>` = 0 or 1, and the core builds that trait's code only where it is 1. Not switches: the board has the hardware or not. A board that sets the hook without the trait gets nothing from it. `RFOUNDRY_HRC_CHIP` and `RFOUNDRY_HRC_VOICE_AT_TICKS` are not set by hand: they follow from the DMR chip's driver in `BOARD_DIRS`. The chip's description (`hrc_chip_t`) is then a constant, so the link (`LTO=1`) leaves nearly all the shared code only the HR_C6000 needs out of an HR_C5000 image and the other way round |
 | `BOARD_YSF_VW_OWN` | a board's own | `y` in a board's `board.mk`: YSF VW on a board whose vocoder lends no memory (its DMR modem codes the voice). The full-rate voice gets a block beside the YSF engine, up to about 4.5 KB of RAM ([ysf.md](spec/ysf.md) 5.5). Reaches C as `RFOUNDRY_YSF_VW_OWN`. Without it such a board sends and plays DN only |
 | `MAXIMAL_SKIP` | a board's own | set in a board's `config.mk`: switches that work on the radio but that it doesn't need or has no room for beside its other features, which the maximal build leaves off too (`make print-maximal-skip`). A switch that needs hardware (`tests/hil/features.toml`), is written for the radio and is off by default for room goes here, the reason in `config.mk`'s comment, not in `BOARD_NOT_WRITTEN`. `NET_PPP` stands in for the USB network adapter on UART-only radios. The maximal build also leaves `CONFIG_BENCH_DIAG` off on every board (`MAXIMAL_SKIP` in `tools/ci.sh`); the `bench-diag` builds of the boards that list one cover it |
+| `DU_MAKE_ROOM` | a board's own | set in a board's `config.mk`: the switches `CONFIG_DU_TOOLS=y` turns off on that radio so every tool fits, one a line with the reason. A switch set on the command line wins ([Down Under tools](#down-under-tools)) |
 
 ### Board defaults
 
@@ -282,6 +285,30 @@ make BOARD=<id> print-not-written       # what is not written yet
 [feature-matrix.md](feature-matrix.md) shows the result for every radio ("Built by default on each radio") and its
 notes give the reasons; a radio's hardware spec (`hardware-<id>.md`) holds the facts behind them. The switches off on
 most boards are `CONFIG_BENCH_DIAG` (bench diagnostics) and the ones that need a part the radio lacks.
+
+## Down Under tools
+
+`CONFIG_DU_TOOLS=y` builds every Custom Tool the radio can run:
+
+```
+make BOARD=<radio> CONFIG_DU_TOOLS=y
+```
+
+Each tool's default follows `DU_TOOLS` only where its parent features are on, so a radio without one (no AM receive
+for ACARS, no P25 trunking for the site finders) builds without that tool instead of failing. A tool set on the command
+line wins (`CONFIG_DU_TOOLS=y CONFIG_ACARS=n`).
+
+Pager TX is the one tool that transmits. It keys through the raw air sessions (`AIR_RAW`), which it builds without
+the rest of the bench diagnostics, so it needs the debug link and an air-framed mode. For a receive-only image, build
+with `CONFIG_DU_TOOLS=y CONFIG_PAGER_TX=n`.
+
+The tools cost flash and RAM. Where a radio's full image leaves no room, its `config.mk` lists switches in
+`DU_MAKE_ROOM` that `DU_TOOLS=y` turns off first, each with the reason. Keep one on the command line
+(`CONFIG_GPS=y`) and turn something else off instead.
+
+`tools/du_fit.sh` builds every radio whose toolchain is installed with `DU_TOOLS=y` and reports whether the image fits,
+how full flash and RAM are, which tools ended up on and what the board gave up. Run it after changing a tool or a
+board's `DU_MAKE_ROOM`.
 
 ## Adding a feature
 

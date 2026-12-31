@@ -12,6 +12,21 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
+#: core/finder/finder_presets.c core/ui/ui_menus.c
+msgctxt "ROAM_SOURCE_NSW"
+msgid "NSW Preset"
+msgstr "Preajuste NSW"
+
+#: core/finder/finder_presets.c core/ui/ui_menus.c
+msgctxt "ROAM_SOURCE_VIC"
+msgid "VIC Preset"
+msgstr "Preajuste VIC"
+
+#: core/finder/finder_presets.c
+msgctxt "FINDER_PRESET_UHF_CB"
+msgid "UHF CB (AU)"
+msgstr "UHF CB (AU)"
+
 #: core/satellite/ui.c
 msgctxt "SATELLITE_ERR_TLE_SAVE"
 msgid "Couldn't save satellite TLE"
@@ -4058,19 +4073,14 @@ msgid "Pager TX"
 msgstr "Buscapersonas TX"
 
 #: core/ui/ui_menus.c
+msgctxt "FINDER_TITLE"
+msgid "Signal Finder"
+msgstr "Buscador de señales"
+
+#: core/ui/ui_menus.c
 msgctxt "TOOLS_TOAST_RECEIVER_BUSY"
 msgid "Receiver in use: "
 msgstr "Receptor en uso: "
-
-#: core/ui/ui_menus.c
-msgctxt "ROAM_SOURCE_NSW"
-msgid "NSW Preset"
-msgstr "Preajuste NSW"
-
-#: core/ui/ui_menus.c
-msgctxt "ROAM_SOURCE_VIC"
-msgid "VIC Preset"
-msgstr "Preajuste VIC"
 
 #: core/ui/ui_menus.c
 msgctxt "ROAM_SOURCE_MANUAL"
@@ -4286,6 +4296,16 @@ msgstr "Sitio vecino anunciado"
 msgctxt "DISC_SECONDARY"
 msgid "Secondary CC"
 msgstr "CC secundario"
+
+#: core/ui/ui_menus.c
+msgctxt "FINDER_NOT_HERE"
+msgid "Not on this radio"
+msgstr "No en esta radio"
+
+#: core/ui/ui_menus.c
+msgctxt "FINDER_FOUND_LABEL"
+msgid "Signals found"
+msgstr "Señales halladas"
 
 #: core/ui/ui_menus.c
 msgctxt "PAGER_TRIGGER_ARM"

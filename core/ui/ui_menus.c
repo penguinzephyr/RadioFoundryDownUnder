@@ -110,7 +110,7 @@ static bool hub_has_last(void)
 }
 
 // Keep numbers fixed even when a feature or the whole submenu is unavailable.
-enum { CUSTOM_PAGER_RX = 1, CUSTOM_P25 = 2, CUSTOM_PAGER_TX = 3, CUSTOM_WATERFALL = 4, CUSTOM_ACARS = 5, CUSTOM_SYSTEM_STATS = 6, CUSTOM_SMARTSCAN = 7, CUSTOM_P25_ROAM = 8 };
+enum { CUSTOM_PAGER_RX = 1, CUSTOM_P25 = 2, CUSTOM_PAGER_TX = 3, CUSTOM_WATERFALL = 4, CUSTOM_ACARS = 5, CUSTOM_SYSTEM_STATS = 6, CUSTOM_SMARTSCAN = 7, CUSTOM_P25_ROAM = 8, CUSTOM_SIGNAL_FINDER = 9, CUSTOM_LAST = CUSTOM_SIGNAL_FINDER };
 
 static bool custom_tool_shown(uint16_t slot)
 {
@@ -141,6 +141,9 @@ static bool custom_tool_shown(uint16_t slot)
 #if CONFIG_SMARTSCAN
 	case CUSTOM_SMARTSCAN: return true;
 #endif
+#if CONFIG_SIGNAL_FINDER
+	case CUSTOM_SIGNAL_FINDER: return finder_receivable(board.air, FINDER_ALL) != 0;
+#endif
 	default: return false;
 	}
 }
@@ -148,14 +151,14 @@ static bool custom_tool_shown(uint16_t slot)
 static uint16_t custom_count(void)
 {
 	uint16_t n = 0;
-	for (uint16_t slot = 1; slot <= CUSTOM_P25_ROAM; ++slot)
+	for (uint16_t slot = 1; slot <= CUSTOM_LAST; ++slot)
 		if (custom_tool_shown(slot)) ++n;
 	return n;
 }
 
 static uint16_t custom_row(uint16_t row)
 {
-	for (uint16_t slot = 1; slot <= CUSTOM_P25_ROAM; ++slot)
+	for (uint16_t slot = 1; slot <= CUSTOM_LAST; ++slot)
 		if (custom_tool_shown(slot) && row-- == 0) return slot;
 	return 0;
 }
@@ -7073,7 +7076,8 @@ static const ui_scr_def_t tools_screen = {
 	.count = tools_count, .item = tools_item, .select = tools_select,
 };
 
-#if CONFIG_POCSAG || CONFIG_P25_DISCOVERY || CONFIG_ACARS || CONFIG_WATERFALL || CONFIG_PAGER_TX || CONFIG_SMARTSCAN
+#if CONFIG_POCSAG || CONFIG_P25_DISCOVERY || CONFIG_ACARS || CONFIG_WATERFALL || CONFIG_PAGER_TX || CONFIG_SMARTSCAN || \
+    CONFIG_SIGNAL_FINDER
 // The radio task still arbitrates ownership. Report the current owner before submitting a new start.
 static const char *receiver_owner_name(void)
 {
@@ -7108,6 +7112,12 @@ static const char *receiver_owner_name(void)
 #if CONFIG_PAGER_TX
 	if (ui_view()->pager_tx == PAGER_TX_SENDING)
 		return TR(PAGER_TX_TITLE, "Pager TX");
+#endif
+#if CONFIG_SIGNAL_FINDER
+	finder_status_t finder;
+	radio_finder_status(&finder);
+	if (finder.held)
+		return TR(FINDER_TITLE, "Signal Finder");
 #endif
 	return NULL;
 }
@@ -7561,6 +7571,185 @@ static const ui_scr_def_t p25_roam_screen = {
 static const ui_scr_def_t disc_screen = {
 	.name = "p25-discovery", .flags = SF_LIST | SF_FIELD | SF_NO_STRIP, .prefix = TRN(DISC_TITLE, "P25 Site Finder"),
 	.count = disc_count, .item = disc_item, .select = disc_select, .key = disc_key, .enter = disc_enter, .leave = disc_leave,
+};
+#endif
+
+#if CONFIG_SIGNAL_FINDER
+// ── Signal Finder (docs/spec/signal-finder.md 5): receive only. The sweep's settings, its progress, then one row per
+// thing it identified ──
+static uint32_t finder_start = 400000000u, finder_end = 420000000u;
+static uint8_t finder_step_i = 1u, finder_edit, finder_digits_len;
+static int8_t finder_source = -1;	// -1 a range, else a preset (finder_presets.h)
+static uint8_t finder_want = FINDER_ALL;
+static char finder_digits[12];
+static const uint32_t finder_steps[] = { 6250u, 12500u, 25000u };
+enum { FND_RUN, FND_SOURCE, FND_START, FND_END, FND_STEP, FND_MODE0, FND_FREQ = FND_MODE0 + FINDER_MODES, FND_CHECKED,
+       FND_FOUND, FND_DROPPED, FND_ROWS };
+
+static const char *const finder_mode_names[FINDER_MODES] = { "P25", "NXDN", "YSF", "DMR", "FM" };
+
+static bool finder_held_now(void)
+{
+	finder_status_t st;
+	radio_finder_status(&st);
+	return st.held;
+}
+
+static uint16_t finder_count(void)
+{
+	finder_status_t st;
+	radio_finder_status(&st);
+	return (uint16_t)(FND_ROWS + st.count);
+}
+
+static void finder_hit_text(const finder_hit_t *h, sbuf_t *b)
+{
+	switch (h->mode) {
+	case FINDER_P25:
+		sb_str(b, "NAC "); sb_hex(b, h->id.p25.nac, 3);
+		if (h->id.p25.sysid) {
+			sb_str(b, " SYS "); sb_hex(b, h->id.p25.sysid, 3); sb_chr(b, ' ');
+			sb_u32(b, h->id.p25.rfss, 1); sb_chr(b, '-'); sb_u32(b, h->id.p25.site, 1);
+		}
+		break;
+	case FINDER_NXDN: sb_str(b, "RAN "); sb_u32(b, h->id.nxdn.ran, 1); break;
+	case FINDER_YSF:
+		sb_str(b, "DG-ID "); sb_u32(b, h->id.ysf.dgid, 1);
+		if (h->id.ysf.src[0]) { sb_chr(b, ' '); sb_str(b, h->id.ysf.src); }
+		break;
+	case FINDER_DMR:
+		sb_str(b, "CC "); sb_u32(b, h->id.dmr.cc, 1);
+		if (h->id.dmr.dst) { sb_str(b, " TG "); sb_u32(b, h->id.dmr.dst, 1); }
+		break;
+	default:
+		sb_i32(b, h->rssi); sb_str(b, " dBm");
+		break;
+	}
+}
+
+static void finder_item(uint16_t i, ui_item_t *it)
+{
+	static const tr_id_t names[] = { TRN(DISC_RUN_LABEL, "RX-only scan"), TRN(ROAM_SOURCE_LABEL, "Scan source"),
+		TRN(DISC_START_LABEL, "Start frequency"), TRN(DISC_END_LABEL, "End frequency"), TRN(DISC_STEP_LABEL, "Step") };
+	finder_status_t st;
+	radio_finder_status(&st);
+	sbuf_t b, l;
+	sb_init(&b, it->value, sizeof it->value);
+	sb_init(&l, it->label, sizeof it->label);
+	bool range = finder_source < 0;
+	if (i < FND_MODE0) {
+		sb_str(&l, tr(names[i]));
+		switch (i) {
+		case FND_RUN:
+			sb_str(&b, st.scanning ? TR(DISC_SCANNING, "Scanning") : st.failed ? TR(DISC_FAILED, "Failed") :
+			       st.held ? TR(DISC_DONE, "Done - RX only") : TR(VALUE_OFF, "Off"));
+			break;
+		case FND_SOURCE:
+			sb_str(&b, range ? TR(ROAM_SOURCE_MANUAL, "Manual range") : tr(finder_presets[finder_source].name));
+			break;
+		case FND_START: case FND_END:
+			if (!range) sb_str(&b, "--");
+			else if (finder_edit == i + 1u) sb_str(&b, finder_digits);
+			else sb_freq(&b, i == FND_START ? finder_start : finder_end);
+			break;
+		case FND_STEP:
+			if (!range) sb_str(&b, "--");
+			else { sb_u32(&b, finder_steps[finder_step_i], 1); sb_str(&b, " Hz"); }
+			break;
+		}
+		return;
+	}
+	if (i < FND_FREQ) {
+		unsigned m = i - FND_MODE0;
+		sb_str(&l, finder_mode_names[m]);
+		if (!finder_receivable(board.air, (uint8_t)FINDER_BIT(m)))
+			sb_str(&b, TR(FINDER_NOT_HERE, "Not on this radio"));
+		else if (st.scanning && st.mode == m)
+			sb_str(&b, TR(DISC_SCANNING, "Scanning"));
+		else
+			sb_str(&b, finder_want & FINDER_BIT(m) ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off"));
+		return;
+	}
+	if (i < FND_ROWS) {
+		static const tr_id_t more[] = { TRN(DISC_FREQ_LABEL, "Scanning frequency"),
+			TRN(DISC_CHECKED_LABEL, "Frequencies checked"), TRN(FINDER_FOUND_LABEL, "Signals found"),
+			TRN(DISC_DROPPED_LABEL, "Results dropped") };
+		sb_str(&l, tr(more[i - FND_FREQ]));
+		switch (i) {
+		case FND_FREQ: if (st.scanning && st.hz) sb_freq(&b, st.hz); else sb_str(&b, "--"); break;
+		case FND_CHECKED:
+			sb_u32(&b, st.checked, 1);
+			if (st.total) { sb_chr(&b, '/'); sb_u32(&b, st.total, 1); }
+			break;
+		case FND_FOUND: sb_u32(&b, st.count, 1); break;
+		case FND_DROPPED: sb_u32(&b, st.dropped, 1); break;
+		}
+		return;
+	}
+	finder_hit_t h;
+	if (!radio_finder_result(i - FND_ROWS, &h))
+		return;
+	sb_freq(&l, h.hz);
+	sb_chr(&l, ' ');
+	sb_str(&l, h.mode < FINDER_MODES ? finder_mode_names[h.mode] : "?");
+	finder_hit_text(&h, &b);
+}
+
+static void finder_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	bool held = finder_held_now();
+	if (i == FND_RUN) {
+		if (held)
+			radio_req_finder_stop();
+		else if (!receiver_in_use()) {
+			if (finder_source < 0)
+				radio_req_finder((int32_t)finder_start, finder_end, finder_steps[finder_step_i], finder_want);
+			else
+				radio_req_finder_preset((unsigned)finder_source, finder_want);
+		}
+	} else if (held) {
+		return;	// the settings wait for Stop
+	} else if (i == FND_SOURCE) {
+		finder_source = (int8_t)(finder_source + 1 >= FINDER_PRESETS ? -1 : finder_source + 1);
+		if (finder_source >= 0)
+			finder_want = finder_presets[finder_source].modes ? finder_presets[finder_source].modes : FINDER_ALL;
+	} else if (finder_source < 0 && (i == FND_START || i == FND_END)) {
+		finder_edit = (uint8_t)(i + 1u); finder_digits_len = 0; finder_digits[0] = 0;
+	} else if (finder_source < 0 && i == FND_STEP) {
+		finder_step_i = (uint8_t)((finder_step_i + 1u) % (sizeof finder_steps / sizeof finder_steps[0]));
+	} else if (i >= FND_MODE0 && i < FND_FREQ) {
+		finder_want ^= (uint8_t)FINDER_BIT(i - FND_MODE0);
+	}
+	ui_dirty();
+}
+
+static bool finder_key(const input_event_t *ev)
+{
+	if (ev->gesture != GESTURE_PRESS) return finder_edit != 0;
+	if (!finder_edit) return false;
+	if (ev->action >= ACT_DIGIT_0 && ev->action <= ACT_DIGIT_9)
+		ui_freq_entry_digit(finder_digits, &finder_digits_len, (char)('0' + ev->action - ACT_DIGIT_0));
+	else if (ev->action == ACT_BACK) {
+		if (finder_digits_len) finder_digits[--finder_digits_len] = 0; else finder_edit = 0;
+	} else if (ev->action == ACT_SELECT) {
+		uint32_t hz = ui_freq_entry_hz(finder_digits, finder_digits_len);
+		if (hz) {
+			if (finder_edit == FND_START + 1u) finder_start = hz; else finder_end = hz;
+			finder_edit = 0;
+		}
+	}
+	ui_dirty();
+	return true;
+}
+
+static void finder_enter_screen(void) { finder_edit = 0; }
+static void finder_leave_screen(void) { finder_edit = 0; radio_req_finder_stop(); }
+
+static const ui_scr_def_t signal_finder_screen = {
+	.name = "signal-finder", .flags = SF_LIST | SF_FIELD | SF_NO_STRIP, .prefix = TRN(FINDER_TITLE, "Signal Finder"),
+	.count = finder_count, .item = finder_item, .select = finder_select, .key = finder_key,
+	.enter = finder_enter_screen, .leave = finder_leave_screen,
 };
 #endif
 
@@ -8790,6 +8979,15 @@ static void custom_item(uint16_t row, ui_item_t *it)
 		str_copy(it->value, sizeof it->value, ui_view()->scan == SCAN_SMART ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off"));
 		break;
 #endif
+#if CONFIG_SIGNAL_FINDER
+	case CUSTOM_SIGNAL_FINDER: {
+		finder_status_t st;
+		radio_finder_status(&st);
+		str_copy(it->label, sizeof it->label, TR(FINDER_TITLE, "Signal Finder"));
+		str_copy(it->value, sizeof it->value, st.held ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off"));
+		break;
+	}
+#endif
 	default: break;
 	}
 }
@@ -8819,6 +9017,9 @@ static void custom_select(uint16_t row, bool hold)
 #endif
 #if CONFIG_SMARTSCAN
 	case CUSTOM_SMARTSCAN: ui_push(SCR_SMARTSCAN, 0); break;
+#endif
+#if CONFIG_SIGNAL_FINDER
+	case CUSTOM_SIGNAL_FINDER: ui_push(SCR_SIGNAL_FINDER, 0); break;
 #endif
 	default: break;
 	}
@@ -10651,6 +10852,9 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 	[SCR_MESSAGE_READ] = &message_read_screen,
 	[SCR_RECENT] = &recent_screen, [SCR_ZONES] = &channels_screen, [SCR_ZONE] = &zone_screen,
 	[SCR_CUSTOM_TOOLS] = &custom_tools_screen,
+#if CONFIG_SIGNAL_FINDER
+	[SCR_SIGNAL_FINDER] = &signal_finder_screen,
+#endif
 #if CONFIG_SMARTSCAN
 	[SCR_SMARTSCAN] = &smartscan_screen,
 	[SCR_SMARTSCAN_ZONES] = &smartscan_zones_screen,

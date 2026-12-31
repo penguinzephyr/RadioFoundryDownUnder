@@ -38,6 +38,9 @@
 #if CONFIG_DMR_AES
 #include "radio/radio_aes.h"
 #endif
+#if CONFIG_SIGNAL_FINDER
+#include "finder/finder.h"
+#endif
 #if CONFIG_P25_DISCOVERY
 #include "p25/p25_discovery.h"
 #endif
@@ -1238,6 +1241,9 @@ static void tune(radio_sm_t *sm, uint32_t now_ms)
 #if CONFIG_P25_DISCOVERY
 	if (sm->discovery_held) return;
 #endif
+#if CONFIG_SIGNAL_FINDER
+	if (sm->finder_held) return;
+#endif
 #if CONFIG_POCSAG
 	if (sm->pager_held)
 		return;
@@ -1849,6 +1855,9 @@ static bool tx_held(const radio_sm_t *sm)
 #endif
 #if CONFIG_P25_DISCOVERY
 	       sm->discovery_held ||
+#endif
+#if CONFIG_SIGNAL_FINDER
+	       sm->finder_held ||
 #endif
 #if CONFIG_POCSAG
 	       sm->pager_held ||
@@ -8978,7 +8987,7 @@ static bool tools_tx_busy(const radio_sm_t *sm)
 }
 #endif
 
-#if CONFIG_AIR_RAW || CONFIG_POCSAG || CONFIG_P25_DISCOVERY
+#if CONFIG_AIR_RAW || CONFIG_POCSAG || CONFIG_P25_DISCOVERY || CONFIG_SIGNAL_FINDER
 static void tools_raw_mode(radio_sm_t *sm)
 {
 	// The board may treat set_mode(DMR) as a no-op. Release the digital channel's modem state before raw capture.
@@ -9243,6 +9252,10 @@ void radio_sm_pager_tx(radio_sm_t *sm, pager_tx_settings_t settings,
 #endif
 #if CONFIG_P25_DISCOVERY
 	if (sm->discovery_held)
+		return;
+#endif
+#if CONFIG_SIGNAL_FINDER
+	if (sm->finder_held)
 		return;
 #endif
 #if CONFIG_WATERFALL
@@ -11244,7 +11257,7 @@ static void bench_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_m
 }
 #endif
 
-#if CONFIG_POCSAG || CONFIG_P25_DISCOVERY || CONFIG_WATERFALL || CONFIG_ACARS || CONFIG_SMARTSCAN
+#if CONFIG_POCSAG || CONFIG_P25_DISCOVERY || CONFIG_WATERFALL || CONFIG_ACARS || CONFIG_SMARTSCAN || CONFIG_SIGNAL_FINDER
 // End the old channel before the tool retunes the receiver.
 static void tools_end_channel(radio_sm_t *sm, uint32_t now_ms)
 {
@@ -11299,11 +11312,11 @@ static void tools_end_channel(radio_sm_t *sm, uint32_t now_ms)
 }
 #endif
 
-#if CONFIG_POCSAG || CONFIG_P25_DISCOVERY || CONFIG_WATERFALL || CONFIG_ACARS
+#if CONFIG_POCSAG || CONFIG_P25_DISCOVERY || CONFIG_WATERFALL || CONFIG_ACARS || CONFIG_SIGNAL_FINDER
 static void passive_receive(radio_sm_t *sm, radio_mode_t mode, uint32_t now_ms)
 {
 	tools_end_channel(sm, now_ms);
-#if CONFIG_POCSAG || CONFIG_P25_DISCOVERY
+#if CONFIG_POCSAG || CONFIG_P25_DISCOVERY || CONFIG_SIGNAL_FINDER
 	if (mode == RADIO_MODE_DMR)
 		tools_raw_mode(sm);
 	else
@@ -11529,6 +11542,119 @@ static void discovery_tick(radio_sm_t *sm, uint32_t now)
 	}
 	if (st.scanning && !discovery_tune(sm, now))
 		p25_discovery_fail();
+	changed(sm);
+}
+#endif
+
+#if CONFIG_SIGNAL_FINDER
+// ── Signal Finder (core/finder, docs/spec/signal-finder.md 2): receive only; the receiver held from the first tune
+// until Stop ──
+static bool finder_tune(radio_sm_t *sm, uint32_t now)
+{
+	static const subtone_t none = { TONE_NONE, 0 };
+	uint32_t hz = finder_frequency();
+	sm->finder_open = false;
+	sm->finder_since = now;
+	return hz && board_in_band(hz, false) && !radio_listen_band(hz) && board.radio->rx(hz, RADIO_BW_12K5, &none);
+}
+
+static bool finder_busy(const radio_sm_t *sm)
+{
+	return sm->hotspot || BENCH_HELD(sm) || sm->power_off_req || sm->view.scan ||
+#if CONFIG_PAGER_TX
+	       sm->pager_tx_page != NULL ||	// a page on the air: retuning would cut it
+#endif
+#if CONFIG_P25_DISCOVERY
+	       sm->discovery_held ||
+#endif
+#if CONFIG_POCSAG
+	       sm->pager_held ||
+#endif
+#if CONFIG_WATERFALL
+	       sm->waterfall_held ||
+#endif
+#if CONFIG_ACARS
+	       sm->acars_held ||
+#endif
+#if CONFIG_SATELLITE_TLE
+	       sm->satellite_session || sm->satellite_pending ||
+#endif
+	       false;
+}
+
+static void finder_leave(radio_sm_t *sm, uint32_t now)
+{
+	finder_stop();
+	sm->finder_held = sm->finder_open = false;
+	tune(sm, now);
+	changed(sm);
+}
+
+// Skip frequencies the receiver cannot tune, including the first one in a preset.
+static bool finder_tune_next(radio_sm_t *sm, uint32_t now)
+{
+	do {
+		if (finder_tune(sm, now))
+			return true;
+	} while (finder_next());
+	return false;
+}
+
+// arg: the start Hz, or -1 - preset (finder_presets.h); arg2: the end Hz
+static void finder_enter(radio_sm_t *sm, const radio_req_t *req, uint32_t now)
+{
+	if (sm->finder_held)
+		return;
+	bool ok = !finder_busy(sm);
+	if (ok && req->arg < 0)
+		ok = finder_begin_preset(board.air, req->finder_modes, (unsigned)(-1 - req->arg));
+	else if (ok)
+		ok = board_in_band((uint32_t)req->arg, false) && board_in_band(req->arg2, false) &&
+		     finder_begin(board.air, req->finder_modes, (uint32_t)req->arg, req->arg2, req->finder_step);
+	if (!ok) {
+		finder_fail();
+		changed(sm);
+		return;
+	}
+	sm->finder_held = true;
+	passive_receive(sm, RADIO_MODE_DMR, now);
+	if (!finder_tune_next(sm, now)) {
+		finder_leave(sm, now);
+		finder_fail();
+	}
+	changed(sm);
+}
+
+// Per frequency: settle after the tune, then each mode in turn opens, looks for its dwell (longer once it hears its
+// mode) and closes. A frequency out of band or past the listening band is skipped, not a failure
+static void finder_tick(radio_sm_t *sm, uint32_t now)
+{
+	finder_status_t st;
+	finder_status(&st);
+	if (!st.scanning)
+		return;
+	if (!sm->finder_open) {
+		if (now - sm->finder_since < FINDER_SETTLE_MS)
+			return;
+		if (finder_open_next()) {
+			sm->finder_open = true;
+			sm->finder_since = now;
+			changed(sm);
+			return;
+		}
+		if (finder_next())
+			finder_tune_next(sm, now);
+		changed(sm);
+		return;
+	}
+	if (now - sm->finder_since < finder_dwell())
+		return;
+	radio_status_t rx_status = {0};
+	if (board.radio->status)
+		board.radio->status(&rx_status);
+	finder_close(rx_status.rssi_dbm);
+	sm->finder_open = false;
+	sm->finder_since = now - FINDER_SETTLE_MS;	// the next mode on this frequency opens at once
 	changed(sm);
 }
 #endif
@@ -11989,6 +12115,24 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 				sm->bench_seq = (uint8_t)(req->arg >> 8);
 			return;
 		}
+	}
+#endif
+#if CONFIG_SIGNAL_FINDER
+	if (req->type == RREQ_FINDER) {
+		if (req->arg)
+			finder_enter(sm, req, now_ms);
+		else if (sm->finder_held)
+			finder_leave(sm, now_ms);
+		return;
+	}
+	if (sm->finder_held) {
+		if (req->type == RREQ_PTT)
+			sm->ptt = req->arg != 0;	// receive only: noted, never keys
+		if (req->type == RREQ_POWER_OFF) {
+			sm->power_off_req = req->arg == 0;
+			sm->power_off_busy = false;
+		}
+		return;
 	}
 #endif
 #if CONFIG_P25_DISCOVERY
@@ -13192,6 +13336,12 @@ void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms)
 #if CONFIG_P25_DISCOVERY
 	if (sm->discovery_held) {
 		discovery_tick(sm, now_ms);
+		return;
+	}
+#endif
+#if CONFIG_SIGNAL_FINDER
+	if (sm->finder_held) {
+		finder_tick(sm, now_ms);
 		return;
 	}
 #endif

@@ -181,6 +181,9 @@ endif
 ifeq ($(CONFIG_P25),y)
 CORE_DIRS += core/p25
 endif
+ifneq ($(filter y,$(CONFIG_SIGNAL_FINDER) $(CONFIG_P25_DISCOVERY)),)
+CORE_DIRS += core/finder
+endif
 ifeq ($(CONFIG_NXDN),y)
 CORE_DIRS += core/nxdn
 endif

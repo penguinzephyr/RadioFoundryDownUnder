@@ -70,6 +70,9 @@ typedef enum {
 	SCR_P25_ROAM_HISTORY,
 #endif
 	SCR_CUSTOM_TOOLS,
+#if CONFIG_SIGNAL_FINDER
+	SCR_SIGNAL_FINDER,
+#endif
 #if CONFIG_SMARTSCAN
 	SCR_SMARTSCAN, SCR_SMARTSCAN_ZONES,
 #endif
@@ -163,7 +166,8 @@ typedef struct {
 	bool (*key)(const input_event_t *ev);		// screen keys before the list's own (true: used)
 	void (*draw)(void);				// own drawing instead of the list
 	void (*enter)(void);				// on push
-#if CONFIG_BACKLIGHT_TEST || CONFIG_SATELLITE_TLE || CONFIG_POCSAG || CONFIG_P25_DISCOVERY || CONFIG_WATERFALL
+#if CONFIG_BACKLIGHT_TEST || CONFIG_SATELLITE_TLE || CONFIG_POCSAG || CONFIG_P25_DISCOVERY || CONFIG_WATERFALL || \
+    CONFIG_SIGNAL_FINDER
 	void (*leave)(void);				// on leaving the stack (BACK, Home, replaced)
 #endif
 	const ui_filter_def_t *filter;			// SF_FILTER: the rows before filtering (NULL: not a filtered list)

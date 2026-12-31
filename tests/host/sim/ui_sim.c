@@ -604,6 +604,36 @@ bool radio_discovery_result(unsigned index, p25_discovery_site_t *out)
 }
 bool radio_discovery_detail(unsigned site, unsigned index, p25_discovery_detail_t *out) { (void)site; (void)index; (void)out; return false; }
 #endif
+#if CONFIG_SIGNAL_FINDER
+// Signal Finder: a sweep that has found a P25 site and an FM carrier. The simulated radio receives every mode but DMR
+static finder_status_t finder_sim;
+uint8_t finder_receivable(const hal_air_t *air, uint8_t modes)
+{
+	(void)air;
+	return (uint8_t)(modes & ~FINDER_BIT(FINDER_DMR));
+}
+void radio_req_finder(int32_t start, uint32_t end, uint32_t step, uint8_t modes)
+{
+	bool preset = start < 0;
+	const finder_preset_t *p = preset ? &finder_presets[-1 - start] : NULL;
+	uint32_t first = preset ? p->hz[0] : (uint32_t)start;
+	finder_sim = (finder_status_t){ .start = first, .end = preset ? p->hz[p->count - 1u] : end, .step = step, .hz = first,
+		.total = preset ? p->count : (end - first) / step + 1u, .modes = finder_receivable(NULL, modes), .asked = modes,
+		.mode = FINDER_P25, .count = 2, .preset = (int8_t)(preset ? -1 - start : -1), .held = true, .scanning = true };
+}
+void radio_req_finder_preset(unsigned preset, uint8_t modes) { radio_req_finder(-1 - (int32_t)preset, 0, 0, modes); }
+void radio_req_finder_stop(void) { finder_sim.held = finder_sim.scanning = false; }
+void radio_finder_status(finder_status_t *out) { *out = finder_sim; }
+bool radio_finder_result(unsigned index, finder_hit_t *out)
+{
+	if (index >= finder_sim.count) return false;
+	*out = index == 0 ?
+		(finder_hit_t){ .hz = 419725000, .rssi = -83, .mode = FINDER_P25, .seen = 1,
+				.id.p25 = { .wacn = 0xA4C21, .nac = 0x293, .sysid = 0x2F3, .rfss = 1, .site = 7 } } :
+		(finder_hit_t){ .hz = 476475000, .rssi = -97, .mode = FINDER_FM, .seen = 3 };
+	return true;
+}
+#endif
 board_t board = {
 #if CONFIG_P25_DISCOVERY
 	.air = &sim_discovery_air,

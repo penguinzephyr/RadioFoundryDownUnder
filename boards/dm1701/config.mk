@@ -54,3 +54,10 @@ BOARD_UNSUPPORTED += FAULT_TRACE	# needs a host UART: the host port is USB, and 
 # board.toml's "chinese" ci extra builds exactly that. The web flasher offers Chinese to a browser that asks for it
 # (docs/user/02-installing.md); the build keeps Spanish, and leaves out satellite tracking, NXDN and SNMP to make room for
 # the glyph table beside YSF (docs/user/23-radios.md)
+
+# Down Under's tools (CONFIG_DU_TOOLS=y, config/features.mk): the full image leaves about 5 KB of flash, and the tools
+# take about 34 KB of flash and 12 KB of RAM. These go first to make room, unless the command line keeps them
+# (measured with Arm GCC 15.2: 96% flash and 99.7% RAM with every tool on, Pager TX included)
+DU_MAKE_ROOM += LANG_ES		# Spanish (about 20 KB of strings)
+DU_MAKE_ROOM += SATELLITE_TLE	# satellite tracking and its 12 KB update staging
+DU_MAKE_ROOM += GPS		# position from a GPS module: CONFIG_GPS=y keeps it for a radio fitted with one

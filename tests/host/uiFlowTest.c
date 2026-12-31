@@ -140,6 +140,21 @@ static const flow_t flows[] = {
 	{ "Pager TX explicitly denies 148.9875 MHz", "ok 8 3 down down ok 1 4 8 9 8 7 5 ok down down down", "ok",
 	  "screen=pager-tx toast=Pager_TX_blocked_here", 1, false },
 #endif
+#if CONFIG_SIGNAL_FINDER
+	// Each flow leaves the sweep stopped and the settings as it found them: the screen keeps them while the radio runs
+	{ "Signal Finder opens from Custom Tools", "", "ok 8 9", "screen=signal-finder focus=RX-only_scan shows=Off", 3, false },
+	{ "Signal Finder starts and stops a sweep", "ok 8 9", "ok expect:shows=Scanning ok",
+	  "screen=signal-finder focus=RX-only_scan shows=Off", 2, false },
+	{ "Signal Finder lists what it found", "ok 8 9 ok", "down down down down down down down down down down down down down down expect:shows=NAC_293 up up up up up up up up up up up up up up ok",
+	  "screen=signal-finder focus=RX-only_scan shows=Off", 29, false },
+	{ "Signal Finder sweeps a preset", "ok 8 9", "down ok expect:shows=NSW_Preset ok expect:shows=VIC_Preset up ok expect:shows=Scanning ok down ok ok",
+	  "screen=signal-finder focus=Scan_source shows=Manual_range", 9, false },
+	{ "Signal Finder marks a mode this radio can't receive", "ok 8 9", "down down down down down down down down",
+	  "screen=signal-finder focus=DMR shows=Not_on_this_radio", 8, false },
+	{ "Signal Finder turns a mode off and on", "ok 8 9", "down down down down down ok ok",
+	  "screen=signal-finder focus=P25", 7, false },
+	{ "Signal Finder stops when closed", "ok 8 9 ok", "back 9", "screen=signal-finder shows=Off", 2, false },
+#endif
 #if CONFIG_P25_DISCOVERY
 	{ "Standard Tools hide P25 Site Finder", "p25", "ok 6", "screen=tools hides=P25_Site_Finder", 2, false },
 	{ "P25 Site Finder opens from Custom Tools", "p25", "ok 8 2",
@@ -2118,7 +2133,7 @@ static const flow_t flows_k[] = {
 	  "talk=3100 pos=4 screen=home", 1, false },
 	{ "N encoder: down a list", "ok", "enc+ enc+", "focus=Recent", 2, false },
 	{ "N encoder: back up a list", "ok enc+ enc+", "enc-", "focus=Messages", 1, false },
-#if CONFIG_POCSAG
+#if CONFIG_POCSAG || CONFIG_SIGNAL_FINDER
 	{ "N encoder: wraps up to the last row", "ok", "enc-", "focus=Custom_Tools", 1, false },
 #else
 	{ "N encoder: wraps up to the last row", "ok", "enc-", "focus=Settings", 1, false },
@@ -2154,7 +2169,7 @@ static const flow_t flows_f[] = {
 	  "writes=1 toast=Saved_channel_3", 1, true },
 #endif
 	// No programmable keys: the Keys group ends at its three general rows (ui.md 3.1)
-#if CONFIG_POCSAG
+#if CONFIG_POCSAG || CONFIG_SIGNAL_FINDER
 	{ "F no key rows without keys", "ok up up ok up up up up up ok", "down down down down", "focus=Long hides=Key_1", 4, false },
 #else
 	{ "F no key rows without keys", "ok up ok up up up up up ok", "down down down down", "focus=Long hides=Key_1", 4, false },

@@ -45,3 +45,9 @@ BOARD_UNSUPPORTED += FAULT_TRACE	# needs a host UART: the host port is USB, and 
 # a wide language is in use (core/ui/ui_screens.c, docs/spec/ui.md 2.5), so a 16 px CJK glyph fits; Home then has no
 # zone line and a list shows 5 rows instead of 7. Off by default like on every radio. Its glyph table (about 27 KB,
 # docs/feature-matrix.md) is far smaller than the old GB2312 one: the `chinese` CI extra builds it beside the default build
+
+# Down Under's tools (CONFIG_DU_TOOLS=y, config/features.mk): these go first to make room, unless the command line keeps
+# them. GPS stays (measured with Arm GCC 15.2: 97% flash and 98% RAM with every tool on, Pager TX included)
+DU_MAKE_ROOM += LANG_ES		# Spanish (about 20 KB of strings)
+DU_MAKE_ROOM += SATELLITE_TLE	# satellite tracking and its 12 KB update staging
+DU_MAKE_ROOM += NET_USRP	# the USRP audio link over the USB network

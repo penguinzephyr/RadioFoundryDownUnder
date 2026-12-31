@@ -23,7 +23,7 @@ reception have not been validated on a physical radio.
 The firmware explicitly denies Pager TX at 148.5875 MHz and 148.9875 MHz before retuning. Raw-air bench transmit
 is also blocked at these frequencies because it can carry unlabelled POCSAG symbols. Pager RX remains available.
 
-`CONFIG_PAGER_TX=y` requires `CONFIG_BENCH_DIAG=y` (which enables `CONFIG_AIR_RAW`) and a provider that fits the continuous two-level profile.
+`CONFIG_PAGER_TX=y` brings in the raw air sessions (`CONFIG_AIR_RAW`) without the rest of `CONFIG_BENCH_DIAG`, so it needs `CONFIG_DEBUGLINK=y`, an air-framed mode (P25, NXDN or YSF) and a provider that fits the continuous two-level profile. `CONFIG_DU_TOOLS=y` turns it on where those are present.
 Custom Tools > Pager TX composes one page for a decimal RIC, function 3, and up to 40 printable ASCII characters.
 Its session settings default to 439.9875 MHz, 1200 bit/s, and the board's lowest power. Baud cycles through 512, 1200, and 2400 bit/s. At 512 bit/s the firmware uses nine or ten modem symbols per bit,
 rounding each bit boundary to the nearest 4800-symbol/s tick. The timing error is at most half a modem symbol. Power cycles through the board's levels. The confirmation shows the frequency, baud, and power.

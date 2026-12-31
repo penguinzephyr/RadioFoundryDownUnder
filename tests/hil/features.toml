@@ -727,6 +727,12 @@ spec = "docs/spec/p25-discovery.md"
 source = ["core/p25/p25_discovery.c", "core/radio", "core/ui"]
 manual = ["Sweep a known control channel with the radio isolated from a live system; verify site identity and no RF keying, then exit."]
 
+[feature.signal_finder]
+switch = "SIGNAL_FINDER"
+spec = "docs/spec/signal-finder.md"
+source = ["core/finder", "core/p25/p25_discovery.c", "core/radio", "core/ui"]
+manual = ["With the radio isolated from live systems, sweep a range holding a known P25 control channel, an NXDN, a YSF and an FM signal from the bench; verify each is listed with its identity, the FM carrier only where no digital mode was named, and no RF keying, then stop."]
+
 [feature.pager_tx]
 switch = "PAGER_TX"
 spec = "docs/spec/pocsag-tx.md"

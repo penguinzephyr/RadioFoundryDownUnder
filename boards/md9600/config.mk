@@ -79,3 +79,12 @@ CONFIG_RX_EXT ?= n
 BOARD_NOT_WRITTEN += RX_EXT	# no receive range in its chip documents (a PLL and an IF chain, no single receiver chip)
 BOARD_NOT_WRITTEN += BT_HOSTLINK	# no Bluetooth serial link is given as the host link's second port
 BOARD_NOT_WRITTEN += BT_AUDIO	# no hands-free audio path is switched to a Bluetooth module
+
+# Down Under's tools (CONFIG_DU_TOOLS=y, config/features.mk): these go first to make room, unless the command line keeps
+# them. GPS stays (measured with Arm GCC 15.2: 97.5% flash and 92% RAM with every tool on, Pager TX included)
+DU_MAKE_ROOM += SATELLITE_TLE	# satellite tracking and its 12 KB update staging
+DU_MAKE_ROOM += SNMP		# the SNMP agent over the USB network (about 3.2 KB RAM)
+DU_MAKE_ROOM += NET_USRP	# the USRP audio link over the USB network
+DU_MAKE_ROOM += NET_RIGCTL	# rig control over the USB network
+DU_MAKE_ROOM += APRS_IGATE	# the APRS iGate
+DU_MAKE_ROOM += HOTSPOT_SPLIT	# the hotspot on split receive and transmit frequencies (the simplex hotspot stays)

@@ -11,6 +11,10 @@
 #undef board
 extern board_t board;	// what the core's inline helpers read (ref_trim.h): the writable one, defined below
 #include "radio/radio_sm.h"
+#if CONFIG_SIGNAL_FINDER
+#include "finder/finder.h"
+#include "finder/finder_presets.h"
+#endif
 #include "codeplug/codeplug_modes.h"
 #if CONFIG_APRS
 #include "aprs/aprs_beacon.h"	// APRS_WHY_*
@@ -72,6 +76,7 @@ static struct {
 	radio_bw_t rx_bw;
 	subtone_t rx_tone;
 	int rx_calls;
+	uint32_t rx_refuse_hz;
 	radio_bw_t tx_bw;
 	subtone_t tx_tone;
 	int tx_calls;
@@ -106,7 +111,7 @@ static bool rx_band_has(uint32_t hz)
 // As every board's: a frequency outside the bands is refused, and the receiver stays where it was
 static bool r_rx(uint32_t hz, radio_bw_t bw, const subtone_t *t)
 {
-	if (!rx_band_has(hz)) {
+	if (!rx_band_has(hz) || hz == hw.rx_refuse_hz) {
 		return false;
 	}
 	hw.rx_hz = hz;
@@ -18143,6 +18148,100 @@ static void test_detour(void)
 }
 #endif
 
+#if CONFIG_SIGNAL_FINDER
+// Signal Finder (docs/spec/signal-finder.md): a receive-only sweep over three frequencies with the fake P25 site on the
+// middle one. P25 names the site; FM lists a carrier only where no digital mode named the frequency; nothing keys
+static void test_signal_finder(void)
+{
+	setup_codeplug();
+	start();
+	req(RREQ_ZONE_POS, 3);
+	uint32_t original = sm.view.ch.rx_hz;
+	int txs = hw.tx_calls;
+	memset(&site, 0, sizeof site);
+	site.on = true;
+	site.cc_hz = 419725000u;
+	hw.st.rssi_dbm = -125;	// no carrier for FM to find
+	CHECK(finder_receivable(board.air, FINDER_ALL) & FINDER_BIT(FINDER_P25));
+	CHECK(!(finder_receivable(board.air, FINDER_ALL) & FINDER_BIT(FINDER_DMR)));	// not written yet
+
+	radio_req_t r = { .type = RREQ_FINDER, .arg = 419712500, .arg2 = 419737500, .finder_step = 12500,
+			  .finder_modes = FINDER_BIT(FINDER_P25) | FINDER_BIT(FINDER_FM) };
+	radio_sm_request(&sm, &r, now);
+	CHECK(sm.finder_held && !sm.dmr_running && hw.rx_hz == 419712500u);
+	req(RREQ_PTT, 1);
+	req(RREQ_AIR_BENCH, 1);
+	req(RREQ_AIR_TX, 1);
+	req(RREQ_PTT, 0);
+	radio_req_t other = { .type = RREQ_P25_DISCOVERY, .arg = 419725000, .arg2 = 419725000 };
+	radio_sm_request(&sm, &other, now);
+	CHECK(!sm.discovery_held);	// one receive-only tool at a time
+	run(9000);
+	finder_status_t st;
+	finder_status(&st);
+	CHECK(st.held && !st.scanning && !st.failed && st.checked == 3 && st.total == 3);
+	CHECK(st.count == 1);
+	finder_hit_t hit;
+	CHECK(finder_result(0, &hit) && hit.mode == FINDER_P25 && hit.hz == site.cc_hz);
+	CHECK(hit.id.p25.nac == TS_NAC && hit.id.p25.sysid == TS_SYSID && hit.id.p25.rfss == 1 && hit.id.p25.site == 7);
+	CHECK(!hw.keyed && hw.tx_calls == txs && !site.reg_rx && !site.aff_rx && !site.req_rx);
+
+	// Stop gives the receiver back to the channel
+	radio_req_t stop = { .type = RREQ_FINDER };
+	radio_sm_request(&sm, &stop, now);
+	CHECK(!sm.finder_held && sm.dmr_running && hw.rx_hz == original);
+
+	// A carrier everywhere: FM lists the two frequencies P25 didn't name
+	hw.st.rssi_dbm = -80;
+	radio_sm_request(&sm, &r, now);
+	run(9000);
+	finder_status(&st);
+	CHECK(!st.scanning && st.count == 3);
+	unsigned fm = 0;
+	for (unsigned i = 0; finder_result(i, &hit); i++)
+		if (hit.mode == FINDER_FM) {
+			fm++;
+			CHECK(hit.hz != site.cc_hz && hit.rssi == -80);
+		}
+	CHECK(fm == 2);
+	radio_sm_request(&sm, &stop, now);
+
+	// What can't be swept fails without holding the receiver: a bad step, no mode this radio receives
+	r.finder_step = 1000;
+	radio_sm_request(&sm, &r, now);
+	finder_status(&st);
+	CHECK(!sm.finder_held && st.failed);
+	r.finder_step = 12500;
+	r.finder_modes = FINDER_BIT(FINDER_DMR);
+	radio_sm_request(&sm, &r, now);
+	CHECK(!sm.finder_held && hw.tx_calls == txs);
+
+	// Skip a refused first frequency. If none can be tuned, release the receiver and restore the channel.
+	hw.rx_refuse_hz = (uint32_t)r.arg;
+	r.finder_modes = FINDER_BIT(FINDER_FM);
+	radio_sm_request(&sm, &r, now);
+	finder_status(&st);
+	CHECK(sm.finder_held && st.held && st.scanning && !st.failed && st.checked == 1 && hw.rx_hz == site.cc_hz);
+	radio_sm_request(&sm, &stop, now);
+	r.arg2 = (uint32_t)r.arg;
+	radio_sm_request(&sm, &r, now);
+	finder_status(&st);
+	CHECK(!sm.finder_held && !st.held && !st.scanning && st.failed);
+	CHECK(sm.dmr_running && hw.rx_hz == original && hw.tx_calls == txs);
+	hw.rx_refuse_hz = 0;
+
+	// A preset: the sweep walks its list
+	radio_req_t preset = { .type = RREQ_FINDER, .arg = -1 - FINDER_PRESET_NSW_PSN, .finder_modes = FINDER_BIT(FINDER_P25) };
+	radio_sm_request(&sm, &preset, now);
+	finder_status(&st);
+	CHECK(sm.finder_held && st.scanning && st.preset == FINDER_PRESET_NSW_PSN &&
+	      st.total == finder_presets[FINDER_PRESET_NSW_PSN].count && hw.rx_hz == finder_presets[FINDER_PRESET_NSW_PSN].hz[0]);
+	radio_sm_request(&sm, &stop, now);
+	CHECK(!sm.finder_held && hw.rx_hz == original && hw.tx_calls == txs);
+	site.on = false;
+}
+#endif
+
 #if CONFIG_P25_DISCOVERY
 static void test_discovery(void)
 {
@@ -19012,6 +19111,9 @@ int main(void)
 #endif
 #if CONFIG_P25_DISCOVERY
 	test_discovery();
+#endif
+#if CONFIG_SIGNAL_FINDER
+	test_signal_finder();
 #endif
 #if CONFIG_POCSAG
 	test_pager();

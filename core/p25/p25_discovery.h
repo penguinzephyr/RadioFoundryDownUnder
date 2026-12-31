@@ -42,6 +42,10 @@ bool p25_discovery_begin_vic(const hal_air_t *air);
 bool p25_discovery_open(void);
 bool p25_discovery_signal(void);
 void p25_discovery_finish_frequency(int16_t rssi);
+// One look at hz outside a sweep (Signal Finder, core/finder): the sweep's decoding, its candidate handed back. Not
+// while a sweep holds the discovery state. close: true when the look named a site (WACN, system, RFSS and site)
+bool p25_discovery_probe_open(const hal_air_t *air, uint32_t hz);
+bool p25_discovery_probe_close(int16_t rssi, p25_discovery_site_t *out);
 void p25_discovery_cancel(void);
 void p25_discovery_stop(void);
 void p25_discovery_fail(void);

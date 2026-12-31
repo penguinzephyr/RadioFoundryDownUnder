@@ -412,6 +412,16 @@
 #ifndef CONFIG_P25_DISCOVERY
 #define CONFIG_P25_DISCOVERY 0
 #endif
+// Signal Finder (core/finder, docs/spec/signal-finder.md): a receive-only sweep that tries each mode the radio can
+// receive on each frequency. Needs FM or an air-framed mode
+#ifndef CONFIG_SIGNAL_FINDER
+#define CONFIG_SIGNAL_FINDER 0
+#endif
+#if CONFIG_SIGNAL_FINDER && !CONFIG_FM && !CONFIG_AIR
+#error "CONFIG_SIGNAL_FINDER needs CONFIG_FM or an air-framed mode (P25, NXDN or YSF)"
+#endif
+// The P25 site finder's one-frequency look (p25_discovery_probe_*), for Signal Finder's P25 mode
+#define CONFIG_P25_PROBE (CONFIG_SIGNAL_FINDER && CONFIG_P25_TRUNK)
 #define CONFIG_P25_TSBK_RATE (CONFIG_P25_HOME_LAYOUTS || CONFIG_P25_DISCOVERY)
 #ifndef CONFIG_ACARS
 #define CONFIG_ACARS		0

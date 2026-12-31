@@ -158,6 +158,9 @@ static SemaphoreHandle_t view_lock;
 #if CONFIG_P25_DISCOVERY
 static SemaphoreHandle_t discovery_lock;
 #endif
+#if CONFIG_SIGNAL_FINDER
+static SemaphoreHandle_t finder_lock;	// the finder's results: the radio task writes them, the UI reads them
+#endif
 #if CONFIG_POCSAG
 static SemaphoreHandle_t pager_lock;
 #endif
@@ -435,7 +438,7 @@ static void radio_task(void *arg)
 	TickType_t tick_period = pdMS_TO_TICKS(RADIO_TICK_MS);
 	TickType_t next_poll = xTaskGetTickCount() + period;
 	TickType_t next_tick = xTaskGetTickCount() + tick_period;
-#if CONFIG_P25_DISCOVERY || CONFIG_WATERFALL || CONFIG_ACARS
+#if CONFIG_P25_DISCOVERY || CONFIG_WATERFALL || CONFIG_ACARS || CONFIG_SIGNAL_FINDER
 	bool deferred_settings = false;
 #endif
 	next_watch = next_tick;
@@ -476,6 +479,18 @@ static void radio_task(void *arg)
 					if (req.type == RREQ_WAKE) wake_posted = false;
 #endif
 					radio_sm_request(&sm, &req, hal_millis());
+					continue;
+				}
+#endif
+#if CONFIG_SIGNAL_FINDER
+				if (req.type == RREQ_FINDER || sm.finder_held) {
+					if (req.type == RREQ_SETTINGS) deferred_settings = true;
+#if CONFIG_DMR
+					if (req.type == RREQ_WAKE) wake_posted = false;
+#endif
+					xSemaphoreTake(finder_lock, portMAX_DELAY);
+					radio_sm_request(&sm, &req, hal_millis());
+					xSemaphoreGive(finder_lock);
 					continue;
 				}
 #endif
@@ -557,6 +572,10 @@ static void radio_task(void *arg)
 			bool discovery_locked = sm.discovery_held;
 			if (discovery_locked) xSemaphoreTake(discovery_lock, portMAX_DELAY);
 #endif
+#if CONFIG_SIGNAL_FINDER
+			bool finder_locked = sm.finder_held;
+			if (finder_locked) xSemaphoreTake(finder_lock, portMAX_DELAY);
+#endif
 #if CONFIG_PAGER_TX
 			if (__atomic_load_n(&page_request, __ATOMIC_ACQUIRE) == PAGE_READY) {
 				__atomic_store_n(&page_request, PAGE_OWNED, __ATOMIC_RELAXED);
@@ -576,6 +595,9 @@ static void radio_task(void *arg)
 			    __atomic_load_n(&page_request, __ATOMIC_RELAXED) == PAGE_OWNED)
 				__atomic_store_n(&page_request, PAGE_FREE, __ATOMIC_RELEASE);
 #endif
+#if CONFIG_SIGNAL_FINDER
+			if (finder_locked) xSemaphoreGive(finder_lock);
+#endif
 #if CONFIG_P25_DISCOVERY
 			if (discovery_locked) xSemaphoreGive(discovery_lock);
 #endif
@@ -593,6 +615,9 @@ static void radio_task(void *arg)
 #endif
 #if CONFIG_P25_DISCOVERY
 		if (!sm.discovery_held)
+#endif
+#if CONFIG_SIGNAL_FINDER
+		if (!sm.finder_held)
 #endif
 #if CONFIG_WATERFALL
 		if (!sm.waterfall_held)
@@ -614,9 +639,12 @@ static void radio_task(void *arg)
 				next_poll = now + period;
 			}
 		}
-#if CONFIG_P25_DISCOVERY || CONFIG_WATERFALL || CONFIG_ACARS
+#if CONFIG_P25_DISCOVERY || CONFIG_WATERFALL || CONFIG_ACARS || CONFIG_SIGNAL_FINDER
 #if CONFIG_P25_DISCOVERY
 		if (!sm.discovery_held)
+#endif
+#if CONFIG_SIGNAL_FINDER
+		if (!sm.finder_held)
 #endif
 #if CONFIG_WATERFALL
 		if (!sm.waterfall_held)
@@ -692,6 +720,10 @@ void radio_core_start(void)
 #if CONFIG_P25_DISCOVERY
 	discovery_lock = RTOS_MUTEX();
 	configASSERT(discovery_lock != NULL);
+#endif
+#if CONFIG_SIGNAL_FINDER
+	finder_lock = RTOS_MUTEX();
+	configASSERT(finder_lock != NULL);
 #endif
 #if CONFIG_POCSAG
 	pager_lock = RTOS_MUTEX();
@@ -1159,6 +1191,33 @@ void radio_req_p25_roam(int32_t start, uint32_t end, uint16_t rx_group)
 }
 void radio_req_discovery_listen(unsigned index) { post(RREQ_P25_DISCOVERY_LISTEN, (int32_t)index, pdMS_TO_TICKS(50)); }
 void radio_req_discovery(int32_t start, uint32_t end) { post_pair(RREQ_P25_DISCOVERY, start, end, pdMS_TO_TICKS(50)); }
+#endif
+#if CONFIG_SIGNAL_FINDER
+void radio_req_finder(int32_t start, uint32_t end, uint32_t step, uint8_t modes)
+{
+	if (!requests)
+		return;
+	radio_req_t req = { .type = RREQ_FINDER, .finder_modes = modes, .finder_step = step, .arg = start, .arg2 = end };
+	send(&req, pdMS_TO_TICKS(50));
+}
+void radio_req_finder_preset(unsigned preset, uint8_t modes) { radio_req_finder(-1 - (int32_t)preset, 0, 0, modes); }
+void radio_req_finder_stop(void) { post(RREQ_FINDER, 0, pdMS_TO_TICKS(50)); }
+void radio_finder_status(finder_status_t *out)
+{
+	*out = (finder_status_t){0};
+	if (!finder_lock) return;
+	xSemaphoreTake(finder_lock, portMAX_DELAY);
+	finder_status(out);
+	xSemaphoreGive(finder_lock);
+}
+bool radio_finder_result(unsigned index, finder_hit_t *out)
+{
+	if (!finder_lock) return false;
+	xSemaphoreTake(finder_lock, portMAX_DELAY);
+	bool ok = finder_result(index, out);
+	xSemaphoreGive(finder_lock);
+	return ok;
+}
 #endif
 #if CONFIG_POCSAG
 void radio_req_pager(uint32_t hz, uint32_t baud)

@@ -758,6 +758,17 @@ void radio_discovery_status(p25_discovery_status_t *out);
 bool radio_discovery_result(unsigned index, p25_discovery_site_t *out);
 bool radio_discovery_detail(unsigned site, unsigned index, p25_discovery_detail_t *out);
 #endif
+#if CONFIG_SIGNAL_FINDER
+#include "finder/finder.h"
+#include "finder/finder_presets.h"
+// Signal Finder (docs/spec/signal-finder.md): a range from start to end Hz in steps, or a preset (finder_presets.h);
+// modes is FINDER_BIT()s, cut down to what this radio receives
+void radio_req_finder(int32_t start, uint32_t end, uint32_t step, uint8_t modes);
+void radio_req_finder_preset(unsigned preset, uint8_t modes);
+void radio_req_finder_stop(void);
+void radio_finder_status(finder_status_t *out);
+bool radio_finder_result(unsigned index, finder_hit_t *out);
+#endif
 #if CONFIG_POCSAG
 #include "pocsag/pager.h"
 void radio_req_pager(uint32_t hz, uint32_t baud);
