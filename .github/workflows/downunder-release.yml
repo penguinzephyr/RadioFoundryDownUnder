@@ -94,10 +94,12 @@ jobs:
           $RUN make "${dm1701[@]}" all stack-check
           $RUN make -s "${dm1701[@]}" print-config > build/dm1701/release-config
       - name: Package and verify firmware and CLI manifests
+        id: package
         run: |
           set -euo pipefail
           version="$GITHUB_REF_NAME"
           if [[ "$GITHUB_REF_TYPE" != tag ]]; then version="build-${GITHUB_SHA:0:8}"; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           package() {
             local board="$1" directory="$2" asset="$3" features
             features=$(awk -F= '/^[A-Z0-9_]+=y$/ {print $1}' "$directory/release-config" | paste -sd, -)
@@ -128,7 +130,7 @@ jobs:
           (cd dist && sha256sum -c SHA256SUMS)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: downunder-firmware-${{ github.ref_name }}
+          name: downunder-firmware-${{ steps.package.outputs.version }}
           path: dist/
           if-no-files-found: error
 
