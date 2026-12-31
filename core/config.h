@@ -439,6 +439,11 @@
 #define CONFIG_POCSAG			0
 #endif
 // P25 Phase 2 (TDMA) receive: the outbound voice channel's bursts, MAC signaling and voice for one slot (core/p25/p25p2*.c)
+#ifndef CONFIG_P25_ALIAS
+#define CONFIG_P25_ALIAS 0
+#endif
+#define P25_ALIAS_LEN 14
+#define P25_ALIAS_TAIL_MS 360u
 #ifndef CONFIG_P25_PHASE2
 #define CONFIG_P25_PHASE2		0
 #endif

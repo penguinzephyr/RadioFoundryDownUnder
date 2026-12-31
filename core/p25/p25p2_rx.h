@@ -45,6 +45,15 @@ typedef struct {
 // Encrypted, by what is known of it so far
 bool p25p2_call_encrypted(const p25p2_call_t *c);
 
+#if CONFIG_P25_ALIAS
+#include "p25/p25_motorola.h"
+typedef struct {
+	p25_moto_t moto;
+	uint32_t frame_us, end_us, src;
+	uint16_t group;
+} p25p2_alias_state_t;
+#endif
+
 typedef struct {
 	void (*start)(const p25p2_call_t *c, void *ctx);	// a MAC_PTT or the first voice
 	void (*update)(const p25p2_call_t *c, void *ctx);	// a field came in or changed
@@ -57,6 +66,10 @@ typedef struct {
 	void (*why)(p25p2_why_t why, void *ctx);		// the reason changed (NULL: none)
 	// Every MAC message of a CRC-checked PDU (grant updates, paging...), NULL for none
 	void (*msg)(const uint8_t *m, uint8_t len, void *ctx);
+#if CONFIG_P25_ALIAS
+	void (*alias)(const char *text, void *ctx);
+	p25p2_alias_state_t *alias_state;	// storage outside the receiver arena
+#endif
 } p25p2_sink_t;
 
 typedef struct {

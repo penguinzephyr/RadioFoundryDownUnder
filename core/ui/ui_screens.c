@@ -2715,6 +2715,10 @@ static bool air_call(const radio_view_t *v, air_call_t *c)
 		if (c->played) {
 			if (c->src)
 				c->caller_name = ui_p25_contact_name(c->src, false);
+#if CONFIG_P25_ALIAS
+			if (p->talker_alias[0])
+				c->caller_name = p->talker_alias;
+#endif
 			if (!c->unit)
 				c->group_name = ui_p25_contact_name(c->dst, true);
 		}
@@ -3419,6 +3423,12 @@ static void __attribute__((noinline)) p25_home_calls(const radio_view_t *v, cons
 		p25_home_text(L->tiny, x, y, room, notice, ui_col.dim);
 		y += L->tiny->h + 2;
 	}
+#if CONFIG_P25_ALIAS
+	if (v->p25.talker_alias[0] && y + L->tiny->h <= bottom) {
+		p25_home_text(L->tiny, x, y, room, v->p25.talker_alias, ui_col.fg);
+		y += L->tiny->h + 2;
+	}
+#endif
 	const radio_p25_heard_t *recent = v->p25_history.recent;
 	bool any = recent[0].tg != 0;
 	if (y + L->tiny->h > bottom || (!any && live))
@@ -3533,6 +3543,11 @@ static void __attribute__((noinline)) draw_p25_home(const radio_view_t *v, const
 			p25_home_text(L->tiny, 8, call_y, label_width, label, ui_col.dim);
 			p25_home_text(L->tiny, 8 + label_width, call_y, room - label_width, name, ui_col.fg);
 		}
+#if CONFIG_P25_ALIAS
+		if (p->talker_alias[0])
+			p25_home_text(L->tiny, 8, call_y + L->tiny->h + title->h + 3,
+				      width - 16, p->talker_alias, ui_col.fg);
+#endif
 		p25_home_signal(v, bottom - L->tiny->h - 6, width, true);
 	} else if (s->p25_home_layout == UI_P25_HOME_SITE) {
 		p25_home_site(v, y, width, panel);

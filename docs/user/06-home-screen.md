@@ -120,3 +120,5 @@ shows the mode and power. On a VFO, the large frequency shows the digits typed s
 transmit. The radio keeps this setting across power off. It keeps **Settings > Display > Hint row** too.
 
 <img src="../ux/screens/160x120i5/home_large_text.png" width="200" alt="Home in large text">
+
+With Motorola talker aliases enabled in the build, P25T Home shows the received alias as the talker ID. An alias can appear shortly after the talker unkeys.

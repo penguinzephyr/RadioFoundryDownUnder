@@ -3317,6 +3317,14 @@ static int check_p25_home_layouts(void)
 		printf("FAIL P25T Home layout: %s\n", err);
 		return 1;
 	}
+#if CONFIG_P25_ALIAS
+	sim_reset(geom, SIM_MAP_K);
+	if (!sim_run("p25t:3,201 p25rx:9991234,201 p25rxend p25t:2 p25alias:SAMPLE "
+		     "expect:screen=home expect:shows=SAMPLE expect:shows=Last_heard", err, sizeof err)) {
+		printf("FAIL P25 talker ID after unkey: %s\n", err);
+		return 1;
+	}
+#endif
 	return 0;
 }
 #endif

@@ -27,6 +27,9 @@ void debuglink_view_p25(const radio_view_t *v, dl_text_t *t)
 		(p->flags & RADIO_P25_ENC) != 0, (p->flags & RADIO_P25_UNIT) != 0, (p->flags & RADIO_P25_LATE) != 0);
 	dl_text(t, "p25.\1nac=%u\nsrc=%u\ndst=%u\ntx=%u\n", p->nac, (unsigned)p->src, (unsigned)p->dst,
 		p->tx);
+#if CONFIG_P25_ALIAS
+	dl_text(t, "p25.talker_alias=%s\n", p->talker_alias);
+#endif
 	if ((p->flags & RADIO_P25_ON) != 0 && board.air != NULL && board.air->rx_load != NULL) {
 		uint32_t work, span;
 

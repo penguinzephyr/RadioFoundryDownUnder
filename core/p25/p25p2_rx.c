@@ -31,6 +31,17 @@ static void set_why(p25p2_rx_t *rx, p25p2_why_t why)
 static void call_end(p25p2_rx_t *rx, p25p2_why_t why)
 {
 	if (rx->active) {
+#if CONFIG_P25_ALIAS
+		p25p2_alias_state_t *alias = rx->sink->alias_state;
+		if (alias) {
+			bool tail = why == P25P2_WHY_HANGTIME || why == P25P2_WHY_END_PTT ||
+				    why == P25P2_WHY_IDLE;
+			alias->src = tail && rx->call.have_alg && !p25p2_call_encrypted(&rx->call) &&
+				rx->call.have_src && rx->call.have_dst && rx->call.group ? rx->call.src : 0;
+			alias->group = (uint16_t)rx->call.dst;
+			alias->end_us = alias->frame_us;
+		}
+#endif
 		rx->active = false;
 		if (rx->sink->end)
 			rx->sink->end(why, rx->ctx);
@@ -44,6 +55,13 @@ static void call_start(p25p2_rx_t *rx)
 {
 	if (rx->active)
 		return;
+#if CONFIG_P25_ALIAS
+	p25p2_alias_state_t *alias = rx->sink->alias_state;
+	if (alias) {
+		alias->src = 0;
+		memset(&alias->moto, 0, sizeof alias->moto);
+	}
+#endif
 	rx->active = true;
 	rx->stats.calls++;
 	if (rx->sink->start)
@@ -95,7 +113,22 @@ static void each_msg(const uint8_t *m, uint8_t len, void *ctx)
 {
 	p25p2_rx_t *rx = ctx;
 
-	rx->sink->msg(m, len, rx->ctx);
+#if CONFIG_P25_ALIAS
+	p25p2_alias_state_t *alias = rx->sink->alias_state;
+	if (alias && rx->sink->alias) {
+		bool live = rx->active && rx->call.have_src && rx->call.have_dst && rx->call.group &&
+			    rx->call.have_alg && !p25p2_call_encrypted(&rx->call);
+		bool tail = !rx->active && alias->src &&
+			    alias->frame_us - alias->end_us < P25_ALIAS_TAIL_MS * 1000u;
+		p25_moto_name_t name;
+		if ((live || tail) && p25_moto_mac(&alias->moto, m, len, alias->frame_us / 1000u, &name) &&
+		    name.src == (live ? rx->call.src : alias->src) &&
+		    name.group == (live ? rx->call.dst : alias->group))
+			rx->sink->alias(name.text, rx->ctx);
+	}
+#endif
+	if (rx->sink->msg)
+		rx->sink->msg(m, len, rx->ctx);
 }
 
 static void signaling(p25p2_rx_t *rx, uint8_t *b, uint8_t pos, int duid)
@@ -124,7 +157,7 @@ static void signaling(p25p2_rx_t *rx, uint8_t *b, uint8_t pos, int duid)
 	}
 	rx->stats.pdus++;
 	judge(rx, false);
-	p25p2_pdu_parse(pdu, facch, &in, rx->sink->msg ? each_msg : NULL, rx);
+	p25p2_pdu_parse(pdu, facch, &in, CONFIG_P25_ALIAS || rx->sink->msg ? each_msg : NULL, rx);
 	if (in.have_sys) {
 		// The channel's own word on the system: it scrambles with this, whatever the grant said
 		rx->stats.seeds++;
@@ -256,6 +289,10 @@ static void burst(p25p2_rx_t *rx, const uint8_t *air, uint8_t pos)
 static void rx_frame(const air_frame_t *f, void *ctx)
 {
 	p25p2_rx_t *rx = ctx;
+#if CONFIG_P25_ALIAS
+	if (rx->sink->alias_state)
+		rx->sink->alias_state->frame_us = f->t_us;
+#endif
 
 	if (!rx->open || f->nsyms != P25P2_BURST_SYMS)
 		return;
@@ -298,6 +335,10 @@ static void rx_lost(void *ctx)
 	rx->stats.lost++;
 	rx->win_n = rx->win_bad = 0;
 	call_end(rx, P25P2_WHY_NO_SIGNAL);
+#if CONFIG_P25_ALIAS
+	if (rx->sink->alias_state)
+		memset(rx->sink->alias_state, 0, sizeof *rx->sink->alias_state);
+#endif
 }
 
 const air_mode_t p25p2_air_mode = {
@@ -341,6 +382,10 @@ void p25p2_rx_init(p25p2_rx_t *rx, const p25p2_sink_t *sink, void *ctx)
 {
 	memset(rx, 0, sizeof *rx);
 	rx->sink = sink;
+#if CONFIG_P25_ALIAS
+	if (sink->alias_state)
+		memset(sink->alias_state, 0, sizeof *sink->alias_state);
+#endif
 	rx->ctx = ctx;
 	rx->pos = -1;
 }

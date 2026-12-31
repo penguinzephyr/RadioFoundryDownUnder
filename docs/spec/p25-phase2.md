@@ -81,6 +81,8 @@ DUID: an (8,4,4) code over 4 bits, dibits at symbols 10, 47, 132 and 169, most s
 corrected. Values read: 0 four voice frames (4V), 6 two voice frames (2V), 15 FACCH, 9 FACCH scrambled, 12 SACCH,
 3 SACCH scrambled. Others count as `duid_bad`.
 
+Clear-call Motorola talker IDs are described in [Motorola talker aliases](p25-motorola-alias.md).
+
 ## 4. Scrambling (BBAC-1 7.2.5)
 
 | Item | Value |
