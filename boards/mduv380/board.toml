@@ -14,6 +14,10 @@ order = 6
 # the sixth character of the APRS tocall, APRDFU (docs/spec/aprs.md 4.2): one per radio, never reused
 aprs_tocall = "U"
 
+[downunder_download]
+model = "rt3s"
+legacy = "rfoundry_rt3s"
+
 [docs]
 hardware = "docs/spec/hardware-mduv380.md"
 codec = "docs/spec/codec-mduv380.md"

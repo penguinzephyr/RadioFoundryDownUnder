@@ -10,6 +10,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from rfoundry import boards
+
 VERSION = re.compile(r"v(\d+)\.(\d+)(?:\.(\d+))?")
 
 
@@ -20,17 +22,18 @@ def gh(*args):
 def main():
     root = Path(sys.argv[1])
     repo = sys.argv[2]
-    board = "dm32"
-    legacy = f"rfoundry_{board}.bin"
+    board = sys.argv[3]
+    download = boards.get(board).downunder_download
+    hosted_name = f"rfoundry_{board}.bin"
     releases = json.loads(gh("api", "--paginate", "--slurp", f"repos/{repo}/releases?per_page=100"))
     versions = []
     for release in (entry for page in releases for entry in page):
         tag = release["tag_name"]
         match = VERSION.fullmatch(tag)
         assets = {a["name"] for a in release["assets"] if a["state"] == "uploaded"}
-        image = f"rfdownunder_dm32uv_{tag}.bin"
+        image = f"rfdownunder_{download['model']}_{tag}.bin"
         if image not in assets:
-            image = legacy
+            image = download["legacy"] + ".bin"
         if not match or release["draft"] or release["prerelease"] or not {image, "SHA256SUMS"} <= assets:
             continue
         folder = root / "downunder-firmware" / tag
@@ -41,8 +44,8 @@ def main():
         digest = hashlib.sha256((folder / image).read_bytes()).hexdigest()
         if [digest, image] not in hashes:
             raise ValueError(f"{tag}: firmware checksum mismatch")
-        if image != legacy:
-            (folder / image).replace(folder / legacy)
+        if image != hosted_name:
+            (folder / image).replace(folder / hosted_name)
         major, minor, patch = match.groups()
         versions.append(((int(major), int(minor), int(patch or 0)),
                          {"version": tag, "prerelease": release["prerelease"], "sha256": digest, "board": board}))

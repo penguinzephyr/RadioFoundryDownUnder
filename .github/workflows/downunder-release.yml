@@ -109,28 +109,32 @@ jobs:
           if [[ "$GITHUB_REF_TYPE" != tag ]]; then version="build-${GITHUB_SHA:0:8}"; fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           package() {
-            local board="$1" directory="$2" asset="$3" features
+            local board="$1" directory="$2" suffix="$3" features asset
+            asset=$(python3 tools/boards.py get "$board" downunder_download.model)
+            asset="${asset}${suffix}"
             local image="${4:-rfoundry_$1.bin}"
             features=$(awk -F= '/^[A-Z0-9_]+=y$/ {print $1}' "$directory/release-config" | paste -sd, -)
             test -n "$features"
             python3 tools/release.py --board "$board" --version "$version" \
               --bin "$directory/$image" --asset-stem "rfdownunder_${asset}_${version}" --features "$features" --out dist
           }
-          package dm32 build/dm32 dm32uv
-          package dm32 build/dm32-ysf dm32uv_ysf
-          package mduv380 build/rt3s rt3s
-          package dm1701 build/dm1701 dm1701
-          package db25d build/db25d db25dpro rfoundry_db25d_install.bin
+          package dm32 build/dm32 ""
+          package dm32 build/dm32-ysf _ysf
+          package mduv380 build/rt3s ""
+          package dm1701 build/dm1701 ""
+          package db25d build/db25d "" rfoundry_db25d_install.bin
           cp LICENSE dist/
           PYTHONPATH=tools/rfoundry python3 - "$version" <<'PYVERIFY'
           import sys
           from pathlib import Path
           from types import SimpleNamespace
 
+          from rfoundry import boards
           from rfoundry.cli import load_image
 
-          for name, expected in (("dm32uv", "dm32"), ("dm32uv_ysf", "dm32"),
-                                 ("rt3s", "mduv380"), ("dm1701", "dm1701"), ("db25dpro", "db25d")):
+          for expected, suffix in (("dm32", ""), ("dm32", "_ysf"),
+                                   ("mduv380", ""), ("dm1701", ""), ("db25d", "")):
+              name = boards.get(expected).downunder_download["model"] + suffix
               path = Path("dist") / f"rfdownunder_{name}_{sys.argv[1]}.bin"
               board, manifest, _, merged = load_image(
                   SimpleNamespace(image=str(path), manifest=None, release=None), None)
@@ -163,10 +167,7 @@ jobs:
           set -euo pipefail
           cd dist
           sha256sum -c SHA256SUMS
-          assets=(SHA256SUMS LICENSE)
-          for model in dm32uv dm32uv_ysf rt3s dm1701 db25dpro; do
-            assets+=("rfdownunder_${model}_${GITHUB_REF_NAME}.bin" "rfdownunder_${model}_${GITHUB_REF_NAME}.json")
-          done
+          assets=(rfdownunder_*.bin rfdownunder_*.json SHA256SUMS LICENSE)
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --clobber
           else
