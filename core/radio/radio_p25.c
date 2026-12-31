@@ -98,6 +98,11 @@ typedef struct {
 	uint32_t rate_ms, rate_blocks;
 	uint8_t tsbk_rate;
 	bool rate_active, rate_valid;
+#if CONFIG_P25_DISCOVERY
+	int16_t roam_rate_rssi;
+	uint32_t roam_rate_hz;
+	uint16_t roam_rate_site;
+#endif
 #endif
 	bool nogo_kept;			// this system's control channels are in nogo_hz
 	uint8_t tdma_seen;		// the follower's TDMA refusal count (low byte) last seen
@@ -910,6 +915,9 @@ static void trunk_service(p25_mem_t *m)
 		p2_follow(m, now);
 #endif
 	p25_follow_tick(&t->f, now);
+#if CONFIG_P25_DISCOVERY
+	bool anchor = !t->cfg.roam || p25_follow_roam_anchor(&t->f);
+#endif
 	leave(&t->in_radio);
 	// The copy other tasks read (radio_p25_trunk_view); the provider's task may be writing the follower's view, which
 	// p25_follow_view waits out
@@ -921,6 +929,17 @@ static void trunk_service(p25_mem_t *m)
 	tview.seq++;
 #if CONFIG_P25_TSBK_RATE
 	bool control = tview.v.state == P25_FOLLOW_CONTROL;
+#if CONFIG_P25_DISCOVERY
+	uint16_t site = (uint16_t)((tview.v.rfss << 8) | tview.v.site);
+	if (t->cfg.roam) {
+		control = control && anchor && tview.v.rfss != UINT8_MAX && tview.v.site != UINT8_MAX;
+		if (t->roam_rate_hz != tview.v.cc_hz || t->roam_rate_site != site) {
+			t->roam_rate_hz = tview.v.cc_hz;
+			t->roam_rate_site = site;
+			t->rate_active = false;
+		}
+	}
+#endif
 	uint32_t elapsed = now - t->rate_ms;
 	if (!control || !t->rate_active) {
 		t->rate_active = control;
@@ -931,6 +950,14 @@ static void trunk_service(p25_mem_t *m)
 		uint32_t blocks = tview.v.good_tsbks - t->rate_blocks;
 		t->tsbk_rate = (uint8_t)((blocks * 1000u + elapsed / 2) / elapsed);
 		t->rate_valid = true;
+#if CONFIG_P25_DISCOVERY
+		if (t->cfg.roam) {
+			radio_status_t status = {0};
+			if (board.radio->status)
+				board.radio->status(&status);
+			t->roam_rate_rssi = status.rssi_dbm;
+		}
+#endif
 		t->rate_ms = now;
 		t->rate_blocks = tview.v.good_tsbks;
 	}
@@ -957,6 +984,14 @@ __attribute__((noinline)) void radio_p25_trunk_view(radio_p25_trunk_view_t *out)
 		__atomic_signal_fence(__ATOMIC_SEQ_CST);
 	} while ((seq & 1u) || seq != tview.seq);
 	out->seq = seq;
+#if CONFIG_P25_DISCOVERY
+	out->roam_tsbk_rate = UINT8_MAX;
+	out->roam_rssi_dbm = 0;
+	if (trunk && mem->trunk.cfg.roam && mem->trunk.rate_valid) {
+		out->roam_tsbk_rate = mem->trunk.tsbk_rate;
+		out->roam_rssi_dbm = mem->trunk.roam_rate_rssi;
+	}
+#endif
 	out->on = trunk;
 	out->retunes = stats.trunk_retunes;
 	out->untuned = stats.trunk_untuned;

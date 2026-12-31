@@ -92,6 +92,12 @@
     "P25_DISCOVERY"
    ]
   },
+  "p25_roam_handoff": {
+   "group": "tools",
+   "needs": [
+    "P25_DISCOVERY"
+   ]
+  },
   "p25_roam_home": {
    "group": "home",
    "needs": [

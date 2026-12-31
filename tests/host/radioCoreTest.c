@@ -18241,6 +18241,7 @@ static void test_discovery(void)
 	// Roam acquires the first complete site and keeps the receiver passive.
 	site.on = true;
 	site.discovery_many_neighbors = true;
+	hw.st.rssi_dbm = -91;
 	r.type = RREQ_P25_ROAM;
 	r.p25_roam_group = 1;
 	r.arg2 = r.arg;
@@ -18301,6 +18302,7 @@ static void test_discovery(void)
 	run(7000);
 	CHECK(sm.view.discovery_listening && sm.view.p25.site == 7 &&
 	      sm.view.p25_neighbor_count == 8 && sm.view.p25_neighbors[0].hz == 419875000u);
+	CHECK(sm.view.p25_roam_history_count == 1);
 
 	// The original site disappears and its advertised neighbor answers.
 	site.cc_hz = 419875000u;
@@ -18310,6 +18312,9 @@ static void test_discovery(void)
 	      sm.view.p25.site == 8 && sm.view.p25_control_hz == site.cc_hz);
 	CHECK(sm.view.p25_roam_history_count == 2 && sm.view.p25_roam_history[0].site == 8 &&
 	      sm.view.p25_roam_history[1].site == 7);
+	CHECK(sm.view.p25_roam_history[0].reason == ROAM_CONTROL_LOST);
+	CHECK(sm.view.p25_roam_history[1].tsbk_rate != UINT8_MAX &&
+	      sm.view.p25_roam_history[1].rssi_dbm == -91);
 	CHECK(sm.view.p25_neighbor_count == 0);
 	CHECK(sm.view.p25_hold_tg == 201);
 	site.voice_hz += 150000u;

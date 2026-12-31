@@ -7254,7 +7254,7 @@ static uint16_t roam_list_count(void)
 	return (uint16_t)(count ? count : 1);
 }
 
-static const p25_site_label_t *roam_list_labels(const p25_roam_site_t *sites, unsigned count)
+static const p25_site_label_t *roam_list_labels(bool history, unsigned count)
 {
 	static p25_site_label_t cached[P25_FOLLOW_LEARN > RADIO_P25_ROAM_HISTORY ? P25_FOLLOW_LEARN : RADIO_P25_ROAM_HISTORY];
 	static uint32_t serial, wacn;
@@ -7265,7 +7265,8 @@ static const p25_site_label_t *roam_list_labels(const p25_roam_site_t *sites, un
 	bool refresh = count != cached_count || serial != current_serial ||
 		wacn != v->p25_roam_wacn || sysid != v->p25_roam_sysid;
 	for (unsigned i = 0; i < count; i++) {
-		uint16_t id = (uint16_t)((sites[i].rfss << 8) | sites[i].site);
+		uint16_t id = history ? (uint16_t)((v->p25_roam_history[i].rfss << 8) | v->p25_roam_history[i].site)
+		                      : (uint16_t)((v->p25_neighbors[i].rfss << 8) | v->p25_neighbors[i].site);
 		refresh |= cached[i].id != id;
 		cached[i].id = id;
 	}
@@ -7291,17 +7292,90 @@ static void roam_list_item(uint16_t i, ui_item_t *it)
 		return;
 	}
 	const radio_view_t *v = ui_view();
-	const p25_roam_site_t *sites = history ? v->p25_roam_history : v->p25_neighbors;
-	const p25_roam_site_t *site = &sites[i];
+	const char *label = roam_list_labels(history, count)[i].label;
 	sbuf_t b;
 	sb_init(&b, it->label, sizeof it->label);
-	roam_site_text(&b, site->rfss, site->site, roam_list_labels(sites, count)[i].label);
+	if (history) {
+		const radio_p25_roam_visit_t *visit = &v->p25_roam_history[i];
+		roam_site_text(&b, visit->rfss, visit->site, label);
+		sb_init(&b, it->value, sizeof it->value);
+		sb_freq(&b, visit->hz);
+		return;
+	}
+	const p25_roam_site_t *site = &v->p25_neighbors[i];
+	roam_site_text(&b, site->rfss, site->site, label);
 	sb_init(&b, it->value, sizeof it->value);
 	if (site->hz)
 		sb_freq(&b, site->hz);
 	else {
 		sb_str(&b, "CH ");
 		sb_hex(&b, site->channel, 4);
+	}
+}
+
+// Freeze the selected entry while Roam continues updating the live history.
+static radio_p25_roam_visit_t handoff_from, handoff_to;
+static p25_site_label_t handoff_labels[2];
+static bool handoff_has_from;
+
+static void roam_history_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	unsigned count = roam_list_size(true);
+	if (i >= count)
+		return;
+	const radio_view_t *v = ui_view();
+	const p25_site_label_t *labels = roam_list_labels(true, count);
+	handoff_to = v->p25_roam_history[i];
+	handoff_labels[1] = labels[i];
+	handoff_has_from = i + 1u < count;
+	if (handoff_has_from) {
+		handoff_from = v->p25_roam_history[i + 1u];
+		handoff_labels[0] = labels[i + 1u];
+	}
+	ui_push(SCR_P25_ROAM_HANDOFF, 0);
+}
+
+static uint16_t roam_handoff_count(void) { return handoff_has_from ? 7 : 4; }
+
+static void roam_handoff_item(uint16_t i, ui_item_t *it)
+{
+	static const tr_id_t labels[] = {
+		TRN(ROAM_HANDOFF_TO, "To"), TRN(ROAM_HANDOFF_REASON, "Reason"),
+		TRN(ROAM_HANDOFF_TO_RATE, "To TSBK/s"), TRN(ROAM_HANDOFF_TO_RSSI, "To RSSI"),
+		TRN(ROAM_HANDOFF_FROM, "From"), TRN(ROAM_HANDOFF_FROM_RATE, "From TSBK/s"),
+		TRN(ROAM_HANDOFF_FROM_RSSI, "From RSSI"),
+	};
+	static const tr_id_t reasons[] = {
+		TRN(ROAM_HANDOFF_ACQUIRED, "First lock"), TRN(ROAM_HANDOFF_CONTROL_LOST, "Control lost"),
+		TRN(ROAM_HANDOFF_SCAN_RESTART, "Scan restarted"), TRN(ROAM_HANDOFF_SITE_CHANGED, "Site changed"),
+	};
+	// Put the two sites and the reason first when both sides of the handoff are available.
+	static const uint8_t order[] = {4, 0, 1, 5, 6, 2, 3};
+	unsigned row = handoff_has_from ? order[i] : i;
+	const radio_p25_roam_visit_t *visit = row >= 4 ? &handoff_from : &handoff_to;
+	str_copy(it->label, sizeof it->label, tr(labels[row]));
+	sbuf_t b;
+	sb_init(&b, it->value, sizeof it->value);
+	switch (row) {
+	case 0: case 4:
+		if (handoff_labels[row == 0].label[0])
+			sb_str(&b, handoff_labels[row == 0].label);
+		else
+			roam_site_text(&b, visit->rfss, visit->site, "");
+		break;
+	case 1: sb_str(&b, tr(reasons[handoff_to.reason])); break;
+	case 2: case 5:
+		if (visit->tsbk_rate == UINT8_MAX) sb_str(&b, "--");
+		else sb_u32(&b, visit->tsbk_rate, 1);
+		break;
+	default:
+		if (!visit->rssi_dbm) sb_str(&b, "--");
+		else {
+			sb_i32(&b, visit->rssi_dbm);
+			sb_str(&b, " dBm");
+		}
+		break;
 	}
 }
 
@@ -7552,7 +7626,12 @@ static const ui_scr_def_t p25_roam_neighbors_screen = {
 };
 static const ui_scr_def_t p25_roam_history_screen = {
 	.name = "p25-roam-history", .flags = SF_LIST, .prefix = TRN(ROAM_HISTORY_TITLE, "Site history"),
-	.count = roam_list_count, .item = roam_list_item,
+	.count = roam_list_count, .item = roam_list_item, .select = roam_history_select,
+};
+static const ui_scr_def_t p25_roam_handoff_screen = {
+	.name = "p25-roam-handoff", .flags = SF_LIST | SF_NO_STRIP,
+	.prefix = TRN(ROAM_HANDOFF_TITLE, "Site handoff"),
+	.count = roam_handoff_count, .item = roam_handoff_item,
 };
 static const ui_scr_def_t p25_roam_screen = {
 	.name = "p25-roam", .flags = SF_LIST | SF_FIELD | SF_NO_STRIP, .prefix = TRN(ROAM_TITLE, "P25T Roam"),
@@ -10635,6 +10714,7 @@ const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 	[SCR_P25_ROAM] = &p25_roam_screen,
 	[SCR_P25_ROAM_NEIGHBORS] = &p25_roam_neighbors_screen,
 	[SCR_P25_ROAM_HISTORY] = &p25_roam_history_screen,
+	[SCR_P25_ROAM_HANDOFF] = &p25_roam_handoff_screen,
 #endif
 #if CONFIG_POCSAG
 	[SCR_PAGER] = &pager_screen, [SCR_PAGER_MESSAGE] = &pager_message_screen,

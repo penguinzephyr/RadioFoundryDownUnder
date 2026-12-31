@@ -4143,6 +4143,61 @@ msgid "No neighbors learned"
 msgstr "No se han detectado vecinos"
 
 #: core/ui/ui_menus.c
+msgctxt "ROAM_HANDOFF_TO"
+msgid "To"
+msgstr "Destino"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_HANDOFF_REASON"
+msgid "Reason"
+msgstr "Motivo"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_HANDOFF_TO_RATE"
+msgid "To TSBK/s"
+msgstr "TSBK/s destino"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_HANDOFF_TO_RSSI"
+msgid "To RSSI"
+msgstr "RSSI destino"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_HANDOFF_FROM"
+msgid "From"
+msgstr "Origen"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_HANDOFF_FROM_RATE"
+msgid "From TSBK/s"
+msgstr "TSBK/s origen"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_HANDOFF_FROM_RSSI"
+msgid "From RSSI"
+msgstr "RSSI origen"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_HANDOFF_ACQUIRED"
+msgid "First lock"
+msgstr "Primera captura"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_HANDOFF_CONTROL_LOST"
+msgid "Control lost"
+msgstr "Control perdido"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_HANDOFF_SCAN_RESTART"
+msgid "Scan restarted"
+msgstr "Búsqueda reiniciada"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_HANDOFF_SITE_CHANGED"
+msgid "Site changed"
+msgstr "Cambio de sitio"
+
+#: core/ui/ui_menus.c
 msgctxt "DISC_RUN_LABEL"
 msgid "RX-only scan"
 msgstr "Escaneo solo RX"
@@ -4286,6 +4341,11 @@ msgstr "Sitio vecino anunciado"
 msgctxt "DISC_SECONDARY"
 msgid "Secondary CC"
 msgstr "CC secundario"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_HANDOFF_TITLE"
+msgid "Site handoff"
+msgstr "Cambio de sitio"
 
 #: core/ui/ui_menus.c
 msgctxt "PAGER_TRIGGER_ARM"

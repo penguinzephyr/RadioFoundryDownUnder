@@ -4145,6 +4145,61 @@ msgid "No neighbors learned"
 msgstr "未发现周边站点"
 
 #: core/ui/ui_menus.c
+msgctxt "ROAM_HANDOFF_TO"
+msgid "To"
+msgstr "目标站"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_HANDOFF_REASON"
+msgid "Reason"
+msgstr "切换说明"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_HANDOFF_TO_RATE"
+msgid "To TSBK/s"
+msgstr "目标 TSBK/s"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_HANDOFF_TO_RSSI"
+msgid "To RSSI"
+msgstr "目标 RSSI"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_HANDOFF_FROM"
+msgid "From"
+msgstr "原站"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_HANDOFF_FROM_RATE"
+msgid "From TSBK/s"
+msgstr "原站 TSBK/s"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_HANDOFF_FROM_RSSI"
+msgid "From RSSI"
+msgstr "原站 RSSI"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_HANDOFF_ACQUIRED"
+msgid "First lock"
+msgstr "已锁定"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_HANDOFF_CONTROL_LOST"
+msgid "Control lost"
+msgstr "无 CC 信号"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_HANDOFF_SCAN_RESTART"
+msgid "Scan restarted"
+msgstr "重新扫描"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_HANDOFF_SITE_CHANGED"
+msgid "Site changed"
+msgstr "站点已变更"
+
+#: core/ui/ui_menus.c
 msgctxt "DISC_RUN_LABEL"
 msgid "RX-only scan"
 msgstr "仅接收扫描"
@@ -4288,6 +4343,11 @@ msgstr "广播其他站点"
 msgctxt "DISC_SECONDARY"
 msgid "Secondary CC"
 msgstr "备用CC 信道"
+
+#: core/ui/ui_menus.c
+msgctxt "ROAM_HANDOFF_TITLE"
+msgid "Site handoff"
+msgstr "站点切换"
 
 #: core/ui/ui_menus.c
 msgctxt "PAGER_TRIGGER_ARM"
