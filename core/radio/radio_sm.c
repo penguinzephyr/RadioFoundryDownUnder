@@ -11418,7 +11418,7 @@ static void discovery_listen(radio_sm_t *sm, unsigned index, uint32_t now)
 	}
 	uint8_t neighbor_count = sm->view.p25_neighbor_count;
 	if (sm->view.p25_roaming && sm->view.p25_roam_history_count) {
-		const p25_roam_site_t *previous = &sm->view.p25_roam_history[0];
+		const radio_p25_roam_visit_t *previous = &sm->view.p25_roam_history[0];
 		if (site.rfss != previous->rfss || site.site != previous->site)
 			neighbor_count = 0;
 	}
@@ -11447,22 +11447,41 @@ static void roam_restart_scan(radio_sm_t *sm, uint32_t now)
 	changed(sm);
 }
 
-static void roam_log_site(radio_sm_t *sm, const p25_follow_view_t *trunk)
+static void roam_log_site(radio_sm_t *sm, const radio_p25_trunk_view_t *snapshot)
 {
+	const p25_follow_view_t *trunk = &snapshot->v;
 	radio_view_t *v = &sm->view;
+	if (trunk->state == P25_FOLLOW_HUNT && v->p25_roam_history_count) {
+		if (trunk->fallback)
+			sm->roam_history_reason = ROAM_SCAN_RESTART;
+		else if (sm->roam_history_reason != ROAM_SCAN_RESTART)
+			sm->roam_history_reason = ROAM_CONTROL_LOST;
+		return;
+	}
 	if (trunk->state != P25_FOLLOW_CONTROL && trunk->state != P25_FOLLOW_VOICE)
 		return;
 	if (trunk->rfss == UINT8_MAX || trunk->site == UINT8_MAX || !trunk->cc_hz)
 		return;
-	const p25_roam_site_t *last = &v->p25_roam_history[0];
+	radio_p25_roam_visit_t *last = &v->p25_roam_history[0];
 	if (v->p25_roam_history_count && last->rfss == trunk->rfss && last->site == trunk->site &&
-	    last->hz == trunk->cc_hz)
+	    last->hz == trunk->cc_hz) {
+		sm->roam_history_reason = ROAM_SITE_CHANGED;
+		if (snapshot->roam_tsbk_rate != UINT8_MAX &&
+		    (last->tsbk_rate != snapshot->roam_tsbk_rate || last->rssi_dbm != snapshot->roam_rssi_dbm)) {
+			last->tsbk_rate = snapshot->roam_tsbk_rate;
+			last->rssi_dbm = snapshot->roam_rssi_dbm;
+			changed(sm);
+		}
 		return;
+	}
+	uint8_t reason = v->p25_roam_history_count ? sm->roam_history_reason : ROAM_ACQUIRED;
 	if (v->p25_roam_history_count < RADIO_P25_ROAM_HISTORY)
 		v->p25_roam_history_count++;
 	memmove(&v->p25_roam_history[1], v->p25_roam_history,
 		(v->p25_roam_history_count - 1u) * sizeof v->p25_roam_history[0]);
-	v->p25_roam_history[0] = (p25_roam_site_t){ .hz = trunk->cc_hz, .rfss = trunk->rfss, .site = trunk->site };
+	*last = (radio_p25_roam_visit_t){ .hz = trunk->cc_hz, .rfss = trunk->rfss, .site = trunk->site,
+		.tsbk_rate = snapshot->roam_tsbk_rate, .rssi_dbm = snapshot->roam_rssi_dbm, .reason = reason };
+	sm->roam_history_reason = ROAM_SITE_CHANGED;
 	changed(sm);
 }
 
@@ -11477,7 +11496,7 @@ static void discovery_tick(radio_sm_t *sm, uint32_t now)
 				sm->view.p25_control_hz = trunk.v.cc_hz;
 				changed(sm);
 			}
-			roam_log_site(sm, &trunk.v);
+			roam_log_site(sm, &trunk);
 			p25_roam_site_t neighbors[P25_FOLLOW_LEARN];
 			uint8_t count;
 			if (trunk.v.state == P25_FOLLOW_CONTROL && trunk.v.site != UINT8_MAX &&
@@ -12001,6 +12020,7 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 				sm->roam_rx_group = req->p25_roam_group;
 				sm->view.p25_roam_wacn = UINT32_MAX;
 				sm->view.p25_neighbor_count = sm->view.p25_roam_history_count = 0;
+				sm->roam_history_reason = ROAM_ACQUIRED;
 				sm->view.p25_roaming = true;
 				changed(sm);
 			}

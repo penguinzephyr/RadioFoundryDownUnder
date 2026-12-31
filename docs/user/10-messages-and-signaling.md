@@ -278,7 +278,9 @@ advertised channel number while the band plan is unknown. A signal dropout keeps
 different site. Friendly site labels require a custom-prepared codeplug until the official Codeplug Editor
 adds support for the site label field. Roam shows the label alongside the RFSS and Site ID when the configured
 network and site IDs match. **Site history** shows the last six site visits, newest
-first. The list records sites the radio acquired for listening. Return to Home to see the active P25T layout with a
+first. Select a visit to see the previous and new site labels (or RFSS and Site ID), the reason Roam moved,
+and each site's last measured control-channel TSBK/s and RSSI. A dash means no reading was available. The oldest
+visit has no previous-site details once its predecessor has rolled out of history. Return to Home to see the active P25T layout with a
 **Roam** indicator. The display shows scanning or reacquisition until a site is available. Open **P25T Roam**
 again and turn **Receive only** off to restore the previous channel. Starting Roam again clears both lists.
 

@@ -152,7 +152,7 @@ back to the scan. It retains the neighbor list until it confirms a different sit
 1. Choose **Scan source**. Use the default **NSW Preset**, **VIC Preset**, or **Manual range**. Choose **All talkgroups** or a saved **RX group list** before
    turning on **Receive only**.
 2. Check **Current site** and **Control channel** to see where the receiver is listening. **Neighbors**
-   shows learned sites, and **Site history** retains the last six site visits. Starting a new session clears both lists.
+   shows learned sites, and **Site history** retains the last six site visits. Select a visit for the source and destination, the handoff reason, and the last measured TSBK/s and RSSI. Starting a new session clears both lists.
 3. Return to Home to see the selected P25T layout with live Roam status. Reopen P25T Roam and turn off
    **Receive only** to restore your previous channel.
 

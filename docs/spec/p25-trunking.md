@@ -29,6 +29,12 @@ next follower when it reacquires the same site. Roam keeps learned entries while
 the list after it confirms a different RFSS or Site ID. Starting a new session clears both lists. An optional codeplug RX group list
 restricts grant following to its group contacts with valid 16-bit P25 talkgroup IDs.
 
+Roam records up to six confirmed visits per session, newest first. A different site or control frequency creates a
+visit. Reacquiring the same control channel and site leaves the visit in place. The arrival reason distinguishes
+initial acquisition, control loss, and a restarted discovery sweep. Each visit retains the last completed control-channel
+TSBK/s window and its RSSI sample. Voice and neighbor probes do not replace those measurements. The preceding visit
+supplies the departure site's readings.
+
 Roam remains active when the operator leaves its menu. Home uses the existing P25T display with the
 Roam indicator. Site identity, control frequency, and control signaling rate are shown only while the
 follower has acquired a site. The original channel remains selected and returns to Home when Roam stops.

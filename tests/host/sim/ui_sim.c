@@ -550,6 +550,10 @@ bool p25_codeplug_site_label(uint32_t wacn, uint16_t sysid, uint8_t rfss, uint8_
 		strcpy(label, "Example Ridge");
 		return true;
 	}
+	if (rfss == 253 && site == 248 && !wacn) {
+		strcpy(label, "Hilltop");
+		return true;
+	}
 	bool match = rfss == 253 && site == 247 && (!wacn || (wacn == 0xABCDE && sysid == 0x123));
 	strcpy(label, match ? (wacn ? "Cabbage Tree Mtn" : "Ridge") : "");
 	return match;
@@ -4621,7 +4625,10 @@ static bool run_token(char *t, char *err, size_t len)
 			view.p25_control_hz = hz ? hz : disc_sim.start;
 			memmove(&view.p25_roam_history[1], view.p25_roam_history,
 			        (RADIO_P25_ROAM_HISTORY - 1u) * sizeof view.p25_roam_history[0]);
-			view.p25_roam_history[0] = (p25_roam_site_t){ .hz = view.p25_control_hz, .rfss = rfss, .site = site };
+			view.p25_roam_history[0] = (radio_p25_roam_visit_t){ .hz = view.p25_control_hz,
+				.rfss = rfss, .site = site, .tsbk_rate = site == 247 ? 12 : 39,
+				.rssi_dbm = site == 247 ? -108 : -83,
+				.reason = view.p25_roam_history_count ? ROAM_CONTROL_LOST : ROAM_ACQUIRED };
 			if (view.p25_roam_history_count < RADIO_P25_ROAM_HISTORY)
 				view.p25_roam_history_count++;
 			view.p25_neighbors[0] = (p25_roam_site_t){ .hz = view.p25_control_hz + 12500u, .rfss = rfss, .site = site + 1u };

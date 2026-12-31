@@ -136,6 +136,10 @@ typedef struct {
 	bool tx;		// ... with the transmit side on
 	uint8_t cc_list;	// the control channel list v.cc is in: its first entry's number, 0 the first list
 	uint32_t retunes, untuned, skips, bursts, burst_refused;	// radio_p25_stats_t's trunk_*
+#if CONFIG_P25_DISCOVERY
+	int16_t roam_rssi_dbm;
+	uint8_t roam_tsbk_rate;	// UINT8_MAX until a control-channel window completes
+#endif
 	p25_follow_view_t v;
 } radio_p25_trunk_view_t;
 void radio_p25_trunk_view(radio_p25_trunk_view_t *out);

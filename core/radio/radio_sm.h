@@ -378,6 +378,7 @@ typedef struct {
 	int32_t roam_start;
 	uint32_t roam_end;
 	uint16_t roam_rx_group;
+	uint8_t roam_history_reason;
 #endif
 #if CONFIG_POCSAG
 	bool pager_held, pager_stopping;

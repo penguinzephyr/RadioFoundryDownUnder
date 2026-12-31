@@ -240,6 +240,11 @@ static void roam_confirm_site(p25_follow_t *f, uint8_t rfss, uint8_t site)
 	f->roam_site = site;
 }
 
+bool p25_follow_roam_anchor(const p25_follow_t *f)
+{
+	return f->phase != PH_PROBE && !f->tuning;
+}
+
 void p25_follow_seed_neighbors(p25_follow_t *f, const p25_roam_site_t *sites, uint8_t count)
 {
 	for (uint8_t i = 0; i < count; i++) {

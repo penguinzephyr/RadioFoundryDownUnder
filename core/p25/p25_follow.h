@@ -318,6 +318,7 @@ void p25_follow_tick(p25_follow_t *f, uint32_t now);
 // A copy of the view for another task
 void p25_follow_view(const p25_follow_t *f, p25_follow_view_t *out);
 #if CONFIG_P25_DISCOVERY
+bool p25_follow_roam_anchor(const p25_follow_t *f);
 void p25_follow_seed_neighbors(p25_follow_t *f, const p25_roam_site_t *sites, uint8_t count);
 uint8_t p25_follow_neighbors(const p25_follow_t *f, p25_roam_site_t out[P25_FOLLOW_LEARN]);
 #endif

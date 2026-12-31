@@ -12,6 +12,12 @@
 #if CONFIG_P25_DISCOVERY
 #include "p25/p25_follow.h"
 #define RADIO_P25_ROAM_HISTORY 6
+enum { ROAM_ACQUIRED, ROAM_CONTROL_LOST, ROAM_SCAN_RESTART, ROAM_SITE_CHANGED };
+typedef struct {
+	uint32_t hz;
+	int16_t rssi_dbm;	// zero if the board provided no reading
+	uint8_t rfss, site, tsbk_rate, reason;
+} radio_p25_roam_visit_t;
 #endif
 #if CONFIG_SATELLITE_TLE
 #include "satellite/path.h"
@@ -705,7 +711,8 @@ typedef struct {
 #if CONFIG_P25_DISCOVERY
 	uint32_t p25_control_hz, p25_roam_wacn;
 	uint16_t p25_roam_sysid;
-	p25_roam_site_t p25_neighbors[P25_FOLLOW_LEARN], p25_roam_history[RADIO_P25_ROAM_HISTORY];
+	p25_roam_site_t p25_neighbors[P25_FOLLOW_LEARN];
+	radio_p25_roam_visit_t p25_roam_history[RADIO_P25_ROAM_HISTORY];
 	uint8_t p25_neighbor_count, p25_roam_history_count;
 	bool discovery_listening, discovery_listen_failed, p25_roaming;
 #endif
