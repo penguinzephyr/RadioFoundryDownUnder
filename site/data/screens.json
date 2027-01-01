@@ -56,6 +56,12 @@
    "group": "tools",
    "needs": []
   },
+  "p25_events": {
+   "group": "tools",
+   "needs": [
+    "P25_EVENTS"
+   ]
+  },
   "p25_discovery": {
    "group": "tools",
    "needs": [

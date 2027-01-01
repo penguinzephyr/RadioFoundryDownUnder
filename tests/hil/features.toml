@@ -744,3 +744,9 @@ switch = "ACARS"
 spec = "docs/spec/acars.md"
 source = ["core/acars", "core/radio", "core/ui"]
 manual = ["With an owner-authorized bench source, check that a synthetic AM ACARS block appears in the inbox."]
+
+[feature.p25_events]
+switch = "P25_EVENTS"
+spec = "docs/spec/p25-discovery.md"
+source = ["core/p25/p25_discovery.c", "core/radio", "core/ui"]
+manual = ["Monitor a known control channel on an owner-authorized bench; verify event details, filters, and that PTT cannot key the radio. Exit and verify the original channel is restored."]
