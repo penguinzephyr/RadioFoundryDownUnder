@@ -1718,17 +1718,20 @@ bool ui_svc_factory_reset(void)
 void ui_svc_pager_trigger_get(ui_pager_trigger_t *out)
 {
 	settings_t *s = settings_begin();
-	*out = (ui_pager_trigger_t){ .ric = s->pager_trigger_ric, .channel = s->pager_trigger_channel,
-				    .digits = s->pager_trigger_digits };
+	*out = (ui_pager_trigger_t){ .ric = { s->pager_trigger_ric, s->pager_trigger_extra_ric[0], s->pager_trigger_extra_ric[1] },
+		.channel = s->pager_trigger_channel,
+		.digits = { s->pager_trigger_digits, s->pager_trigger_extra_digits[0], s->pager_trigger_extra_digits[1] } };
 	settings_end(hal_millis());
 }
 
 void ui_svc_pager_trigger_save(const ui_pager_trigger_t *config)
 {
 	settings_t *s = settings_begin();
-	s->pager_trigger_ric = config->ric;
+	s->pager_trigger_ric = config->ric[0];
+	memcpy(s->pager_trigger_extra_ric, config->ric + 1, sizeof s->pager_trigger_extra_ric);
 	s->pager_trigger_channel = config->channel;
-	s->pager_trigger_digits = config->digits;
+	s->pager_trigger_digits = config->digits[0];
+	memcpy(s->pager_trigger_extra_digits, config->digits + 1, sizeof s->pager_trigger_extra_digits);
 	settings_end(hal_millis());
 }
 #endif

@@ -77,8 +77,8 @@ saved pages.
 
 ### POCSAG Trigger
 
-Open **POCSAG Trigger** inside **Pager RX**. Enter the capcode and a saved channel number, then select
-**Arm trigger**. You can enter up to 12 digits for the capcode, including leading zeros. Start Pager RX as usual. The pager still receives other pages while the trigger is armed.
+Open **POCSAG Trigger** inside **Pager RX**. Set up to three capcodes and one shared saved channel number, then select
+**Arm trigger**. Each capcode accepts up to 12 digits, including leading zeros. To clear a capcode, open its editor and press **OK** with the entry empty. Start Pager RX as usual. The pager still receives other pages while the trigger is armed.
 
 When a valid page matches, the radio shows the finished page and **Paging paused**. It listens on the saved
 channel using its mode and receive settings. The trigger is receive-only on every mode, including DMR Tier III

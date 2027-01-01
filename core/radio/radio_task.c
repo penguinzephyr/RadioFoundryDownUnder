@@ -1258,9 +1258,12 @@ void radio_req_pager(uint32_t hz, uint32_t baud)
 	post_pair(RREQ_PAGER, (int32_t)hz, baud, pdMS_TO_TICKS(50));
 }
 #if CONFIG_PAGER_TRIGGER
-void radio_req_pager_trigger(uint32_t ric, uint16_t channel)
+void radio_req_pager_trigger(const uint32_t rics[PAGER_TRIGGER_CAPCODES], uint16_t channel)
 {
-	post_pair(RREQ_PAGER_TRIGGER, (int32_t)ric, channel, pdMS_TO_TICKS(50));
+	radio_req_t req = { .type = RREQ_PAGER_TRIGGER, .arg2 = channel };
+	memcpy(req.pager_rics, rics, sizeof req.pager_rics);
+	if (requests != NULL)
+		send(&req, pdMS_TO_TICKS(50));
 }
 
 void radio_req_pager_resume(void) { post(RREQ_PAGER_RESUME, 0, pdMS_TO_TICKS(50)); }

@@ -623,9 +623,9 @@ bool ui_svc_pager_alias(uint32_t ric, char out[PAGER_ALIAS_LABEL]);
 #endif
 #if CONFIG_PAGER_TRIGGER
 typedef struct {
-	uint32_t ric;
+	uint32_t ric[PAGER_TRIGGER_CAPCODES];
 	uint16_t channel;
-	uint8_t digits;
+	uint8_t digits[PAGER_TRIGGER_CAPCODES];
 } ui_pager_trigger_t;
 void ui_svc_pager_trigger_get(ui_pager_trigger_t *out);
 void ui_svc_pager_trigger_save(const ui_pager_trigger_t *config);

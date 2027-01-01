@@ -18471,7 +18471,7 @@ static void test_pager_trigger(void)
 	site.on = true;
 	start();
 	pager_delete_all();
-	radio_req_t setup = { .type = RREQ_PAGER_TRIGGER, .arg = 1234567, .arg2 = 3 };
+	radio_req_t setup = { .type = RREQ_PAGER_TRIGGER, .pager_rics = { 1234568, 1234560, 1 }, .arg2 = 3 };
 	radio_req_t rx = { .type = RREQ_PAGER, .arg = PAGER_DEFAULT_HZ, .arg2 = 1200 };
 	radio_sm_request(&sm, &setup, now);
 	radio_sm_request(&sm, &rx, now);
@@ -18504,17 +18504,17 @@ static void test_pager_trigger(void)
 	CHECK(!radio_p25_running() && fake_tap_active && !sm.view.pager_trigger_id && hw.rx_hz == PAGER_DEFAULT_HZ);
 	req(RREQ_PTT, 0);
 	// The address is followed by idle words, with no message words in either batch.
-	CHECK(pocsag_tx_encode(&tap_page, 1234567, "TEST"));
+	CHECK(pocsag_tx_encode(&tap_page, 1234559, "TEST"));
 	tap_page.words[34] = tap_page.words[36] = POCSAG_IDLE;
 	tap_sample = 0;
 	run(400);
-	CHECK(sm.view.pager_trigger_id && sm.pager_trigger_page.page.text[0] == '\0');
+	CHECK(sm.view.pager_trigger_id && sm.pager_trigger_page.page.ric == 1234559 && sm.pager_trigger_page.page.text[0] == '\0');
 	req(RREQ_PAGER_RESUME, 0);
 
 	// An FM target outside the current zone uses its saved bandwidth and RX tone.
 	setup.arg2 = 8;
 	radio_sm_request(&sm, &setup, now);
-	CHECK(pocsag_tx_encode(&tap_page, 1234567, "SWITCH TO FM"));
+	CHECK(pocsag_tx_encode(&tap_page, 0, "SWITCH TO FM"));
 	tap_sample = 0;
 	hw.st.noise = 0;
 	hw.st.tone_ok = false;
@@ -18570,7 +18570,7 @@ static void test_pager_trigger_t3(void)
 	const bool saved_codec = codec_present;
 	t3_cp_zone(T3_OPT_PRIVATE, 0, 0, NULL);
 	pager_delete_all();
-	radio_req_t setup = { .type = RREQ_PAGER_TRIGGER, .arg = 1234567, .arg2 = 7 };
+	radio_req_t setup = { .type = RREQ_PAGER_TRIGGER, .pager_rics = { 1234568, 1234560, 1 }, .arg2 = 7 };
 	radio_req_t rx = { .type = RREQ_PAGER, .arg = PAGER_DEFAULT_HZ, .arg2 = 1200 };
 	radio_sm_request(&sm, &setup, now);
 	radio_sm_request(&sm, &rx, now);

@@ -6,6 +6,16 @@
 #include <stdint.h>
 
 #define POCSAG_TEXT_MAX 256
+#define PAGER_TRIGGER_CAPCODES 3u
+#define POCSAG_RIC_MAX 0x1fffffu
+#if CONFIG_PAGER_TRIGGER
+static inline bool pager_ric_match(const uint32_t list[PAGER_TRIGGER_CAPCODES], uint32_t ric)
+{
+	for (unsigned i = 0; i < PAGER_TRIGGER_CAPCODES; i++)
+		if (list[i] == ric + 1u) return true;
+	return false;
+}
+#endif
 #define POCSAG_SYNC 0x7CD215D8u
 #define POCSAG_IDLE 0x7A89C197u
 
@@ -25,7 +35,7 @@ typedef void (*pocsag_page_fn)(void *ctx, const pocsag_page_t *page);
 typedef struct {
 	pocsag_stats_t stats;
 #if CONFIG_PAGER_TRIGGER
-	uint32_t empty_ric_plus_one; // configured trigger can accept a page without printable text
+	uint32_t empty_ric_plus_one[PAGER_TRIGGER_CAPCODES]; // configured trigger can accept a page without printable text
 #endif
 	pocsag_page_fn ready;
 	void *ctx;

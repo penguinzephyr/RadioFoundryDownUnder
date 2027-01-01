@@ -766,7 +766,7 @@ bool radio_discovery_detail(unsigned site, unsigned index, p25_discovery_detail_
 #include "pocsag/pager.h"
 void radio_req_pager(uint32_t hz, uint32_t baud);
 #if CONFIG_PAGER_TRIGGER
-void radio_req_pager_trigger(uint32_t ric, uint16_t channel);
+void radio_req_pager_trigger(const uint32_t rics[PAGER_TRIGGER_CAPCODES], uint16_t channel);
 void radio_req_pager_resume(void);
 bool radio_pager_trigger_page(pager_message_t *out);
 #endif

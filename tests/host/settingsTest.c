@@ -160,6 +160,9 @@ static void test_settings_basic(void)
 	w->vfo_rx_hz = 146520000;
 	w->pager_trigger_ric = 123456;
 	w->pager_trigger_digits = 12;
+	w->pager_trigger_extra_ric[0] = 765432;
+	w->pager_trigger_extra_digits[0] = 9;
+	w->pager_trigger_extra_digits[1] = 7;
 	w->pager_trigger_channel = 188;
 	w->p25_home_layout = 2;
 	w->bt_flags = 0x40;
@@ -191,6 +194,8 @@ static void test_settings_basic(void)
 	settings_read(&s);
 	CHECK(st.load == SETTINGS_LOADED && st.seq == 2);
 	CHECK(s.pager_trigger_ric == 123456 && s.pager_trigger_digits == 12 && s.pager_trigger_channel == 188);
+	CHECK(s.pager_trigger_extra_ric[0] == 765432 && s.pager_trigger_extra_digits[0] == 9 &&
+	      s.pager_trigger_extra_ric[1] == 0 && s.pager_trigger_extra_digits[1] == 7);
 	CHECK(s.p25_home_layout == 2 && s.bt_flags == 0x40);
 	CHECK(s.vfo_rx_hz == 146520000 && s.squelch == 4 && strcmp(s.radio_name, "Q0TEST") == 0);
 	CHECK(s.accent == (SETTINGS_AUDIO_NO_NOISE_REDUCTION | SETTINGS_AUDIO_AGC | 3u));
@@ -1073,7 +1078,7 @@ static void test_settings_layout(void)
 		{ offsetof(settings_t, aes_mi_res), 408 },
 		{ offsetof(settings_t, pager_trigger_ric), 412 },
 	};
-	CHECK(sizeof(settings_t) == 420);
+	CHECK(sizeof(settings_t) == 432);
 	for (unsigned i = 0; i < sizeof(offs) / sizeof(offs[0]); i++) {
 		if (offs[i].got != offs[i].want) {
 			printf("FAIL settings_t field %u at %zu, layout 1 has it at %zu\n", i, offs[i].got, offs[i].want);

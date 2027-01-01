@@ -46,7 +46,7 @@ static void finish(pocsag_t *p)
 {
 		bool deliver = p->printable;
 #if CONFIG_PAGER_TRIGGER
-	deliver = deliver || p->empty_ric_plus_one == p->page.ric + 1u;
+	deliver = deliver || pager_ric_match(p->empty_ric_plus_one, p->page.ric);
 #endif
 	if (p->addressed && !p->damaged && deliver) {
 		p->page.text[p->length] = '\0';

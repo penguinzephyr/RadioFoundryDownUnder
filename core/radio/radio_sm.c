@@ -11657,7 +11657,7 @@ static bool pager_trigger(radio_sm_t *sm, uint16_t previous, uint32_t now_ms)
 		const pager_message_t *m = &v->messages[i - 1u];
 		if (m->id == previous)
 			break;
-		if (m->page.ric == sm->pager_trigger_ric)
+		if (pager_ric_match(sm->pager_trigger_rics, m->page.ric))
 			match = m;
 	}
 	if (!match)
@@ -11937,8 +11937,9 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 #endif
 #if CONFIG_PAGER_TRIGGER
 	if (req->type == RREQ_PAGER_TRIGGER) {
-		if ((uint32_t)req->arg <= 0x1FFFFFu && req->arg2 <= UINT16_MAX) {
-			sm->pager_trigger_ric = (uint32_t)req->arg;
+		if (req->arg2 <= UINT16_MAX) {
+			for (unsigned i = 0; i < PAGER_TRIGGER_CAPCODES; i++)
+				sm->pager_trigger_rics[i] = req->pager_rics[i] <= POCSAG_RIC_MAX + 1u ? req->pager_rics[i] : 0;
 			sm->view.pager_trigger_target = (uint16_t)req->arg2;
 			sm->view.pager_trigger_failed = false;
 			changed(sm);
@@ -13240,7 +13241,7 @@ void radio_sm_tick(radio_sm_t *sm, uint32_t now_ms)
 #endif
 		else {
 #if CONFIG_PAGER_TRIGGER
-			pager_allow_empty(sm->view.pager_trigger_target ? sm->pager_trigger_ric + 1u : 0);
+			pager_allow_empty(sm->view.pager_trigger_target ? sm->pager_trigger_rics : NULL);
 			uint16_t previous = pager_view()->status.last_id;
 			if (pager_poll() && !pager_trigger(sm, previous, now_ms))
 #else

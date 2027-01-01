@@ -77,7 +77,11 @@ void pager_stop(void)
 void pager_fail(void) { view.status.failed = true; }
 
 #if CONFIG_PAGER_TRIGGER
-void pager_allow_empty(uint32_t ric_plus_one) { decoder.empty_ric_plus_one = ric_plus_one; }
+void pager_allow_empty(const uint32_t *rics)
+{
+	if (rics) memcpy(decoder.empty_ric_plus_one, rics, sizeof decoder.empty_ric_plus_one);
+	else memset(decoder.empty_ric_plus_one, 0, sizeof decoder.empty_ric_plus_one);
+}
 #endif
 
 bool pager_poll(void)

@@ -104,6 +104,11 @@ alias banks; export aliases separately.
 
 ## POCSAG Trigger
 
+The trigger accepts any of three saved capcodes, including pages without text.
+All slots share one destination channel. The first slot retains the capcode
+from earlier settings records. The extra slots default to empty.
+
+
 After a matching page finishes, the pager releases the receiver and listens on the configured saved channel.
 The channel must use a mode supported by the radio. The radio keeps the completed page visible and inhibits
 transmission throughout the handoff. Trunked targets follow calls without registration or affiliation.
