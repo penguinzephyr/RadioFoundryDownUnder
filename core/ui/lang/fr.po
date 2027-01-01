@@ -4288,6 +4288,181 @@ msgid "Secondary CC"
 msgstr "CC secondaire"
 
 #: core/ui/ui_menus.c
+msgctxt "EVENTS_GROUP_GRANT"
+msgid "Group voice grant"
+msgstr "Attribution vocale de groupe"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_UNIT_GRANT"
+msgid "Private voice grant"
+msgstr "Attribution vocale privée"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_AFF_OK"
+msgid "Affiliation accepted"
+msgstr "Affiliation acceptée"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_AFF_RSP"
+msgid "Affiliation response"
+msgstr "Réponse d'affiliation"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_REG_OK"
+msgid "Registration accepted"
+msgstr "Inscription acceptée"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_REG_RSP"
+msgid "Registration response"
+msgstr "Réponse d'inscription"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_QUEUED"
+msgid "Request queued"
+msgstr "Demande en attente"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_DENIED"
+msgid "Request denied"
+msgstr "Demande refusée"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_DEREG"
+msgid "Deregistration acknowledged"
+msgstr "Désinscription confirmée"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_SITE"
+msgid "Site status"
+msgstr "État du site"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_NEIGHBOR"
+msgid "Neighbor site"
+msgstr "Site voisin"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_UNIT"
+msgid "Unit"
+msgstr "Unité"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_CHANNEL"
+msgid "Channel"
+msgstr "Canal"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_SLOT"
+msgid "Slot"
+msgstr "Créneau"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_RESPONSE"
+msgid "Response code"
+msgstr "Code de réponse"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_SERVICE"
+msgid "Service"
+msgstr "Service"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_BACK"
+msgid "Back"
+msgstr "Retour"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_UNAVAILABLE"
+msgid "Receiver unavailable"
+msgstr "Récepteur indisponible"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_LOCKED"
+msgid "Locked"
+msgstr "Synchronisé"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_WAIT"
+msgid "Waiting for control"
+msgstr "Attente du canal de contrôle"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_EMPTY"
+msgid "No matching events"
+msgstr "Aucun événement correspondant"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_HINT"
+msgid "OK view  # filter  Back"
+msgstr "OK détails  # filtre  Retour"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_FILTER_ALL"
+msgid "All events"
+msgstr "Tous les événements"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_FILTER_VOICE"
+msgid "Voice grants"
+msgstr "Attributions vocales"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_FILTER_SYSTEM"
+msgid "System events"
+msgstr "Événements système"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_CONTROL"
+msgid "Control channel"
+msgstr "Canal de contrôle"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_START_LABEL"
+msgid "Start monitoring"
+msgstr "Lancer la surveillance"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_PICK_LABEL"
+msgid "Choose codeplug site"
+msgstr "Choisir un site du codeplug"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_FREQ_LABEL"
+msgid "Enter frequency"
+msgstr "Saisir la fréquence"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_SELECT_SOURCE"
+msgid "Choose a site or frequency"
+msgstr "Choisir un site ou une fréquence"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_NO_SYSTEMS"
+msgid "No codeplug P25 systems"
+msgstr "Aucun système P25 enregistré"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_INVALID_FREQ"
+msgid "Frequency unavailable"
+msgstr "Fréquence indisponible"
+
+#: core/ui/ui_menus.c core/ui/ui_screens.c
+msgctxt "EVENTS_TITLE"
+msgid "P25 Events"
+msgstr "Événements P25"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_SYSTEMS"
+msgid "P25 systems"
+msgstr "Systèmes P25"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_SITES"
+msgid "Control channels"
+msgstr "Canaux de contrôle"
+
+#: core/ui/ui_menus.c
 msgctxt "PAGER_TRIGGER_ARM"
 msgid "Arm trigger"
 msgstr "Armer le déclencheur"

@@ -4290,6 +4290,181 @@ msgid "Secondary CC"
 msgstr "备用CC 信道"
 
 #: core/ui/ui_menus.c
+msgctxt "EVENTS_GROUP_GRANT"
+msgid "Group voice grant"
+msgstr "组语音信道分配"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_UNIT_GRANT"
+msgid "Private voice grant"
+msgstr "单呼语音信道分配"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_AFF_OK"
+msgid "Affiliation accepted"
+msgstr "已加入通话组"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_AFF_RSP"
+msgid "Affiliation response"
+msgstr "入组结果"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_REG_OK"
+msgid "Registration accepted"
+msgstr "入网已接受"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_REG_RSP"
+msgid "Registration response"
+msgstr "入网结果"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_QUEUED"
+msgid "Request queued"
+msgstr "请求已排队"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_DENIED"
+msgid "Request denied"
+msgstr "请求未通过"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_DEREG"
+msgid "Deregistration acknowledged"
+msgstr "注销已确认"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_SITE"
+msgid "Site status"
+msgstr "站点状态"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_NEIGHBOR"
+msgid "Neighbor site"
+msgstr "周边站点"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_UNIT"
+msgid "Unit"
+msgstr "电台"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_CHANNEL"
+msgid "Channel"
+msgstr "信道"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_SLOT"
+msgid "Slot"
+msgstr "时隙"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_RESPONSE"
+msgid "Response code"
+msgstr "回复值"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_SERVICE"
+msgid "Service"
+msgstr "服务"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_BACK"
+msgid "Back"
+msgstr "返回"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_UNAVAILABLE"
+msgid "Receiver unavailable"
+msgstr "接收器不可用"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_LOCKED"
+msgid "Locked"
+msgstr "已锁定"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_WAIT"
+msgid "Waiting for control"
+msgstr "等待信令信号"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_EMPTY"
+msgid "No matching events"
+msgstr "无匹配记录"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_HINT"
+msgid "OK view  # filter  Back"
+msgstr "OK 详情  # 分类  返回"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_FILTER_ALL"
+msgid "All events"
+msgstr "全部记录"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_FILTER_VOICE"
+msgid "Voice grants"
+msgstr "语音信道分配"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_FILTER_SYSTEM"
+msgid "System events"
+msgstr "系统活动"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_CONTROL"
+msgid "Control channel"
+msgstr "信令信道"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_START_LABEL"
+msgid "Start monitoring"
+msgstr "开始监听"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_PICK_LABEL"
+msgid "Choose codeplug site"
+msgstr "选择配置站点"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_FREQ_LABEL"
+msgid "Enter frequency"
+msgstr "输入频率"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_SELECT_SOURCE"
+msgid "Choose a site or frequency"
+msgstr "请选择站点或频率"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_NO_SYSTEMS"
+msgid "No codeplug P25 systems"
+msgstr "未保存 P25 系统"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_INVALID_FREQ"
+msgid "Frequency unavailable"
+msgstr "频率不可用"
+
+#: core/ui/ui_menus.c core/ui/ui_screens.c
+msgctxt "EVENTS_TITLE"
+msgid "P25 Events"
+msgstr "P25 活动"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_SYSTEMS"
+msgid "P25 systems"
+msgstr "P25 系统"
+
+#: core/ui/ui_menus.c
+msgctxt "EVENTS_SITES"
+msgid "Control channels"
+msgstr "信令信道列表"
+
+#: core/ui/ui_menus.c
 msgctxt "PAGER_TRIGGER_ARM"
 msgid "Arm trigger"
 msgstr "启用切换"

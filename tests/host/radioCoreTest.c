@@ -18143,6 +18143,59 @@ static void test_detour(void)
 }
 #endif
 
+#if CONFIG_P25_EVENTS
+static void test_p25_events(void)
+{
+	setup_codeplug();
+	start();
+	req(RREQ_ZONE_POS, 3);
+	uint32_t original = sm.view.ch.rx_hz;
+	int txs = hw.tx_calls;
+	memset(&site, 0, sizeof site);
+	site.on = true;
+	site.discovery_details = true;
+	site.cc_hz = 419725000u;
+	site.voice_hz = 419800000u;
+	site.grant_tg = 201;
+	site.grant_ch = 0x1002;
+	const radio_req_t request = { .type = RREQ_P25_DISCOVERY, .arg = (int32_t)site.cc_hz,
+		.arg2 = P25_EVENTS_SINGLE_FREQUENCY };
+	radio_sm_request(&sm, &request, now);
+	req(RREQ_PTT, 1);
+	req(RREQ_P25_DISCOVERY_LISTEN, 0);
+	run(5500);
+	p25_events_status_t st;
+	p25_events_status(&st);
+	CHECK(st.active && st.locked && st.identity && st.hz == site.cc_hz && st.rfss == 1 && st.site == 7 && st.rate);
+	CHECK(hw.rx_hz == site.cc_hz && !radio_p25_running() && !hw.keyed && hw.tx_calls == txs);
+	bool group = false, neighbor = false;
+	p25_event_t e;
+	for (unsigned i = 0; p25_events_row(i, &e); i++) {
+		group |= e.kind == P25_EVENT_GROUP && e.tg == 201 && e.src == 1001 && e.channel == 0x1002;
+		neighbor |= e.kind == P25_EVENT_NEIGHBOR;
+	}
+	CHECK(group && neighbor);
+	site.out[0] = P25_OP_U_DE_REG_ACK;
+	memset(site.out + 1, 0, P25_TSBK_BYTES - 1);
+	p25_tsbk_seal(site.out);
+	site.out_reps = 3;
+	run(500);
+	bool dereg = false;
+	for (unsigned i = 0; p25_events_row(i, &e); i++)
+		dereg |= e.kind == P25_EVENT_DEREG;
+	CHECK(dereg);
+	site.on = false;
+	run(1800);
+	p25_events_status(&st);
+	CHECK(st.active && !st.locked && hw.rx_hz == site.cc_hz);
+	const radio_req_t stop = { .type = RREQ_P25_DISCOVERY, .arg2 = P25_EVENTS_STOP };
+	radio_sm_request(&sm, &stop, now);
+	CHECK(sm.discovery_held && !hw.keyed);
+	req(RREQ_PTT, 0);
+	CHECK(!sm.discovery_held && hw.rx_hz == original && hw.tx_calls == txs && sm.dmr_running);
+}
+#endif
+
 #if CONFIG_P25_DISCOVERY
 static void test_discovery(void)
 {
@@ -19012,6 +19065,9 @@ int main(void)
 #endif
 #if CONFIG_P25_DISCOVERY
 	test_discovery();
+#if CONFIG_P25_EVENTS
+	test_p25_events();
+#endif
 #endif
 #if CONFIG_POCSAG
 	test_pager();

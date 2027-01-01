@@ -99,12 +99,244 @@ static void add_detail(p25_discovery_detail_t d)
 	else ++candidate.dropped;
 }
 
+#if CONFIG_P25_EVENTS
+static bool events_mode;
+static uint32_t events_ms, rate_at, rate_blocks;
+static uint16_t events_rate;
+static struct {
+	p25_event_t row[P25_EVENTS_DEPTH];
+	uint32_t total, blocks, last_ms, wacn;
+	uint16_t sysid, nac;
+	int16_t rssi;
+	uint8_t rfss, site;
+	bool net, identity;
+} events;
+static unsigned events_seq;
+
+// The radio task resets the journal with the receive session closed; the provider is its only writer while open.
+static void events_bump_seq(void)
+{
+	unsigned seq = __atomic_load_n(&events_seq, __ATOMIC_RELAXED);
+	__atomic_store_n(&events_seq, seq + 1u, __ATOMIC_SEQ_CST);
+}
+
+static void event_add(p25_event_t e)
+{
+	unsigned count = events.total < P25_EVENTS_DEPTH ? events.total : P25_EVENTS_DEPTH;
+	for (unsigned i = 0; i < count; i++) {
+		p25_event_t *old = &events.row[(events.total - 1u - i) % P25_EVENTS_DEPTH];
+		bool voice = e.kind == P25_EVENT_GROUP || e.kind == P25_EVENT_UNIT;
+		bool update = voice && (!e.src || !old->src);
+		if (old->kind == e.kind && (old->src == e.src || update) && old->dst == e.dst && old->tg == e.tg &&
+		    old->channel == e.channel && (old->code == e.code || update) && e.ms - old->ms < 2000u) {
+			old->ms = e.ms;
+			if (e.src) { old->src = e.src; old->code = e.code; }
+			if (e.hz) { old->hz = e.hz; old->slot = e.slot; }
+			return;
+		}
+	}
+	events.row[events.total++ % P25_EVENTS_DEPTH] = e;
+}
+
+static void event_channel(p25_event_t *e)
+{
+	e->slot = UINT8_MAX;
+	for (unsigned i = 0; i < candidate.n; i++) {
+		const p25_discovery_detail_t *d = &candidate.detail[i];
+		const p25_iden_air_t *p = &d->u.plan;
+		if (d->kind != P25_TSBK_IDEN || p->id != e->channel >> 12 || !p->slots ||
+		    p->base > UINT32_MAX / 5u || p->spacing > UINT16_MAX / 25u)
+			continue;
+		e->hz = p25_chan_hz(e->channel, p->base * 5u, (uint16_t)(p->spacing * 25u), p->slots);
+		if (p->slots > 1)
+			e->slot = (e->channel & 0xfffu) % p->slots;
+		break;
+	}
+}
+
+static void events_block(const p25_tsbk_t *m, const p25_rx_unit_t *u, bool parsed)
+{
+	p25_event_t e = { .ms = __atomic_load_n(&events_ms, __ATOMIC_RELAXED), .slot = UINT8_MAX };
+	events_bump_seq();
+	if (events.blocks && events.nac != u->nac && e.ms - events.last_ms < 1500u)
+		goto done;
+	if (!events.blocks || events.nac != u->nac) {
+		events.identity = events.net = false;
+		candidate.n = 0;
+	}
+	events.nac = u->nac;
+	events.last_ms = e.ms;
+	events.rssi = u->rssi_dbm;
+	events.blocks++;
+	if (!parsed) {
+		// TIA-102.AABC-D Table 7-1 names this outbound opcode; do not infer a unit ID.
+		if (m->mfid == 0 && m->opcode == P25_OP_U_DE_REG_ACK) {
+			e.kind = P25_EVENT_DEREG;
+			event_add(e);
+		}
+		goto done;
+	}
+	switch (m->kind) {
+	case P25_TSBK_GRANT: {
+		const p25_grant_t *g = &m->u.grant;
+		e.kind = g->unit ? P25_EVENT_UNIT : P25_EVENT_GROUP;
+		e.src = g->src;
+		e.dst = g->dst;
+		e.tg = g->tg;
+		e.channel = g->ch;
+		e.code = g->has_svc ? g->svc : 0;
+		event_channel(&e);
+		event_add(e);
+		if (g->ch2 && g->tg2) {
+			e.src = 0;
+			e.channel = g->ch2;
+			e.tg = g->tg2;
+			e.hz = 0;
+			event_channel(&e);
+			event_add(e);
+		}
+		break;
+	}
+	case P25_TSBK_AFF_RSP:
+		e.kind = P25_EVENT_AFF;
+		e.src = m->u.aff.dst;
+		e.tg = m->u.aff.tg;
+		e.code = m->u.aff.gav;
+		event_add(e);
+		break;
+	case P25_TSBK_REG_RSP:
+		e.kind = P25_EVENT_REG;
+		e.src = m->u.reg.id;
+		e.code = m->u.reg.rv;
+		event_add(e);
+		break;
+	case P25_TSBK_QUEUED:
+	case P25_TSBK_DENY:
+		e.kind = m->kind == P25_TSBK_QUEUED ? P25_EVENT_QUEUED : P25_EVENT_DENIED;
+		e.src = m->u.rsp.dst;
+		e.dst = m->u.rsp.svc;
+		e.code = m->u.rsp.reason;
+		event_add(e);
+		break;
+	case P25_TSBK_IDEN:
+		add_detail((p25_discovery_detail_t){ .kind = m->kind, .u.plan = m->u.iden });
+		break;
+	case P25_TSBK_NET:
+		events.wacn = m->u.net.wacn;
+		events.net = true;
+		break;
+	case P25_TSBK_RFSS:
+		if (!events.identity || events.rfss != m->u.site.rfss || events.site != m->u.site.site ||
+		    events.sysid != m->u.site.sysid) {
+			events.sysid = m->u.site.sysid;
+			events.rfss = m->u.site.rfss;
+			events.site = m->u.site.site;
+			events.identity = true;
+			e.kind = P25_EVENT_SITE;
+			e.src = events.rfss;
+			e.dst = events.site;
+			event_add(e);
+		}
+		break;
+	case P25_TSBK_ADJ: {
+		p25_discovery_detail_t d = { .kind = m->kind, .u.neighbor = {
+			m->u.site.sysid, m->u.site.ch, m->u.site.rfss, m->u.site.site, m->u.site.lra, m->u.site.ssc } };
+		for (unsigned i = 0; i < candidate.n; i++)
+			if (same_detail(&candidate.detail[i], &d))
+				goto done;
+		add_detail(d);
+		e.kind = P25_EVENT_NEIGHBOR;
+		e.src = m->u.site.rfss;
+		e.dst = m->u.site.site;
+		e.channel = m->u.site.ch;
+		event_channel(&e);
+		event_add(e);
+		break;
+	}
+	default:
+		break;
+	}
+done:
+	events_bump_seq();
+}
+
+bool p25_events_begin(const hal_air_t *air, uint32_t hz)
+{
+	if (!p25_discovery_begin(air, hz, hz))
+		return false;
+	events_bump_seq();
+	memset(&events, 0, sizeof events);
+	events_bump_seq();
+	rate_blocks = rate_at = events_rate = 0;
+	events_mode = true;
+	return true;
+}
+
+bool p25_events_active(void) { return events_mode; }
+
+void p25_events_tick(uint32_t now)
+{
+	__atomic_store_n(&events_ms, now, __ATOMIC_RELAXED);
+	unsigned seq = __atomic_load_n(&events_seq, __ATOMIC_SEQ_CST);
+	uint32_t blocks = events.blocks;
+	if ((seq & 1u) || seq != __atomic_load_n(&events_seq, __ATOMIC_SEQ_CST))
+		return;
+	if (!rate_at || now - rate_at >= 1000u) {
+		events_rate = rate_at ? (uint16_t)((blocks - rate_blocks) * 1000u / (now - rate_at)) : 0;
+		rate_at = now;
+		rate_blocks = blocks;
+	}
+}
+
+void p25_events_status(p25_events_status_t *out)
+{
+	*out = (p25_events_status_t){ .hz = status.hz, .active = events_mode && status.scanning,
+		.failed = status.failed, .rate = events_rate };
+	unsigned seq = __atomic_load_n(&events_seq, __ATOMIC_SEQ_CST);
+	if (seq & 1u)
+		return;
+	p25_events_status_t v = *out;
+	v.locked = v.active && events.blocks && events_ms - events.last_ms < 1500u;
+	v.identity = v.locked && events.identity;
+	v.count = events.total < P25_EVENTS_DEPTH ? events.total : P25_EVENTS_DEPTH;
+	v.last_ms = events.last_ms;
+	v.nac = events.nac;
+	v.sysid = events.sysid;
+	v.wacn = events.net ? events.wacn : UINT32_MAX;
+	v.rfss = events.rfss;
+	v.site = events.site;
+	v.rssi = events.rssi;
+	if (seq == __atomic_load_n(&events_seq, __ATOMIC_SEQ_CST))
+		*out = v;
+}
+
+bool p25_events_row(unsigned i, p25_event_t *out)
+{
+	for (unsigned retry = 0; retry < 3; retry++) {
+		unsigned seq = __atomic_load_n(&events_seq, __ATOMIC_SEQ_CST);
+		unsigned total = events.total;
+		if ((seq & 1u) || i >= total || i >= P25_EVENTS_DEPTH)
+			return false;
+		*out = events.row[(total - 1u - i) % P25_EVENTS_DEPTH];
+		if (seq == __atomic_load_n(&events_seq, __ATOMIC_SEQ_CST))
+			return true;
+	}
+	return false;
+}
+#endif
+
 static void block(const uint8_t *blk, const p25_rx_unit_t *u)
 {
 	p25_tsbk_t m;
 	p25_discovery_site_t *s = &candidate.site;
 	bool parsed = p25_tsbk_parse(blk, &m);
 	if (m.prot) return;
+#if CONFIG_P25_EVENTS
+	if (events_mode) {
+		events_block(&m, u, parsed);
+		return;
+	}
+#endif
 	if (candidate.nac && s->nac != u->nac) { candidate.conflict = true; return; }
 	candidate.nac = true;
 	s->nac = u->nac;
@@ -245,7 +477,14 @@ void p25_discovery_finish_frequency(int16_t rssi)
 }
 
 void p25_discovery_cancel(void) { air_session_close(&session); status.scanning = false; }
-void p25_discovery_stop(void) { p25_discovery_cancel(); status.held = false; }
+void p25_discovery_stop(void)
+{
+	p25_discovery_cancel();
+	status.held = false;
+#if CONFIG_P25_EVENTS
+	events_mode = false;
+#endif
+}
 void p25_discovery_fail(void) { status.failed = true; status.scanning = false; air_session_close(&session); }
 void p25_discovery_status(p25_discovery_status_t *out) { *out = status; }
 bool p25_discovery_result(unsigned index, p25_discovery_site_t *out)

@@ -13,7 +13,7 @@ GCC_VERSION="14.2.0"
 IMAGE="rfoundry/csky-gcc14:${GCC_VERSION}${SUFFIX}"
 BOARD="dm32"
 # Bench diagnostics and the debug link enable CONFIG_AIR_RAW for pager TX.
-BUILD_OPTIONS=(BOARD="$BOARD" CONFIG_LANG_ES=n CONFIG_POCSAG=y CONFIG_P25_DISCOVERY=y CONFIG_BENCH_DIAG=y CONFIG_DEBUGLINK=y CONFIG_PAGER_TX=y)
+BUILD_OPTIONS=(BOARD="$BOARD" CONFIG_LANG_ES=n CONFIG_POCSAG=y CONFIG_P25_DISCOVERY=y CONFIG_P25_EVENTS='$(CONFIG_P25_DISCOVERY)' CONFIG_BENCH_DIAG=y CONFIG_DEBUGLINK=y CONFIG_PAGER_TX=y)
 if [[ ${1:-} == --ysf ]]; then
     shift
     # Keep SNMP, live web control, and the adaptive YSF receiver within the flash and RAM limits.

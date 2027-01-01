@@ -479,7 +479,7 @@ RCP25T  := $(RCP25) $(CORE)/p25/p25_pattern.c $(CORE)/p25/p25_tsbk.c $(CORE)/p25
 TESTS += radioCoreTestDiscovery
 radioCoreTestDiscovery: Makefile $(RCP25T) $(CORE)/pocsag/pager.c $(CORE)/pocsag/pocsag.c $(CORE)/p25/p25_discovery.c $(CORE)/acars/acars.c $(wildcard $(CORE)/p25/*.h) $(wildcard $(CORE)/radio/*.h)
 	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
-		-DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_DISCOVERY=1 -DCONFIG_UI_COLOR=1 -DCONFIG_UI_SETTINGS=1 -DCONFIG_PAGER_TRIGGER=1 -DCONFIG_WATERFALL=1 -DCONFIG_ACARS=1 -DCONFIG_SMARTSCAN=1 -DCONFIG_POCSAG=1 -DCONFIG_AIR_RAW=1 -DHAL_VOCODER_LEND_BYTES=0x4000 -o $@ $(RCP25T) $(CORE)/p25/p25_discovery.c $(CORE)/acars/acars.c $(CORE)/pocsag/pager.c $(CORE)/pocsag/pocsag.c -lm
+		-DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_DISCOVERY=1 -DCONFIG_P25_EVENTS=1 -DCONFIG_UI_COLOR=1 -DCONFIG_UI_SETTINGS=1 -DCONFIG_PAGER_TRIGGER=1 -DCONFIG_WATERFALL=1 -DCONFIG_ACARS=1 -DCONFIG_SMARTSCAN=1 -DCONFIG_POCSAG=1 -DCONFIG_AIR_RAW=1 -DHAL_VOCODER_LEND_BYTES=0x4000 -o $@ $(RCP25T) $(CORE)/p25/p25_discovery.c $(CORE)/acars/acars.c $(CORE)/pocsag/pager.c $(CORE)/pocsag/pocsag.c -lm
 
 radioCoreTestP25T: $(RCP25T) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CORE)/dmr/call/*.h) $(CORE)/dmr/dmrDataService.h \
                    $(CORE)/ui/ui_svc.h $(wildcard $(CORE)/p25/*.h) $(wildcard $(CORE)/air/*.h)
@@ -2694,13 +2694,14 @@ run-hrc-pcm: hrc7000PcmTest
 
 # Combined feature navigation preview.
 uiSimCustomTools: uiSim.c $(UIDEPS) $(CJK)
-	$(CC) $(UIFLAGS) -DCONFIG_PAGER_TRIGGER=1 -DCONFIG_SMARTSCAN=1 -DCONFIG_SYSTEM_STATS=1 -DCONFIG_ACARS=1 -DCONFIG_AM_RX=1 -DCONFIG_WATERFALL=1 -DCONFIG_AIR_RAW=1 -DCONFIG_PAGER_TX=1 -DCONFIG_POCSAG=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_DISCOVERY=1 -DCONFIG_SATELLITE_TLE=1 -o $@ uiSim.c $(UIAPP) $(CJK) -lz
+	$(CC) $(UIFLAGS) -DCONFIG_PAGER_TRIGGER=1 -DCONFIG_SMARTSCAN=1 -DCONFIG_SYSTEM_STATS=1 -DCONFIG_ACARS=1 -DCONFIG_AM_RX=1 -DCONFIG_WATERFALL=1 -DCONFIG_AIR_RAW=1 -DCONFIG_PAGER_TX=1 -DCONFIG_POCSAG=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_DISCOVERY=1 -DCONFIG_P25_EVENTS=1 -DCONFIG_SATELLITE_TLE=1 -o $@ uiSim.c $(UIAPP) $(CJK) -lz
 uiFlowTestCustomTools: uiFlowTest.c $(UIDEPS)
-	$(CC) $(UIFLAGS) -DCONFIG_PAGER_TRIGGER=1 -DCONFIG_SMARTSCAN=1 -DCONFIG_SYSTEM_STATS=1 -DCONFIG_ACARS=1 -DCONFIG_AM_RX=1 -DCONFIG_WATERFALL=1 -DCONFIG_AIR_RAW=1 -DCONFIG_PAGER_TX=1 -DCONFIG_POCSAG=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_DISCOVERY=1 -DCONFIG_SATELLITE_TLE=1 -o $@ uiFlowTest.c $(UIAPP) -lz
+	$(CC) $(UIFLAGS) -DCONFIG_PAGER_TRIGGER=1 -DCONFIG_SMARTSCAN=1 -DCONFIG_SYSTEM_STATS=1 -DCONFIG_ACARS=1 -DCONFIG_AM_RX=1 -DCONFIG_WATERFALL=1 -DCONFIG_AIR_RAW=1 -DCONFIG_PAGER_TX=1 -DCONFIG_POCSAG=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_DISCOVERY=1 -DCONFIG_P25_EVENTS=1 -DCONFIG_SATELLITE_TLE=1 -o $@ uiFlowTest.c $(UIAPP) -lz
 
 P25_HOME_HISTORY_DEMO = p25rx:9991234,201 p25rxend wait:34000 p25rx:9991234,1999 p25rxend wait:8000 p25rx:9991234,201 p25rxend wait:8000 expect:shows=Last_heard expect:shows=Main_Ops expect:shows=TG_1999
 
 ui-gallery-custom-tools: uiSimCustomTools
+	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'p25 ok 8 9 down ok ok ok up ok expect:screen=p25-events-feed expect:shows=Demo_Ridge expect:shows=Main_Ops' --out $(ROOT)/docs/ux/screens/240x320i10x5/p25_events.png
 	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'ok 7 8 up ok expect:shows=Top_knob expect:focus=Top_knob' --out $(ROOT)/docs/ux/screens/240x320i10x5/settings_top_knob.png
 	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'p25 ok 8 8 expect:screen=p25-roam ok p25t:2 p25site:ABC,253,247 expect:shows=253-247' --out $(ROOT)/docs/ux/screens/240x320i10x5/p25_roam.png
 	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'p25 dlmode:fm ok 7 2 up up ok back back back ok 8 8 ok back back back p25t:2 p25site:ABC,253,247,ABCDE,123 p25rate:40 expect:screen=home expect:shows=Cabbage_Tree_Mtn expect:shows=40_TSBK/s $(P25_HOME_HISTORY_DEMO)' --out $(ROOT)/docs/ux/screens/240x320i10x5/p25_roam_home.png

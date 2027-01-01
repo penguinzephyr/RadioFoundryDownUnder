@@ -765,6 +765,21 @@ void radio_discovery_status(p25_discovery_status_t *out)
 	p25_discovery_status(out);
 	xSemaphoreGive(discovery_lock);
 }
+#if CONFIG_P25_EVENTS
+void radio_events_status(p25_events_status_t *out)
+{
+	memset(out, 0, sizeof *out);
+	if (!discovery_lock) return;
+	xSemaphoreTake(discovery_lock, portMAX_DELAY);
+	p25_events_status(out);
+	xSemaphoreGive(discovery_lock);
+}
+
+bool radio_events_row(unsigned index, p25_event_t *out)
+{
+	return p25_events_row(index, out);
+}
+#endif
 bool radio_discovery_result(unsigned index, p25_discovery_site_t *out)
 {
 	if (!discovery_lock) return false;

@@ -754,6 +754,10 @@ enum { RADIO_P25_DISCOVERY_NSW = -1, RADIO_P25_DISCOVERY_VIC = -2 };
 void radio_req_discovery(int32_t start, uint32_t end);
 void radio_req_p25_roam(int32_t start, uint32_t end, uint16_t rx_group); // positive start Hz or a preset
 void radio_req_discovery_listen(unsigned index);
+#if CONFIG_P25_EVENTS
+void radio_events_status(p25_events_status_t *out);
+bool radio_events_row(unsigned index, p25_event_t *out);
+#endif
 void radio_discovery_status(p25_discovery_status_t *out);
 bool radio_discovery_result(unsigned index, p25_discovery_site_t *out);
 bool radio_discovery_detail(unsigned site, unsigned index, p25_discovery_detail_t *out);

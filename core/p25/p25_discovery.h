@@ -35,6 +35,35 @@ typedef struct {
 	bool held, scanning, failed;
 } p25_discovery_status_t;
 
+#if CONFIG_P25_EVENTS
+#define P25_EVENTS_DEPTH 12u
+#define P25_EVENTS_STOP UINT32_MAX
+#define P25_EVENTS_SINGLE_FREQUENCY 0u // discovery request end value for continuous receive
+enum {
+	P25_EVENT_GROUP, P25_EVENT_UNIT, P25_EVENT_AFF, P25_EVENT_REG,
+	P25_EVENT_QUEUED, P25_EVENT_DENIED, P25_EVENT_DEREG, P25_EVENT_SITE, P25_EVENT_NEIGHBOR,
+};
+typedef struct {
+	uint32_t ms, src, dst, hz;
+	uint16_t channel, tg;
+	uint8_t kind, code, slot;
+} p25_event_t;
+
+typedef struct {
+	uint32_t hz, wacn, last_ms;
+	uint16_t sysid, nac, rate;
+	uint8_t rfss, site, count;
+	int16_t rssi;
+	bool active, failed, locked, identity;
+} p25_events_status_t;
+
+bool p25_events_begin(const hal_air_t *air, uint32_t hz);
+bool p25_events_active(void);
+void p25_events_tick(uint32_t now);
+void p25_events_status(p25_events_status_t *out);
+bool p25_events_row(unsigned i, p25_event_t *out);
+#endif
+
 // Radio task owns these operations. Provider callbacks only modify the private candidate.
 bool p25_discovery_begin(const hal_air_t *air, uint32_t start, uint32_t end);
 bool p25_discovery_begin_nsw(const hal_air_t *air);
