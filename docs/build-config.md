@@ -149,6 +149,7 @@ below are for an STM32F4 radio.
 | `CONFIG_POCSAG` | n | experimental receive-only pager (see [POCSAG](spec/pocsag.md)); needs P25 or NXDN and a board discriminator tap |
 | `CONFIG_P25_HOME_LAYOUTS` | y with P25 trunking and color settings on a large portrait display | Optional Call focus and Site focus [Home layouts](user/07-channels-zones-vfo.md#p25-trunked-channels) for large portrait displays |
 | `CONFIG_P25_DISCOVERY` | n | passive [P25 site finder](spec/p25-discovery.md); needs P25 trunking receive decoder |
+| `CONFIG_P25_EVENTS` | n | [P25 Events](spec/p25-discovery.md#p25-events) control-channel monitor; needs P25 discovery |
 | `CONFIG_ACARS` | n | experimental receive-only VHF ACARS inbox, regional presets, and diagnostics. Live decoding may fail. Needs AM RX, APRS RX and an AM PCM route ([ACARS RX](spec/acars.md)) |
 | `CONFIG_WATERFALL` | n | receive-only RSSI waterfall in Custom Tools. Needs FM and a receiver that reports RSSI ([RSSI waterfall](spec/waterfall.md)) |
 | `CONFIG_SMARTSCAN` | n | adaptive multi-zone scanning in Custom Tools. Requires `CONFIG_SCAN=y` ([SmartScan](spec/radio-features.md#smartscan)) |

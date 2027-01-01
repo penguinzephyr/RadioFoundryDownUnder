@@ -3321,8 +3321,31 @@ static int check_p25_home_layouts(void)
 }
 #endif
 
+#if CONFIG_P25_EVENTS
+static int check_p25_events(void)
+{
+	char err[200] = "";
+	sim_reset(sim_geom_find("240x320i10x5"), SIM_MAP_K);
+	if (!sim_run("p25 ok 8 9 expect:screen=p25-events down ok expect:screen=p25-events-systems "
+		     "expect:shows=Demo_System ok expect:screen=p25-events-sites expect:shows=Demo_Ridge "
+		     "ok expect:screen=p25-events up ok expect:screen=p25-events-feed expect:shows=Demo_Ridge "
+		     "expect:shows=Main_Ops expect:shows=Affiliation_accepted ok expect:shows=419.8 "
+		     "back ctx expect:hides=Affiliation_accepted back expect:screen=p25-events "
+		     "down down ok 4 1 9 5 5 0 0 0 ok up up ok expect:screen=p25-events-feed expect:shows=419.55",
+		     err, sizeof err)) {
+		printf("FAIL P25 Events screens: %s\n", err);
+		return 1;
+	}
+	return 0;
+}
+#endif
+
 int main(void)
 {
+#if CONFIG_P25_EVENTS
+	if (check_p25_events() != 0)
+		return 1;
+#endif
 	if (check_name_is_id() != 0)
 		return 1;
 #if CONFIG_P25_DISCOVERY && CONFIG_P25_HOME_LAYOUTS

@@ -2876,6 +2876,13 @@ __attribute__((noinline)) bool ui_app_tick(const radio_view_t *v, uint32_t now_m
 	ui_app_set_view(v);
 	now = now_ms;
 	ui_st.now_ms = now_ms;
+#if CONFIG_P25_EVENTS
+	static uint32_t events_redraw;
+	if (stack[sp].scr == SCR_P25_EVENTS_FEED && now_ms - events_redraw >= 250u) {
+		events_redraw = now_ms;
+		ui_dirty();
+	}
+#endif
 	knob_tick(v);
 	ui_svc_poll();
 	ui_svc_keys_poll();

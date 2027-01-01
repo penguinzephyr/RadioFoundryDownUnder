@@ -640,3 +640,16 @@ Either way you can type any frequency, 90.2 for example. In the air band **Auto*
 
 Channels outside the radio's bands don't transmit ("Outside ..."). Receive-only channels show "RX only" as the talk
 target.
+
+### P25 Events
+
+Open **Custom Tools > P25 Events**. Select **Choose codeplug site**, then pick
+a P25 system and one of its listed control frequencies. Alternatively, select
+**Enter frequency**, enter the frequency in MHz using the keypad, and press
+**OK**. Select **Start monitoring** to start the feed.
+
+The monitor stays on the chosen control channel. Use **Up** and **Down** to
+select a row, **OK** to view details, and **#** to cycle between all events,
+voice grants, and system events. Press **Back** from the feed to restore the
+original channel. The feed keeps the latest 12 entries in memory for the
+session. It shows P25 control signaling without playing call audio.

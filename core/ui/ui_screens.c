@@ -787,6 +787,13 @@ int ui_draw_top(const radio_view_t *v, const ui_state_t *s, const char *prefix, 
 	return draw_top_as(v, v->state, s, prefix, name, NULL);
 }
 
+#if CONFIG_P25_EVENTS
+int ui_draw_p25_events_top(const radio_view_t *v, const ui_state_t *s, bool locked)
+{
+	return draw_top_as(v, locked ? RS_RX : RS_IDLE, s, TR(EVENTS_TITLE, "P25 Events"), NULL, "P25 CC");
+}
+#endif
+
 // The prefix (dim when a name follows) and the name, centered on the screen and moved as little as needed to stay
 // within x .. x + max_w (the pill, the lock and the unread count share the merged strip). Both are fitted first, so a
 // shortened title fills its space

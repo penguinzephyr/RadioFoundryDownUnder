@@ -116,6 +116,9 @@
 #include "codeplug/codeplug_tag.h"
 #if CONFIG_P25
 #include "p25/p25_codeplug.h"
+#if CONFIG_P25_EVENTS
+#include "codeplug/codeplug_records.h"
+#endif
 #include "radio/radio_p25.h"
 #endif
 #if CONFIG_DMR_TRUNK
@@ -562,11 +565,70 @@ void p25_codeplug_site_labels(uint32_t wacn, uint16_t sysid, p25_site_label_t *s
 #endif
 #if CONFIG_P25_DISCOVERY
 static const hal_air_t sim_discovery_air = {0};
+#if CONFIG_P25_EVENTS
+static p25_events_status_t events_sim;
+void radio_events_status(p25_events_status_t *out) { *out = events_sim; }
+bool radio_events_row(unsigned i, p25_event_t *out)
+{
+	if (!events_sim.active || i >= 2)
+		return false;
+	*out = i ? (p25_event_t){ .kind = P25_EVENT_AFF, .src = 9991234, .tg = 201, .ms = events_sim.last_ms } :
+		(p25_event_t){ .kind = P25_EVENT_GROUP, .src = 9991234, .tg = 201, .channel = 0x1002,
+			       .hz = 419800000, .slot = 0, .ms = events_sim.last_ms };
+	return true;
+}
+
+int codeplug_system(uint8_t n, codeplug_system_t *system, uint8_t *block, uint16_t cap)
+{
+	(void)block;
+	(void)cap;
+	if (n != 0)
+		return -1;
+	*system = (codeplug_system_t){ .type = CODEPLUG_SYSTYPE_P25_TRUNK, .name = "Demo System" };
+	return 0;
+}
+
+void codeplug_sys_entries_begin(codeplug_kv_cursor_t *c) { memset(c, 0, sizeof *c); }
+
+int codeplug_sys_entries_next(codeplug_kv_cursor_t *c, uint8_t system, codeplug_sys_entry_t *entry, uint8_t *body,
+			    uint16_t cap)
+{
+	(void)system;
+	const uint8_t channel[10] = { 0, 0, 0x28, 0x79, 0x04, 0x19 };
+	const uint8_t site[] = { 1, 7, 'D', 'e', 'm', 'o', ' ', 'R', 'i', 'd', 'g', 'e', 0 };
+	unsigned index = *(uint8_t *)c;
+	if (index > 1)
+		return -1;
+	*(uint8_t *)c = (uint8_t)(index + 1u);
+	*entry = index ? (codeplug_sys_entry_t){ .cls = CODEPLUG_ENTRY_SITE, .group = 2, .len = sizeof site } :
+		(codeplug_sys_entry_t){ .cls = CODEPLUG_ENTRY_CHANNEL, .group = 2, .flags = CODEPLUG_ENTRY_CONTROL,
+				       .len = sizeof channel };
+	memcpy(body, index ? site : channel, cap < entry->len ? cap : entry->len);
+	return (int)index;
+}
+
+void p25_ctl_decode(const uint8_t *b, int len, p25_follow_cc_t *out)
+{
+	(void)b;
+	*out = (p25_follow_cc_t){ .hz = len >= 10 ? 419725000u : 0 };
+}
+#endif
 static p25_discovery_status_t disc_sim;
 static void sim_discovery_listening(bool on);
 static void sim_roaming(bool on);
 void radio_req_discovery(int32_t start, uint32_t end)
 {
+#if CONFIG_P25_EVENTS
+	if (start > 0 && end == P25_EVENTS_SINGLE_FREQUENCY) {
+		events_sim = (p25_events_status_t){ .hz = (uint32_t)start, .active = true, .locked = true,
+			.identity = true, .rfss = 1, .site = 7, .rate = 39, .rssi = -84, .last_ms = sim_now() };
+		return;
+	}
+	if (!start && end == P25_EVENTS_STOP) {
+		events_sim.active = false;
+		return;
+	}
+#endif
 	if (start) {
 		bool nsw = start == RADIO_P25_DISCOVERY_NSW;
 		bool vic = start == RADIO_P25_DISCOVERY_VIC;

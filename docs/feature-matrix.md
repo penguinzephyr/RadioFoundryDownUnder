@@ -193,6 +193,7 @@ is `tools/bringup.py list --radio <id>`.
 | `pager_tx` | off | off | off | off | off | off | off | off | off | off | off |
 | `waterfall` | off | off | off | off | off | off | off | off | off | off | off |
 | `acars` | off | off | off | off | off | off | off | off | off | off | off |
+| `p25_events` | off | off | off | off | off | off | off | off | off | off | off |
 <!-- end generated -->
 
 What the records don't hold yet: limits and known problems from the bring-up pages.
@@ -337,6 +338,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `PAGER_TRIGGER` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `PAGER_TX` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `P25_DISCOVERY` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
+| `P25_EVENTS` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `WATERFALL` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `ACARS` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `SYSTEM_STATS` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
@@ -369,6 +371,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | POCSAG Trigger | `PAGER_TRIGGER` | — | — | Switches to a configured channel after a matching page |
 | POCSAG transmit | `PAGER_TX` | — | — | Sends a page through the raw air interface |
 | P25 Site Finder and Roam | `P25_DISCOVERY` | — | — | Finds control channels and follows sites in receive-only mode |
+| P25 Events | `P25_EVENTS` | — | — | Displays events on one receive-only P25 control channel |
 | RF waterfall | `WATERFALL` | — | — | Sweeps a frequency range and plots received signal strength |
 | ACARS receive | `ACARS` | — | — | Experimental decoder for AM audio from the receiver |
 | System Stats | `SYSTEM_STATS` | — | — | Displays CPU, memory, and storage statistics |

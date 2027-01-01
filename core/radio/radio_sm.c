@@ -11361,6 +11361,11 @@ static void discovery_leave(radio_sm_t *sm, uint32_t now)
 
 static bool discovery_sweep_begin(int32_t source, uint32_t end)
 {
+#if CONFIG_P25_EVENTS
+	if (source > 0 && end == P25_EVENTS_SINGLE_FREQUENCY)
+		return board_in_band((uint32_t)source, false) && !radio_listen_band((uint32_t)source) &&
+		       p25_events_begin(board.air, (uint32_t)source);
+#endif
 	if (source == RADIO_P25_DISCOVERY_NSW || (!source && !end))
 		return p25_discovery_begin_nsw(board.air);
 	if (source == RADIO_P25_DISCOVERY_VIC)
@@ -11394,6 +11399,10 @@ static void discovery_enter(radio_sm_t *sm, int32_t start, uint32_t end, uint32_
 
 static void discovery_listen(radio_sm_t *sm, unsigned index, uint32_t now)
 {
+#if CONFIG_P25_EVENTS
+	if (p25_events_active())
+		return;
+#endif
 	if (sm->discovery_exit || sm->view.discovery_listening)
 		return;
 	p25_discovery_site_t site;
@@ -11496,6 +11505,10 @@ static void discovery_tick(radio_sm_t *sm, uint32_t now)
 	p25_discovery_status_t st;
 	p25_discovery_status(&st);
 	if (!st.scanning) return; // still RX-only until explicit exit
+#if CONFIG_P25_EVENTS
+	if (p25_events_active())
+		p25_events_tick(now);
+#endif
 	if (!sm->discovery_open) {
 		if (now - sm->discovery_since < 50u) return;
 		if (!p25_discovery_open()) { p25_discovery_fail(); changed(sm); return; }
@@ -11503,6 +11516,10 @@ static void discovery_tick(radio_sm_t *sm, uint32_t now)
 		sm->discovery_since = now;
 		return;
 	}
+#if CONFIG_P25_EVENTS
+	if (p25_events_active())
+		return;
+#endif
 	uint32_t dwell = p25_discovery_signal() ? 4000u : 200u;
 	if (now - sm->discovery_since < dwell) return;
 	radio_status_t rx_status = {0};
@@ -12012,6 +12029,10 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 		return;
 	}
 	if (req->type == RREQ_P25_DISCOVERY) {
+#if CONFIG_P25_EVENTS
+		if (!req->arg && req->arg2 == P25_EVENTS_STOP && !p25_events_active())
+			return;
+#endif
 		if (req->arg) discovery_enter(sm, req->arg, req->arg2, now_ms);
 		else if (sm->discovery_held) {
 			if (sm->ptt) {

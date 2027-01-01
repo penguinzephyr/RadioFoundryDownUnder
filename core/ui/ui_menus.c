@@ -19,6 +19,9 @@
 #include "codeplug/codeplug.h"
 #include "codeplug/codeplug_modes.h"
 #include "codeplug/codeplug_tag.h"
+#if CONFIG_P25_EVENTS
+#include "codeplug/codeplug_records.h"
+#endif
 #if CONFIG_P25
 #include "p25/p25_codeplug.h"
 #if CONFIG_BENCH_DIAG
@@ -110,7 +113,7 @@ static bool hub_has_last(void)
 }
 
 // Keep numbers fixed even when a feature or the whole submenu is unavailable.
-enum { CUSTOM_PAGER_RX = 1, CUSTOM_P25 = 2, CUSTOM_PAGER_TX = 3, CUSTOM_WATERFALL = 4, CUSTOM_ACARS = 5, CUSTOM_SYSTEM_STATS = 6, CUSTOM_SMARTSCAN = 7, CUSTOM_P25_ROAM = 8 };
+enum { CUSTOM_PAGER_RX = 1, CUSTOM_P25 = 2, CUSTOM_PAGER_TX = 3, CUSTOM_WATERFALL = 4, CUSTOM_ACARS = 5, CUSTOM_SYSTEM_STATS = 6, CUSTOM_SMARTSCAN = 7, CUSTOM_P25_ROAM = 8, CUSTOM_P25_EVENTS = 9 };
 
 static bool custom_tool_shown(uint16_t slot)
 {
@@ -122,6 +125,9 @@ static bool custom_tool_shown(uint16_t slot)
 		       board.baseband->rx_channels == 1;
 #endif
 #if defined(CONFIG_P25_DISCOVERY) && CONFIG_P25_DISCOVERY
+#if CONFIG_P25_EVENTS
+	case CUSTOM_P25_EVENTS:
+#endif
 	case CUSTOM_P25_ROAM:
 	case CUSTOM_P25:
 		return board.air != NULL && (ui_svc_features() & UI_FEAT_P25) != 0;
@@ -148,14 +154,14 @@ static bool custom_tool_shown(uint16_t slot)
 static uint16_t custom_count(void)
 {
 	uint16_t n = 0;
-	for (uint16_t slot = 1; slot <= CUSTOM_P25_ROAM; ++slot)
+	for (uint16_t slot = 1; slot <= CUSTOM_P25_EVENTS; ++slot)
 		if (custom_tool_shown(slot)) ++n;
 	return n;
 }
 
 static uint16_t custom_row(uint16_t row)
 {
-	for (uint16_t slot = 1; slot <= CUSTOM_P25_ROAM; ++slot)
+	for (uint16_t slot = 1; slot <= CUSTOM_P25_EVENTS; ++slot)
 		if (custom_tool_shown(slot) && row-- == 0) return slot;
 	return 0;
 }
@@ -7564,6 +7570,473 @@ static const ui_scr_def_t disc_screen = {
 };
 #endif
 
+#if CONFIG_P25_EVENTS
+enum { EVENTS_START, EVENTS_PICK, EVENTS_FREQ, EVENTS_MENU_ROWS };
+enum { EVENT_FILTER_ALL, EVENT_FILTER_VOICE, EVENT_FILTER_SYSTEM, EVENT_FILTER_COUNT };
+static uint32_t events_hz;
+static char events_site_name[CODEPLUG_NAME_LEN + 1];
+static char events_digits[11];
+static uint8_t events_digits_len, events_system, events_filter;
+static unsigned events_focus;
+static bool events_edit, events_detail_open;
+static uint32_t events_started_ms;
+static p25_event_t events_selected;
+
+static void events_text(const font_t *font, int x, int y, int width, const char *text, color_t color)
+{
+	char fit[48];
+	gfx_text_fit(font, text, width, fit, sizeof fit);
+	gfx_text(font, x, y, fit, color);
+}
+
+static const char *events_kind(const p25_event_t *e)
+{
+	switch (e->kind) {
+	case P25_EVENT_GROUP: return TR(EVENTS_GROUP_GRANT, "Group voice grant");
+	case P25_EVENT_UNIT: return TR(EVENTS_UNIT_GRANT, "Private voice grant");
+	case P25_EVENT_AFF:
+		return e->code == P25_RV_ACCEPT ? TR(EVENTS_AFF_OK, "Affiliation accepted") :
+			TR(EVENTS_AFF_RSP, "Affiliation response");
+	case P25_EVENT_REG:
+		return e->code == P25_RV_ACCEPT ? TR(EVENTS_REG_OK, "Registration accepted") :
+			TR(EVENTS_REG_RSP, "Registration response");
+	case P25_EVENT_QUEUED: return TR(EVENTS_QUEUED, "Request queued");
+	case P25_EVENT_DENIED: return TR(EVENTS_DENIED, "Request denied");
+	case P25_EVENT_DEREG: return TR(EVENTS_DEREG, "Deregistration acknowledged");
+	case P25_EVENT_SITE: return TR(EVENTS_SITE, "Site status");
+	default: return TR(EVENTS_NEIGHBOR, "Neighbor site");
+	}
+}
+
+static void events_unit(sbuf_t *b, uint32_t id)
+{
+	const char *name = ui_p25_contact_name(id, false);
+	if (*name) {
+		sb_str(b, name);
+		return;
+	}
+	sb_str(b, TR(EVENTS_UNIT, "Unit"));
+	sb_chr(b, ' ');
+	sb_u32(b, id, 1);
+}
+
+static void events_description(sbuf_t *b, const p25_event_t *e)
+{
+	if (e->kind == P25_EVENT_SITE || e->kind == P25_EVENT_NEIGHBOR) {
+		sb_str(b, TR(DISC_RFSS, "RFSS"));
+		sb_chr(b, ' ');
+		sb_u32(b, e->src, 1);
+		sb_chr(b, '-');
+		sb_u32(b, e->dst, 1);
+		return;
+	}
+	if (e->kind == P25_EVENT_UNIT) {
+		events_unit(b, e->dst);
+		return;
+	}
+	if (e->kind != P25_EVENT_GROUP && e->src) {
+		events_unit(b, e->src);
+		if (e->tg)
+			sb_str(b, " / ");
+	}
+	if (e->tg) {
+		const char *name = ui_p25_contact_name(e->tg, true);
+		if (*name) sb_str(b, name);
+		else {
+			sb_str(b, "TG ");
+			sb_u32(b, e->tg, 1);
+		}
+	}
+}
+
+static bool events_visible(const p25_event_t *e)
+{
+	bool voice = e->kind == P25_EVENT_GROUP || e->kind == P25_EVENT_UNIT;
+	return events_filter == EVENT_FILTER_ALL || (events_filter == EVENT_FILTER_VOICE ? voice : !voice);
+}
+
+static unsigned events_feed_count(void)
+{
+	unsigned count = 0;
+	p25_event_t e;
+	for (unsigned i = 0; i < P25_EVENTS_DEPTH && radio_events_row(i, &e); i++)
+		count += events_visible(&e);
+	return count;
+}
+
+static bool events_feed_row(unsigned index, p25_event_t *out)
+{
+	for (unsigned i = 0; i < P25_EVENTS_DEPTH && radio_events_row(i, out); i++)
+		if (events_visible(out) && index-- == 0)
+			return true;
+	return false;
+}
+
+static int events_line(int y, const char *text, color_t color)
+{
+	const font_t *f = ui_layout.tiny;
+	if (y + f->h <= ui_layout.hint_y)
+		events_text(f, 7, y, gfx_width() - 14, text, color);
+	return y + f->h + 3;
+}
+
+static void events_draw_detail(int y, char *line, size_t cap)
+{
+	const p25_event_t *e = &events_selected;
+	sbuf_t b;
+	y = events_line(y, events_kind(e), ui_col.rx);
+	sb_init(&b, line, cap);
+	events_description(&b, e);
+	y = events_line(y, line, ui_col.fg);
+	if (e->tg || e->src) {
+		sb_init(&b, line, cap);
+		if (e->tg) { sb_str(&b, "TG "); sb_u32(&b, e->tg, 1); }
+		if (e->src && e->kind < P25_EVENT_SITE) {
+			if (e->tg) sb_str(&b, " / ");
+			sb_str(&b, "ID ");
+			sb_u32(&b, e->src, 1);
+		}
+		y = events_line(y, line, ui_col.dim);
+	}
+	if (e->channel) {
+		sb_init(&b, line, cap);
+		sb_str(&b, TR(EVENTS_CHANNEL, "Channel"));
+		sb_chr(&b, ' ');
+		sb_u32(&b, e->channel >> 12, 1);
+		sb_chr(&b, '-');
+		sb_u32(&b, e->channel & 0xfffu, 1);
+		if (e->hz) { sb_str(&b, " / "); sb_freq(&b, e->hz); }
+		y = events_line(y, line, ui_col.fg);
+		if (e->slot != UINT8_MAX) {
+			sb_init(&b, line, cap);
+			sb_str(&b, TR(EVENTS_SLOT, "Slot"));
+			sb_chr(&b, ' ');
+			sb_u32(&b, e->slot + 1u, 1);
+			y = events_line(y, line, ui_col.dim);
+		}
+	}
+	if (e->kind == P25_EVENT_AFF || e->kind == P25_EVENT_REG ||
+	    e->kind == P25_EVENT_QUEUED || e->kind == P25_EVENT_DENIED) {
+		sb_init(&b, line, cap);
+		sb_str(&b, TR(EVENTS_RESPONSE, "Response code"));
+		sb_chr(&b, ' ');
+		sb_u32(&b, e->code, 1);
+		if (e->kind == P25_EVENT_QUEUED || e->kind == P25_EVENT_DENIED) {
+			sb_str(&b, " / ");
+			sb_str(&b, TR(EVENTS_SERVICE, "Service"));
+			sb_chr(&b, ' ');
+			sb_u32(&b, e->dst, 1);
+		}
+		events_line(y, line, ui_col.dim);
+	}
+}
+
+static void events_draw_feed(void)
+{
+	p25_events_status_t st;
+	radio_events_status(&st);
+	gfx_clear(ui_col.bg);
+	int y = ui_draw_p25_events_top(ui_view(), &ui_st, st.locked) + 4;
+	char line[60];
+	if (events_detail_open) {
+		events_draw_detail(y, line, sizeof line);
+		ui_draw_hint(TR(EVENTS_BACK, "Back"), false);
+		return;
+	}
+	const font_t *f = ui_layout.tiny;
+	const char *name = events_site_name;
+	if (st.identity && st.wacn != UINT32_MAX) {
+		const char *known = ui_p25_site_label(st.wacn, st.sysid, st.rfss, st.site);
+		if (*known)
+			name = known;
+	}
+	const bool unavailable = !st.active && (st.failed || ui_st.now_ms - events_started_ms >= 1000u);
+	const char *state = unavailable ? TR(EVENTS_UNAVAILABLE, "Receiver unavailable") :
+		st.locked ? TR(EVENTS_LOCKED, "Locked") : TR(EVENTS_WAIT, "Waiting for control");
+	y = events_line(y, *name ? name : state, st.locked ? ui_col.rx : ui_col.fg);
+	sbuf_t b;
+	sb_init(&b, line, sizeof line);
+	sb_freq(&b, events_hz);
+	if (st.identity) {
+		sb_str(&b, "  /  ");
+		sb_u32(&b, st.rfss, 1);
+		sb_chr(&b, '-');
+		sb_u32(&b, st.site, 1);
+	}
+	y = events_line(y, line, ui_col.dim);
+	if (*name && !st.locked)
+		y = events_line(y, state, ui_col.dim);
+	if (st.locked) {
+		sb_init(&b, line, sizeof line);
+		sb_u32(&b, st.rate, 1);
+		sb_str(&b, " TSBK/s");
+		if (st.rssi) { sb_str(&b, "  /  "); sb_i32(&b, st.rssi); sb_str(&b, " dBm"); }
+		y = events_line(y, line, ui_col.dim);
+	}
+	gfx_hline(6, y, gfx_width() - 12, ui_col.line);
+	y += 4;
+	unsigned count = unavailable ? 0 : events_feed_count();
+	if (!count && !unavailable)
+		events_line(y, TR(EVENTS_EMPTY, "No matching events"), ui_col.dim);
+	unsigned row_height = 2 * f->h + 5;
+	unsigned visible = y < ui_layout.hint_y ? (ui_layout.hint_y - y) / row_height : 0;
+	unsigned first = visible && events_focus >= visible ? events_focus - visible + 1u : 0;
+	p25_event_t e;
+	for (unsigned i = first; i < count && i - first < visible && events_feed_row(i, &e); i++) {
+		if (i == events_focus)
+			gfx_round_fill(4, y, gfx_width() - 8, row_height - 1, ui_col.hint_bg);
+		sb_init(&b, line, sizeof line);
+		uint32_t age_ms = ui_st.now_ms - e.ms;
+		sb_age_short(&b, age_ms <= INT32_MAX ? age_ms : 0);
+		int age = gfx_text_width(f, line);
+		gfx_text(f, gfx_width() - age - 8, y + 1, line, ui_col.dim);
+		events_text(f, 8, y + 1, gfx_width() - age - 20, events_kind(&e), ui_col.rx);
+		sb_init(&b, line, sizeof line);
+		events_description(&b, &e);
+		events_text(f, 8, y + f->h + 2, gfx_width() - 16, line, ui_col.fg);
+		y += row_height;
+	}
+	ui_draw_hint(TR(EVENTS_HINT, "OK view  # filter  Back"), false);
+}
+
+static bool events_feed_key(const input_event_t *ev)
+{
+	if (ev->gesture != GESTURE_PRESS)
+		return false;
+	switch (ev->action) {
+	case ACT_BACK:
+		if (!events_detail_open) return false;
+		events_detail_open = false;
+		break;
+	case ACT_SELECT:
+		if (!events_detail_open)
+			events_detail_open = events_feed_row(events_focus, &events_selected);
+		break;
+	case ACT_NAV_UP:
+		if (!events_detail_open && events_focus) events_focus--;
+		break;
+	case ACT_NAV_DOWN:
+		if (!events_detail_open && events_focus + 1u < events_feed_count()) events_focus++;
+		break;
+	case ACT_CONTEXT:
+		if (!events_detail_open) {
+			events_filter = (events_filter + 1u) % EVENT_FILTER_COUNT;
+			events_focus = 0;
+			ui_toast(events_filter == EVENT_FILTER_ALL ? TR(EVENTS_FILTER_ALL, "All events") :
+				events_filter == EVENT_FILTER_VOICE ? TR(EVENTS_FILTER_VOICE, "Voice grants") :
+				TR(EVENTS_FILTER_SYSTEM, "System events"));
+		}
+		break;
+	default:
+		return false;
+	}
+	ui_dirty();
+	return true;
+}
+
+static void events_feed_enter(void)
+{
+	events_focus = events_filter = 0;
+	events_detail_open = false;
+	events_started_ms = ui_st.now_ms;
+	radio_req_discovery((int32_t)events_hz, P25_EVENTS_SINGLE_FREQUENCY);
+}
+
+static void events_feed_leave(void) { radio_req_discovery(0, P25_EVENTS_STOP); }
+
+static bool events_system_at(uint16_t row, uint8_t *number, codeplug_system_t *system)
+{
+	uint8_t buf[CODEPLUG_SYS_HDR];
+	for (uint8_t i = 0; i < CODEPLUG_SYSTEMS_RUN; i++) {
+		if (codeplug_system(i, system, buf, 0) >= 0 && system->type == CODEPLUG_SYSTYPE_P25_TRUNK &&
+		    row-- == 0) { *number = i; return true; }
+	}
+	return false;
+}
+
+static uint16_t events_system_count(void)
+{
+	uint16_t count = 0;
+	uint8_t id;
+	codeplug_system_t system;
+	while (events_system_at(count, &id, &system)) count++;
+	return count;
+}
+
+static void events_system_item(uint16_t i, ui_item_t *it)
+{
+	uint8_t id;
+	codeplug_system_t system;
+	if (events_system_at(i, &id, &system))
+		str_copy(it->label, sizeof it->label, system.name);
+}
+
+static void events_system_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	codeplug_system_t system;
+	if (events_system_at(i, &events_system, &system))
+		ui_push(SCR_P25_EVENTS_SITES, 0);
+}
+
+static unsigned events_control(uint16_t row, p25_follow_cc_t *out)
+{
+	codeplug_kv_cursor_t cursor;
+	codeplug_sys_entry_t entry;
+	uint8_t body[10];
+	unsigned count = 0;
+	codeplug_sys_entries_begin(&cursor);
+	while (codeplug_sys_entries_next(&cursor, events_system, &entry, body, sizeof body) >= 0) {
+		if (entry.cls != CODEPLUG_ENTRY_CHANNEL || !(entry.flags & CODEPLUG_ENTRY_CONTROL))
+			continue;
+		p25_follow_cc_t cc;
+		p25_ctl_decode(body, entry.len, &cc);
+		if (!cc.hz)
+			continue;
+		if (count == row && out) {
+			*out = cc;
+			out->site = entry.group;
+			return 1;
+		}
+		count++;
+	}
+	return out ? 0 : count;
+}
+
+static void events_site_label(uint8_t group, char *label, size_t len)
+{
+	codeplug_kv_cursor_t cursor;
+	codeplug_sys_entry_t entry;
+	char body[2 + CODEPLUG_NAME_LEN + 1] = {0};
+	label[0] = 0;
+	codeplug_sys_entries_begin(&cursor);
+	while (codeplug_sys_entries_next(&cursor, events_system, &entry, (uint8_t *)body, sizeof body - 1) >= 0) {
+		if (entry.cls != CODEPLUG_ENTRY_SITE || entry.group != group || entry.len < 2)
+			continue;
+		if (entry.len > 2 && body[2] && (uint8_t)body[2] != UINT8_MAX) {
+			unsigned n = 2;
+			while (n < sizeof body - 1 && n < entry.len && body[n] && (uint8_t)body[n] != UINT8_MAX) n++;
+			body[n] = 0;
+			str_copy(label, len, body + 2);
+		} else {
+			sbuf_t b;
+			sb_init(&b, label, len);
+			sb_u32(&b, (uint8_t)body[0], 1);
+			sb_chr(&b, '-');
+			sb_u32(&b, (uint8_t)body[1], 1);
+		}
+		return;
+	}
+}
+
+static uint16_t events_site_count(void) { return (uint16_t)events_control(0, NULL); }
+
+static void events_site_item(uint16_t i, ui_item_t *it)
+{
+	p25_follow_cc_t cc;
+	if (!events_control(i, &cc)) return;
+	events_site_label(cc.site, it->label, sizeof it->label);
+	if (!it->label[0])
+		str_copy(it->label, sizeof it->label, TR(EVENTS_CONTROL, "Control channel"));
+	sbuf_t b;
+	sb_init(&b, it->value, sizeof it->value);
+	sb_freq(&b, cc.hz);
+}
+
+static void events_site_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	p25_follow_cc_t cc;
+	if (events_control(i, &cc)) {
+		events_hz = cc.hz;
+		events_site_label(cc.site, events_site_name, sizeof events_site_name);
+		ui_pop();
+		ui_pop();
+	}
+}
+
+static uint16_t events_menu_count(void) { return EVENTS_MENU_ROWS; }
+
+static void events_menu_item(uint16_t i, ui_item_t *it)
+{
+	static const tr_id_t labels[] = {
+		TRN(EVENTS_START_LABEL, "Start monitoring"), TRN(EVENTS_PICK_LABEL, "Choose codeplug site"),
+		TRN(EVENTS_FREQ_LABEL, "Enter frequency"),
+	};
+	str_copy(it->label, sizeof it->label, tr(labels[i]));
+	if (i == EVENTS_FREQ && events_edit) {
+		str_copy(it->value, sizeof it->value, events_digits);
+		it->flags |= UI_ITEM_EDIT;
+	} else if (i == EVENTS_PICK && *events_site_name) {
+		str_copy(it->value, sizeof it->value, events_site_name);
+	} else if (events_hz && i != EVENTS_PICK) {
+		sbuf_t b;
+		sb_init(&b, it->value, sizeof it->value);
+		sb_freq(&b, events_hz);
+	}
+}
+
+static void events_menu_select(uint16_t i, bool hold)
+{
+	(void)hold;
+	switch (i) {
+	case EVENTS_START:
+		if (events_hz) ui_push(SCR_P25_EVENTS_FEED, 0);
+		else ui_toast(TR(EVENTS_SELECT_SOURCE, "Choose a site or frequency"));
+		break;
+	case EVENTS_PICK:
+		if (events_system_count()) ui_push(SCR_P25_EVENTS_SYSTEMS, 0);
+		else ui_toast(TR(EVENTS_NO_SYSTEMS, "No codeplug P25 systems"));
+		break;
+	case EVENTS_FREQ:
+		events_edit = true;
+		events_digits_len = 0;
+		events_digits[0] = 0;
+		break;
+	}
+}
+
+static bool events_menu_key(const input_event_t *ev)
+{
+	if (!events_edit || ev->gesture != GESTURE_PRESS)
+		return false;
+	if (ev->action >= ACT_DIGIT_0 && ev->action <= ACT_DIGIT_9) {
+		ui_freq_entry_digit(events_digits, &events_digits_len, (char)('0' + ev->action - ACT_DIGIT_0));
+	} else if (ev->action == ACT_BACK) {
+		if (events_digits_len) events_digits[--events_digits_len] = 0;
+		else events_edit = false;
+	} else if (ev->action == ACT_SELECT) {
+		uint32_t hz = ui_freq_entry_hz(events_digits, events_digits_len);
+		if (hz && hz <= INT32_MAX && board_in_band(hz, false) && !radio_listen_band(hz)) {
+			events_hz = hz;
+			events_site_name[0] = 0;
+			events_edit = false;
+		} else {
+			ui_toast(TR(EVENTS_INVALID_FREQ, "Frequency unavailable"));
+		}
+	}
+	ui_dirty();
+	return true;
+}
+
+static const ui_scr_def_t events_menu_screen = {
+	.name = "p25-events", .flags = SF_LIST | SF_FIELD, .prefix = TRN(EVENTS_TITLE, "P25 Events"),
+	.count = events_menu_count, .item = events_menu_item, .select = events_menu_select, .key = events_menu_key,
+};
+static const ui_scr_def_t events_system_screen = {
+	.name = "p25-events-systems", .flags = SF_LIST, .prefix = TRN(EVENTS_SYSTEMS, "P25 systems"),
+	.count = events_system_count, .item = events_system_item, .select = events_system_select,
+};
+static const ui_scr_def_t events_site_screen = {
+	.name = "p25-events-sites", .flags = SF_LIST, .prefix = TRN(EVENTS_SITES, "Control channels"),
+	.count = events_site_count, .item = events_site_item, .select = events_site_select,
+};
+static const ui_scr_def_t events_feed_screen = {
+	.name = "p25-events-feed", .draw = events_draw_feed, .key = events_feed_key,
+	.enter = events_feed_enter, .leave = events_feed_leave,
+};
+#endif
+
 #if CONFIG_POCSAG
 // The radio task owns the receive session until Receive only is switched off.
 static uint32_t pager_hz = PAGER_DEFAULT_HZ, pager_baud = PAGER_DEFAULT_BAUD;
@@ -8750,6 +9223,11 @@ static void custom_item(uint16_t row, ui_item_t *it)
 	}
 #endif
 #if defined(CONFIG_P25_DISCOVERY) && CONFIG_P25_DISCOVERY
+#if CONFIG_P25_EVENTS
+	case CUSTOM_P25_EVENTS:
+		str_copy(it->label, sizeof it->label, TR(EVENTS_TITLE, "P25 Events"));
+		break;
+#endif
 	case CUSTOM_P25_ROAM:
 		str_copy(it->label, sizeof it->label, TR(ROAM_TITLE, "P25T Roam"));
 		break;
@@ -8802,6 +9280,9 @@ static void custom_select(uint16_t row, bool hold)
 	case CUSTOM_PAGER_RX: ui_push(SCR_PAGER, 0); break;
 #endif
 #if defined(CONFIG_P25_DISCOVERY) && CONFIG_P25_DISCOVERY
+#if CONFIG_P25_EVENTS
+	case CUSTOM_P25_EVENTS: ui_push(SCR_P25_EVENTS, 0); break;
+#endif
 	case CUSTOM_P25_ROAM: ui_push(SCR_P25_ROAM, 0); break;
 	case CUSTOM_P25: ui_push(SCR_P25_DISCOVERY, 0); break;
 #endif
@@ -10632,6 +11113,12 @@ static const ui_scr_def_t cpf_screen = {
 const ui_scr_def_t *const ui_scr[SCR_COUNT] = {
 #if CONFIG_P25_DISCOVERY
 	[SCR_P25_DISCOVERY] = &disc_screen,
+#if CONFIG_P25_EVENTS
+	[SCR_P25_EVENTS] = &events_menu_screen,
+	[SCR_P25_EVENTS_SYSTEMS] = &events_system_screen,
+	[SCR_P25_EVENTS_SITES] = &events_site_screen,
+	[SCR_P25_EVENTS_FEED] = &events_feed_screen,
+#endif
 	[SCR_P25_ROAM] = &p25_roam_screen,
 	[SCR_P25_ROAM_NEIGHBORS] = &p25_roam_neighbors_screen,
 	[SCR_P25_ROAM_HISTORY] = &p25_roam_history_screen,

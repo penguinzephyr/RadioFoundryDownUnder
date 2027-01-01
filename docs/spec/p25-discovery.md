@@ -43,3 +43,21 @@ A capacity counter reports discarded results/details. No codeplug or flash write
 Host tests: `radioCoreTestDiscovery` uses a synthetic P25 site and verifies identity, plans, neighbors, secondary
 channels, single-sweep completion, empty frequencies, refusal on invalid range or lack of provider and no RF keying
 or registration even when PTT/bench requests or voice grants arrive. `uiFlowTestDiscovery` exercises the menu.
+
+## P25 Events
+
+`CONFIG_P25_EVENTS` uses the discovery receiver on one outbound control
+frequency. The monitor has no transmit callbacks and never enters the voice
+follower. Closing the feed releases the receiver and restores the original
+channel. The screen shows the detected site, block rate, and signal strength
+when the receiver reports one.
+
+The 12-entry in-memory feed accepts CRC-valid, unprotected group and private
+voice grants and updates, registration and affiliation responses, deregistration
+acknowledgements, queued and denied responses, and site and neighbor status.
+The deregistration row indicates that an outbound acknowledgement was heard.
+The row does not identify its unit. Repeated events within two seconds update
+their entry. Grant frequencies and TDMA slots are available after the receiver
+has learned the relevant channel identifier. The monitor observes the site's
+outbound responses and grants; subscriber requests are sent on the inbound
+frequency.
