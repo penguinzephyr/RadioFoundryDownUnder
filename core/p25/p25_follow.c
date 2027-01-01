@@ -1518,6 +1518,11 @@ void p25_follow_slot(p25_follow_t *f, uint8_t ev, uint32_t src, uint32_t now)
 		count(&f->view.wrong_call);
 		leave(f, LEAVE_WRONG, now);
 		break;
+#if CONFIG_P25_ALIAS
+	case P25_FOLLOW_SLOT_ALIAS_DONE:
+		leave(f, LEAVE_TERM, now);
+		break;
+#endif
 	case P25_FOLLOW_SLOT_END:
 	case P25_FOLLOW_SLOT_FREE:
 		over_end(f, ev == P25_FOLLOW_SLOT_FREE, now);

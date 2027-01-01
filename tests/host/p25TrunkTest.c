@@ -3586,8 +3586,34 @@ static void testFollowReview(void)
 	}
 }
 
+static void testAliasRelease(void)
+{
+	static const p25_follow_cc_t cc[] = { { .hz = HZ_CC1, .site = 3 } };
+	static p25_follow_t f;
+	const p25_follow_cfg_t cfg = { .wacn = WACN, .sysid = SYSID, .nac = NAC, .hold_ms = 1000,
+		.flags = P25_FOLLOW_ALL_GROUPS, .ncc = 1, .cc = cc, .phase2 = true };
+	uint8_t b[P25_TSBK_BYTES];
+
+	now_ms = 1000;
+	ntunes = 0;
+	p25_follow_begin(&f, &cfg, &fhooks, NULL, now_ms);
+	retune(&f);
+	mk_net(b, WACN, SYSID);
+	p25_follow_tsbk(&f, b, NAC, now_ms);
+	mk_iden(b, P25_OP_IDEN_UP_TDMA, 2, 3, 769006250, 100);
+	p25_follow_tsbk(&f, b, NAC, now_ms);
+	mk_grant(b, P25_OP_GRP_V_GRANT, 0, 0x2003, 200, 4321);
+	p25_follow_tsbk(&f, b, NAC, now_ms);
+	retune(&f);
+	CHECK(view(&f).state == P25_FOLLOW_VOICE, "following a Phase 2 grant");
+	p25_follow_slot(&f, P25_FOLLOW_SLOT_ALIAS_DONE, 0, now_ms);
+	retune(&f);
+	CHECK(view(&f).state != P25_FOLLOW_VOICE, "alias capture releases the voice slot immediately");
+}
+
 int main(void)
 {
+	testAliasRelease();
 	pulse_init();
 	testExplicitStatus();
 	testLayouts();

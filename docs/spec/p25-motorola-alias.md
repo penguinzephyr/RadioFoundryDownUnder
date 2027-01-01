@@ -8,8 +8,11 @@ CRC-validated slot signaling. The receiver checks fragment sequencing, length, a
 printable text, and the source and group of the clear call. The displayed text is limited to
 14 characters.
 
-The receiver drops unfinished aliases at unkey and follows its normal voice-channel release timing.
-A completed alias remains visible on P25T Home until a new call or receiver session replaces it.
+The saved P25 talker alias setting defaults to off. With the setting on, audio still ends
+at unkey. The follower returns to the control channel when a matching alias has been
+validated or when 360 ms has passed after unkey, whichever happens first.
+A new call replaces the previous talker context. The last completed alias remains visible on
+P25T Home after returning to the control channel until a new call or receiver session replaces it.
 
 ## Provenance
 

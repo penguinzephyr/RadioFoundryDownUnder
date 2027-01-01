@@ -3277,7 +3277,7 @@ static int check_p25_compact_home(void)
 	sim_reset(sim_geom_find("158x127"), SIM_MAP_K);
 	if (!sim_run("p25t:2 p25site:ABC,253,247,ABCDE,123 expect:shows=RX expect:hides=RX_only "
 		     "expect:shows=253-247 expect:shows=Control_channel "
-		     "p25t:3,201 p25rx:9991234,201 expect:shows=On_air expect:shows=Main_Ops "
+		     "p25t:3,201 p25rx:9991234,201 expect:shows=On_air expect:shows=Main_Ops expect:shows=DB_Unit "
 		     "expect:hides=Last_heard wait:100 p25rxend p25t:2 "
 		     "expect:shows=Last_heard expect:shows=Main_Ops expect:hides=On_air "
 		     "p25t:1 expect:shows=Finding_system expect:shows=Last_heard expect:hides=253-247 expect:hides=dBm "
@@ -3298,7 +3298,7 @@ static int check_p25_home_layouts(void)
 	if (!sim_run(setup, err, sizeof err) ||
 	    !sim_run("expect:shows=Heard_NAC expect:hides=Detected_site", err, sizeof err) ||
 	    !sim_run("ok 7 2 up up expect:shows=Classic ok back back back", err, sizeof err) ||
-	    !sim_run("expect:screen=home expect:shows=Cabbage_Tree_Mtn expect:hides=Detected_site expect:shows=Main_Ops expect:shows=On_air expect:hides=Q1ABC",
+	    !sim_run("expect:screen=home expect:shows=Cabbage_Tree_Mtn expect:hides=Detected_site expect:shows=Main_Ops expect:shows=On_air expect:shows=DB_Unit",
 		     err, sizeof err) ||
 	    !sim_run("p25rxend wait:40000 p25rx:9991234,1999 p25rxend wait:8000 p25rx:9991234,8 p25rxend "
 		     "p25t:2,201 p25site:ABC,253,247,ABCDE,123 wait:17000 expect:shows=Last_heard expect:shows=ago "
@@ -3307,7 +3307,7 @@ static int check_p25_home_layouts(void)
 		     err, sizeof err) ||
 	    !sim_run("ok 7 2 up up ok back back back reboot", err, sizeof err) ||
 	    !sim_run(setup, err, sizeof err) ||
-	    !sim_run("expect:shows=Cabbage_Tree_Mtn expect:hides=Detected_site expect:shows=Voice_channel expect:shows=On_air expect:hides=TSBK/s",
+	    !sim_run("expect:shows=Cabbage_Tree_Mtn expect:hides=Detected_site expect:shows=Voice_channel expect:shows=On_air expect:shows=DB_Unit expect:hides=TSBK/s",
 		     err, sizeof err) ||
 	    ui_svc_setting_get(UI_SET_P25_HOME_LAYOUT) != UI_P25_HOME_SITE ||
 	    !sim_run("p25site:ABC,253,247,ABCDE,124 expect:shows=Detected_site expect:hides=Cabbage_Tree_Mtn", err, sizeof err) ||
@@ -3322,6 +3322,20 @@ static int check_p25_home_layouts(void)
 	if (!sim_run("p25t:3,201 p25rx:9991234,201 p25rxend p25t:2 p25alias:SAMPLE "
 		     "expect:screen=home expect:shows=SAMPLE expect:shows=Last_heard", err, sizeof err)) {
 		printf("FAIL P25 talker ID after unkey: %s\n", err);
+		return 1;
+	}
+	sim_reset(geom, SIM_MAP_K);
+	if (!sim_run("ok 7 2 up up ok back back back p25t:3,201 p25rx:9991234,201 "
+		     "expect:shows=On_air expect:shows=Main_Ops expect:shows=DB_Unit "
+		     "p25alias:OTANAME expect:shows=OTANAME expect:hides=DB_Unit",
+		     err, sizeof err)) {
+		printf("FAIL P25T on-air talker lookup: %s\n", err);
+		return 1;
+	}
+	sim_reset(geom, SIM_MAP_K);
+	if (!sim_run("ok 7 2 up up ok back back back p25t:3,201 p25rx:7654321,201 expect:shows=7654321",
+		     err, sizeof err)) {
+		printf("FAIL P25T on-air numeric ID: %s\n", err);
 		return 1;
 	}
 #endif

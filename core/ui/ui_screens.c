@@ -3396,6 +3396,40 @@ static void p25_home_history_row(const radio_p25_heard_t *call, uint32_t elapsed
 	}
 }
 
+static bool __attribute__((noinline)) p25_home_talker(const radio_p25_view_t *p, int x, int y, int room)
+{
+#if CONFIG_P25_ALIAS
+	if (p->talker_alias[0]) {
+		p25_home_text(ui_layout.tiny, x, y, room, p->talker_alias, ui_col.fg);
+		return true;
+	}
+#endif
+	if (!p->src)
+		return false;
+#if CONFIG_DMR
+	// An ID database lookup reads flash. Keep the current talker across redraws.
+	static uint32_t last_id, last_serial;
+	static char name[DMR_IDDB_TEXT_MAX + 1];
+	uint32_t serial = dmr_iddb_serial();
+	if (p->src != last_id || serial != last_serial) {
+		last_id = p->src;
+		last_serial = serial;
+		if (!dmr_iddb_lookup(last_id, name, sizeof name))
+			name[0] = 0;
+	}
+	if (*name) {
+		p25_home_text(ui_layout.tiny, x, y, room, name, ui_col.fg);
+		return true;
+	}
+#endif
+	char id[12];
+	sbuf_t b;
+	sb_init(&b, id, sizeof id);
+	sb_u32(&b, p->src, 1);
+	p25_home_text(ui_layout.tiny, x, y, room, id, ui_col.fg);
+	return true;
+}
+
 static void __attribute__((noinline)) p25_home_calls(const radio_view_t *v, const ui_state_t *s, int y, int height,
 						    int width, color_t panel, bool featured)
 {
@@ -3414,6 +3448,8 @@ static void __attribute__((noinline)) p25_home_calls(const radio_view_t *v, cons
 		y += L->tiny->h + 1;
 		p25_home_text(font, x, y, room, name, ui_col.fg);
 		y += font->h + 3;
+		if (y + L->tiny->h <= bottom && p25_home_talker(&v->p25, x, y, room))
+			y += L->tiny->h + 2;
 		gfx_hline(x, y, room, ui_col.line);
 		y += 3;
 	} else if (v->state == RS_RX && (v->p25.flags & RADIO_P25_RX)) {
@@ -3424,7 +3460,7 @@ static void __attribute__((noinline)) p25_home_calls(const radio_view_t *v, cons
 		y += L->tiny->h + 2;
 	}
 #if CONFIG_P25_ALIAS
-	if (v->p25.talker_alias[0] && y + L->tiny->h <= bottom) {
+	if (!live && v->p25.talker_alias[0] && y + L->tiny->h <= bottom) {
 		p25_home_text(L->tiny, x, y, room, v->p25.talker_alias, ui_col.fg);
 		y += L->tiny->h + 2;
 	}
@@ -3527,6 +3563,9 @@ static void __attribute__((noinline)) draw_p25_home(const radio_view_t *v, const
 			const char *name = p25_home_history_name(v, live, fallback);
 			p25_home_text(L->tiny, 8, call_y, width - 16, TR(HOME_P25_ON_AIR, "On air"), ui_col.rx);
 			p25_home_text(title, 8, call_y + L->tiny->h + 1, width - 16, name, ui_col.fg);
+			int talker_y = call_y + L->tiny->h + title->h + 3;
+			if (talker_y + L->tiny->h <= bottom - L->tiny->h - 6)
+				p25_home_talker(p, 8, talker_y, width - 16);
 		} else if (v->state == RS_RX && (p->flags & RADIO_P25_RX)) {
 			const char *notice = p->flags & RADIO_P25_ENC ? TR(CALL_WHY_ENCRYPTED, "Encrypted: not played") :
 				p->flags & RADIO_P25_PLAYED ? TR(STATE_RECEIVING, "Receiving") :
@@ -3544,7 +3583,7 @@ static void __attribute__((noinline)) draw_p25_home(const radio_view_t *v, const
 			p25_home_text(L->tiny, 8 + label_width, call_y, room - label_width, name, ui_col.fg);
 		}
 #if CONFIG_P25_ALIAS
-		if (p->talker_alias[0])
+		if (!live && p->talker_alias[0])
 			p25_home_text(L->tiny, 8, call_y + L->tiny->h + title->h + 3,
 				      width - 16, p->talker_alias, ui_col.fg);
 #endif

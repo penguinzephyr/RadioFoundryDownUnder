@@ -346,6 +346,10 @@ static __attribute__((noinline)) int32_t setting_get_flash(uint8_t id)
 	case UI_SET_DUAL_TALK_BACK:
 #endif
 		return (SETTINGS_FIELD(ui_flags) & ui_flag(id)) != 0;
+#if CONFIG_P25_ALIAS
+	case UI_SET_P25_ALIAS:
+		return SETTINGS_FIELD(p25_alias_enabled) != 0;
+#endif
 	case UI_SET_VIBRATE:
 		return (SETTINGS_FIELD(ui_flags) & SETTINGS_UI_NO_VIBRATE) == 0;
 #if CONFIG_P25_HOME_LAYOUTS
@@ -533,6 +537,13 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 					 st->ui_flags | SETTINGS_UI_NO_VIBRATE);
 		settings_end(hal_millis());
 		return true;
+#if CONFIG_P25_ALIAS
+	case UI_SET_P25_ALIAS:
+		st = settings_begin();
+		st->p25_alias_enabled = value != 0;
+		settings_end(hal_millis());
+		return true;
+#endif
 	case UI_SET_BLUETOOTH:
 		st = settings_begin();
 		st->bt_off = value == 0;

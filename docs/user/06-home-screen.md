@@ -121,4 +121,8 @@ transmit. The radio keeps this setting across power off. It keeps **Settings > D
 
 <img src="../ux/screens/160x120i5/home_large_text.png" width="200" alt="Home in large text">
 
-With Motorola talker aliases enabled in the build, P25T Home shows the received alias as the talker ID. An alias appears as soon as it is confirmed during the call.
+While a P25T group is on air, Home shows the transmitting radio beneath the talkgroup.
+The radio uses an over-the-air alias when available, then the unit name from the
+DMR ID database, then the numeric radio ID.
+
+On builds with Motorola alias support, turn on **Settings > Talk & listen > P25 talker aliases** to show over-the-air names on P25T Home. The setting is off by default. After a clear Phase 2 group call, the radio listens for up to 360 ms for the name. It returns to the control channel as soon as the name is decoded.
