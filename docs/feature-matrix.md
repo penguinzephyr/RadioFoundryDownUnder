@@ -193,6 +193,7 @@ is `tools/bringup.py list --radio <id>`.
 | `pager_tx` | off | off | off | off | off | off | off | off | off | off | off |
 | `waterfall` | off | off | off | off | off | off | off | off | off | off | off |
 | `acars` | off | off | off | off | off | off | off | off | off | off | off |
+| `p25_events` | off | off | off | off | off | off | off | off | off | off | off |
 <!-- end generated -->
 
 What the records don't hold yet: limits and known problems from the bring-up pages.
