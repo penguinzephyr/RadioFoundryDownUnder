@@ -81,9 +81,9 @@ static void start(unsigned baud, bool inverted, bool pcm)
 	word(POCSAG_SYNC);
 }
 
-static void page(unsigned frame, unsigned fn, unsigned damage)
+static void page_text(unsigned frame, unsigned fn, unsigned damage, const char *message)
 {
-	const char message[] = "HELLO PAGER";
+	const size_t message_bits = (strlen(message) + 1u) * 7u;
 	unsigned slot = 0;
 	while (slot < frame * 2 + 1) {
 		word(POCSAG_IDLE);
@@ -92,10 +92,10 @@ static void page(unsigned frame, unsigned fn, unsigned damage)
 	word(encode((123456u << 2) | fn));
 	++slot;
 	unsigned bitnum = 0;
-	while (bitnum < sizeof(message) * 7) {
+	while (bitnum < message_bits) {
 		uint32_t data = 0;
 		for (unsigned j = 0; j < 20; ++j, ++bitnum) {
-			bool b = bitnum < sizeof(message) * 7 && ((message[bitnum / 7] >> (bitnum % 7)) & 1);
+			bool b = bitnum < message_bits && ((message[bitnum / 7] >> (bitnum % 7)) & 1);
 			data = (data << 1) | b;
 		}
 		if (slot == 16) {
@@ -111,6 +111,29 @@ static void page(unsigned frame, unsigned fn, unsigned damage)
 	}
 	while (slot++ < 16)
 		word(POCSAG_IDLE);
+}
+
+static void page(unsigned frame, unsigned fn, unsigned damage)
+{
+	page_text(frame, fn, damage, "HELLO PAGER");
+}
+
+static void length_test(void)
+{
+	char message[POCSAG_TEXT_MAX + 2];
+	memset(message, 'A', sizeof message - 1u);
+	message[POCSAG_TEXT_MAX - 1u] = 'Z';
+	message[POCSAG_TEXT_MAX] = 0;
+	message[POCSAG_TEXT_MAX + 1u] = 0;
+	start(1200, false, false);
+	page_text(0, 3, 0, message);
+	assert(pages == 1 && !last.truncated && !strcmp(last.text, message));
+
+	message[POCSAG_TEXT_MAX] = 'B';
+	start(1200, false, false);
+	page_text(0, 3, 0, message);
+	assert(pages == 1 && last.truncated && strlen(last.text) == POCSAG_TEXT_MAX &&
+	       !memcmp(last.text, message, POCSAG_TEXT_MAX));
 }
 
 // One address plus two 7-bit characters and padding in a single data word.
@@ -190,6 +213,20 @@ static void service_test(void)
 	while (captured_pos < captured_n) (void)pager_poll();
 	assert(v->status.unread == PAGER_INBOX - 1 && v->status.unread_replaced == 2 &&
 	       v->messages[0].id == newer && !v->messages[0].unread);
+#if CONFIG_PAGER_STORE
+	uint8_t snapshot[PAGER_SNAPSHOT_BYTES];
+	uint16_t newest = v->status.last_id;
+	pager_snapshot(snapshot);
+	pager_stop();
+	pager_delete_all();
+	assert(pager_snapshot_restore(snapshot));
+	assert(v->status.count == PAGER_INBOX && v->status.unread == PAGER_INBOX - 1 &&
+	       v->status.last_id == newest && v->messages[0].id == newer && !v->messages[0].unread &&
+	       v->messages[1].unread && strcmp(v->messages[0].page.text, "HELLO PAGER") == 0);
+	snapshot[0] = PAGER_INBOX + 1;
+	assert(!pager_snapshot_restore(snapshot) && v->status.count == PAGER_INBOX);
+	assert(pager_start(&tap, PAGER_DEFAULT_HZ, 1200));
+#endif
 	pager_ack(0);
 	assert(v->status.unread == 0 && v->status.count == PAGER_INBOX && v->status.active);
 	pager_stop();
@@ -203,6 +240,25 @@ static void service_test(void)
 	while (captured_pos < captured_n) (void)pager_poll();
 	assert(v->status.count == 1 && v->status.unread == 1 && v->messages[0].id != last_id);
 	pager_stop();
+#if CONFIG_PAGER_STORE
+	char long_message[POCSAG_TEXT_MAX + 1];
+	memset(long_message, 'L', POCSAG_TEXT_MAX);
+	long_message[POCSAG_TEXT_MAX] = 0;
+	captured_n = captured_pos = 0;
+	start(1200, true, true);
+	page_text(0, 3, 0, long_message);
+	assert(pager_start(&tap, PAGER_DEFAULT_HZ, 1200));
+	while (captured_pos < captured_n) (void)pager_poll();
+	pager_stop();
+	pager_snapshot(snapshot);
+	pager_delete_all();
+	assert(pager_snapshot_restore(snapshot));
+	assert(v->status.count == 2 && v->status.unread == 2 &&
+	       strcmp(v->messages[1].page.text, long_message) == 0 && !v->messages[1].page.truncated);
+	pager_delete_all();
+	pager_snapshot(snapshot);
+	assert(pager_snapshot_restore(snapshot) && v->status.count == 0 && v->status.unread == 0);
+#endif
 	capture = false;
 }
 
@@ -281,6 +337,7 @@ int main(void)
 	test_tx_encoder();
 	bank_test();
 	validation_test();
+	length_test();
 	uint32_t idle = POCSAG_IDLE;
 	assert(pocsag_correct(&idle) == 0);
 	assert(!pocsag_init(&rx, 8000, 600, ready, NULL));

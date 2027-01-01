@@ -5,7 +5,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define POCSAG_TEXT_MAX 160
+#define POCSAG_TEXT_MAX 256
 #define POCSAG_SYNC 0x7CD215D8u
 #define POCSAG_IDLE 0x7A89C197u
 
@@ -32,7 +32,8 @@ typedef struct {
 	pocsag_page_t page;
 	uint32_t shift, rate, baud, phase;
 	int32_t low, high;
-	uint8_t word_bits, slot, alpha, alpha_bits, length;
+	uint16_t length;
+	uint8_t word_bits, slot, alpha, alpha_bits;
 	bool addressed, damaged, ended, printable, level, sampled;
 } pocsag_t;
 

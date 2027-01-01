@@ -78,6 +78,9 @@ static void power_off(bool knob, bool switched)
 		hal_delay_ms(50);
 	}
 	settings_flush();		// unsaved changes (the debounce hadn't run out yet)
+#if CONFIG_PAGER_STORE
+	radio_pager_store_poll(hal_millis(), true);
+#endif
 	board.display->set_backlight(0);
 	if (knob) {
 		power_latch_off(switched && !RFOUNDRY_POWER_BUTTON);
@@ -134,7 +137,10 @@ static void startup_task(void *arg)
 	if (board.flash != NULL && board.flash->late_init && board.flash->init != NULL) {
 		board.flash->init();	// a slow mount (NAND): now, with the splash up, not in board_init
 	}
-	storage_init();			// finishes a codeplug sector rewrite a power cut interrupted
+	storage_init();			// finishes a journaled write interrupted by power loss
+#if CONFIG_PAGER_STORE
+	radio_pager_store_init();
+#endif
 	bool written = false;		// a commit below wrote a new codeplug
 #if CONFIG_CPS_FAST
 	written = cps_fast_resume();	// and a fast codeplug protocol commit (docs/spec/cps-fast.md 7)
@@ -189,6 +195,9 @@ static void startup_task(void *arg)
 		hal_delay_ms(HOUSEKEEPING_MS);
 		if (!radio_transmitting()) {	// encoding leaves a save little of the CPU: the UI would wait for it
 			settings_poll(hal_millis());	// saves here, so no other task waits for the flash
+#if CONFIG_PAGER_STORE
+			radio_pager_store_poll(hal_millis(), false);
+#endif
 		}
 		storage_job_poll();		// and the codeplug writes the UI asks for (save to channel, factory reset)
 #if CONFIG_BT
