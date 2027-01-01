@@ -8,10 +8,8 @@ CRC-validated slot signaling. The receiver checks fragment sequencing, length, a
 printable text, and the source and group of the clear call. The displayed text is limited to
 14 characters.
 
-On hangtime, end-of-PTT, or idle following a known clear group call, the follower defers its
-ordinary channel release for up to 360 ms so late fragments can complete. Audio ends at unkey.
-A new call replaces the previous talker context. The last completed alias remains visible on
-P25T Home after returning to the control channel until a new call or receiver session replaces it.
+The receiver drops unfinished aliases at unkey and follows its normal voice-channel release timing.
+A completed alias remains visible on P25T Home until a new call or receiver session replaces it.
 
 ## Provenance
 

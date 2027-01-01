@@ -225,8 +225,6 @@ static bool ttx;			// the follower's transmit side is on
 #if P25_P2_RX
 #if CONFIG_P25_ALIAS
 static p25p2_alias_state_t p2_alias_state;
-static uint32_t alias_tail_at;
-static bool alias_tail;
 static char talker_alias[P25_ALIAS_LEN + 1];
 static volatile uint8_t talker_alias_seq;
 
@@ -757,9 +755,6 @@ static void p2_open(p25_mem_t *m, uint8_t slot, const p25_engine_cfg_t *cfg, boo
 	memset(p, 0, sizeof *p);	// (over the engine)
 	p->cfg = *cfg;
 	p->hooks = hooks;
-#if CONFIG_P25_ALIAS
-	alias_tail = false;
-#endif
 	p25p2_rx_init(&p->rx, &p2_sink, p);
 	p->rx.stats = p2_total;
 	p->voice_seen = p2_total.voice;
@@ -837,24 +832,7 @@ static void p2_follow(p25_mem_t *m, uint32_t now)
 	}
 	// An end, and each message of the quiet slot after it: the follower keeps the channel by them
 	quiet = why == P25P2_WHY_END_PTT || why == P25P2_WHY_HANGTIME || why == P25P2_WHY_IDLE;
-	bool ended = ends != p->ends_seen;
-#if CONFIG_P25_ALIAS
-	if (p->active)
-		alias_tail = false;
-	if (ended && !p->active && !alias_tail && p->known && !p->enc && !p->unit && p->src && p->dst) {
-		alias_tail = true;
-		alias_tail_at = now;
-	}
-	if (alias_tail) {
-		p->ends_seen = ends;
-		p->pdus_seen = pdus;
-		if (now - alias_tail_at < P25_ALIAS_TAIL_MS)
-			return;
-		alias_tail = false;
-		ended = true;
-	}
-#endif
-	if (ended || (quiet && pdus != p->pdus_seen))
+	if (ends != p->ends_seen || (quiet && pdus != p->pdus_seen))
 		p25_follow_slot(f, why == P25P2_WHY_IDLE ? P25_FOLLOW_SLOT_FREE : P25_FOLLOW_SLOT_END, 0, now);
 	p->ends_seen = ends;
 	p->pdus_seen = pdus;

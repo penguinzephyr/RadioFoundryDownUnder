@@ -443,7 +443,7 @@
 #define CONFIG_P25_ALIAS 0
 #endif
 #define P25_ALIAS_LEN 14
-#define P25_ALIAS_TAIL_MS 360u
+#define P25_ALIAS_PENDING_MS 360u
 #ifndef CONFIG_P25_PHASE2
 #define CONFIG_P25_PHASE2		0
 #endif

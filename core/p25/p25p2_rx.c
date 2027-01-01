@@ -31,25 +31,16 @@ static void set_why(p25p2_rx_t *rx, p25p2_why_t why)
 static void call_end(p25p2_rx_t *rx, p25p2_why_t why)
 {
 	if (rx->active) {
-#if CONFIG_P25_ALIAS
-		p25p2_alias_state_t *alias = rx->sink->alias_state;
-		if (alias) {
-			bool tail = why == P25P2_WHY_HANGTIME || why == P25P2_WHY_END_PTT ||
-				    why == P25P2_WHY_IDLE;
-			alias->src = tail && (rx->call.have_alg || rx->call.have_svc) && !p25p2_call_encrypted(&rx->call) &&
-				rx->call.have_src && rx->call.have_dst && rx->call.group ? rx->call.src : 0;
-			alias->group = (uint16_t)rx->call.dst;
-			alias->end_us = alias->frame_us;
-			if (!tail) {
-				alias->pending.src = 0;
-				memset(&alias->moto, 0, sizeof alias->moto);
-			}
-		}
-#endif
 		rx->active = false;
 		if (rx->sink->end)
 			rx->sink->end(why, rx->ctx);
 	}
+#if CONFIG_P25_ALIAS
+	if (rx->sink->alias_state) {
+		rx->sink->alias_state->pending.src = 0;
+		memset(&rx->sink->alias_state->moto, 0, sizeof rx->sink->alias_state->moto);
+	}
+#endif
 	memset(&rx->call, 0, sizeof rx->call);
 	rx->ess_n = 0;
 	set_why(rx, why);
@@ -59,14 +50,6 @@ static void call_start(p25p2_rx_t *rx)
 {
 	if (rx->active)
 		return;
-#if CONFIG_P25_ALIAS
-	p25p2_alias_state_t *alias = rx->sink->alias_state;
-	if (alias && alias->src) {
-		alias->pending.src = 0;
-		alias->src = 0;
-		memset(&alias->moto, 0, sizeof alias->moto);
-	}
-#endif
 	rx->active = true;
 	rx->stats.calls++;
 	if (rx->sink->start)
@@ -120,7 +103,7 @@ static void each_msg(const uint8_t *m, uint8_t len, void *ctx)
 
 #if CONFIG_P25_ALIAS
 	p25p2_alias_state_t *alias = rx->sink->alias_state;
-	if (alias && rx->sink->alias) {
+	if (rx->active && alias && rx->sink->alias) {
 		p25_moto_name_t name;
 		if (p25_moto_mac(&alias->moto, m, len, alias->frame_us / 1000u, &name)) {
 			alias->pending = name;
@@ -138,17 +121,14 @@ static void publish_alias(p25p2_rx_t *rx)
 	p25p2_alias_state_t *alias = rx->sink->alias_state;
 	if (!alias || !rx->sink->alias || !alias->pending.src)
 		return;
-	if (alias->frame_us - alias->pending_us >= P25_ALIAS_TAIL_MS * 1000u) {
+	if (alias->frame_us - alias->pending_us >= P25_ALIAS_PENDING_MS * 1000u) {
 		alias->pending.src = 0;
 		return;
 	}
 	// An abbreviated user message in the same PDU can establish the talker.
 	bool live = rx->active && rx->call.have_src && rx->call.have_dst && rx->call.group &&
 		    (rx->call.have_alg || rx->call.have_svc) && !p25p2_call_encrypted(&rx->call);
-	bool tail = !rx->active && alias->src &&
-		    alias->frame_us - alias->end_us < P25_ALIAS_TAIL_MS * 1000u;
-	if ((live || tail) && alias->pending.src == (live ? rx->call.src : alias->src) &&
-	    alias->pending.group == (live ? rx->call.dst : alias->group)) {
+	if (live && alias->pending.src == rx->call.src && alias->pending.group == rx->call.dst) {
 		rx->sink->alias(alias->pending.text, rx->ctx);
 		alias->pending.src = 0;
 	}
