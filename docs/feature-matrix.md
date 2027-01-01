@@ -369,6 +369,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | P25T Home layouts | `P25_HOME_LAYOUTS` | — | — | Adds Call Focus and Site Focus to Display settings on supported screens |
 | POCSAG receive | `POCSAG` | — | — | Decodes pages from a discriminator PCM input |
 | POCSAG Trigger | `PAGER_TRIGGER` | — | — | Switches to a configured channel after a matching page |
+| Persistent Pager RX inbox | `PAGER_STORE` | — | — | Restores the latest ten received pages and unread flags |
 | POCSAG transmit | `PAGER_TX` | — | — | Sends a page through the raw air interface |
 | P25 Site Finder and Roam | `P25_DISCOVERY` | — | — | Finds control channels and follows sites in receive-only mode |
 | P25 Events | `P25_EVENTS` | — | — | Displays events on one receive-only P25 control channel |
