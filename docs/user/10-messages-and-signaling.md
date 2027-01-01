@@ -70,10 +70,15 @@ count helps distinguish these from successfully stored pages. See the [pager spe
 <img src="../ux/screens/240x320i10x5/pager.png" width="200" alt="Pager settings and diagnostics">
 <img src="../ux/screens/240x320i10x5/pager_message.png" width="200" alt="A test paging message">
 
+On builds with inbox storage, Pager RX keeps the latest ten messages and their
+unread status across restarts. Each message holds up to 256 characters. The
+inbox is stored separately from the codeplug. Use **Delete all** to remove
+saved pages.
+
 ### POCSAG Trigger
 
-Open **POCSAG Trigger** inside **Pager RX**. Enter the capcode and a saved channel number, then select
-**Arm trigger**. You can enter up to 12 digits for the capcode, including leading zeros. Start Pager RX as usual. The pager still receives other pages while the trigger is armed.
+Open **POCSAG Trigger** inside **Pager RX**. Set up to three capcodes and one shared saved channel number, then select
+**Arm trigger**. Each capcode accepts up to 12 digits, including leading zeros. To clear a capcode, open its editor and press **OK** with the entry empty. Start Pager RX as usual. The pager still receives other pages while the trigger is armed.
 
 When a valid page matches, the radio shows the finished page and **Paging paused**. It listens on the saved
 channel using its mode and receive settings. The trigger is receive-only on every mode, including DMR Tier III

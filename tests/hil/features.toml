@@ -750,3 +750,9 @@ switch = "P25_EVENTS"
 spec = "docs/spec/p25-discovery.md"
 source = ["core/p25/p25_discovery.c", "core/radio", "core/ui"]
 manual = ["Monitor a known control channel on an owner-authorized bench; verify event details, filters, and that PTT cannot key the radio. Exit and verify the original channel is restored."]
+
+[feature.pager_store]
+switch = "PAGER_STORE"
+spec = "docs/spec/pocsag.md"
+source = ["core/pocsag", "core/radio/radio_task.c", "core/app/app.c"]
+manual = ["Receive test pages on an owner-authorized bench. Verify text, unread flags, oldest-first eviction and deletion across reboot."]

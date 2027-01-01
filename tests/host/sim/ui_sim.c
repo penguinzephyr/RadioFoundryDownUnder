@@ -1618,14 +1618,14 @@ bool ui_svc_pager_alias(uint32_t ric, char out[PAGER_ALIAS_LABEL])
 }
 static pager_message_t pager_sim_messages[PAGER_INBOX];
 #if CONFIG_PAGER_TRIGGER
-static uint32_t sim_trigger_ric;
+static uint32_t sim_trigger_rics[PAGER_TRIGGER_CAPCODES];
 static uint16_t sim_trigger_channel;
 static pager_message_t sim_trigger_page;
 static channel_t sim_trigger_return;
 
-void radio_req_pager_trigger(uint32_t ric, uint16_t channel)
+void radio_req_pager_trigger(const uint32_t rics[PAGER_TRIGGER_CAPCODES], uint16_t channel)
 {
-	sim_trigger_ric = ric;
+	memcpy(sim_trigger_rics, rics, sizeof sim_trigger_rics);
 	sim_trigger_channel = channel;
 	view.pager_trigger_target = channel;
 	++serial;
@@ -4795,7 +4795,7 @@ static bool run_token(char *t, char *err, size_t len)
 		++pager_sim.unread;
 #if CONFIG_PAGER_TRIGGER
 		channel_t target;
-		if (sim_trigger_channel && m->page.ric == sim_trigger_ric && codeplug_channel(sim_trigger_channel, &target)) {
+		if (sim_trigger_channel && pager_ric_match(sim_trigger_rics, m->page.ric) && codeplug_channel(sim_trigger_channel, &target)) {
 			sim_trigger_return = view.ch;
 			view.ch = target;
 			sim_trigger_page = *m;

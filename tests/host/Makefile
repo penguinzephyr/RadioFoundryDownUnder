@@ -254,7 +254,7 @@ fxpTest: fxpTest.c $(CORE)/dsp/fxp.h
 # POCSAG framing and sampled bit recovery
 TESTS   += pocsagTest
 pocsagTest: pocsagTest.c $(CORE)/pocsag/pocsag.c $(CORE)/pocsag/pocsag.h $(CORE)/pocsag/pager.c $(CORE)/pocsag/pager.h $(CORE)/pocsag/pager_alias.h $(CORE)/pocsag/pager_alias_bank.h
-	$(CC) $(CFLAGS) -I$(ROOT)/hal -o $@ pocsagTest.c $(CORE)/pocsag/pocsag.c $(CORE)/pocsag/pager.c
+	$(CC) $(CFLAGS) -DCONFIG_PAGER_STORE=1 -I$(ROOT)/hal -o $@ pocsagTest.c $(CORE)/pocsag/pocsag.c $(CORE)/pocsag/pager.c
 
 # The soft modem's receiver on a modeled tap, alone and under the framer and the P25 receive hooks
 TESTS   += airSoftmodemTest

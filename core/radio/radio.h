@@ -766,13 +766,17 @@ bool radio_discovery_detail(unsigned site, unsigned index, p25_discovery_detail_
 #include "pocsag/pager.h"
 void radio_req_pager(uint32_t hz, uint32_t baud);
 #if CONFIG_PAGER_TRIGGER
-void radio_req_pager_trigger(uint32_t ric, uint16_t channel);
+void radio_req_pager_trigger(const uint32_t rics[PAGER_TRIGGER_CAPCODES], uint16_t channel);
 void radio_req_pager_resume(void);
 bool radio_pager_trigger_page(pager_message_t *out);
 #endif
 void radio_req_pager_delete_all(void);
 void radio_req_pager_ack(uint16_t id); // 0 acknowledges all stored pages
 void radio_pager_status(pager_status_t *out);
+#if CONFIG_PAGER_STORE
+void radio_pager_store_init(void);
+void radio_pager_store_poll(uint32_t now, bool flush);
+#endif
 bool radio_pager_message(uint16_t index, bool by_id, pager_message_t *out);
 #endif
 // The battery monitor's level is low or critical (any task, without copying the view); false before the radio task runs

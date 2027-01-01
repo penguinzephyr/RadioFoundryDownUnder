@@ -268,8 +268,15 @@ typedef struct {
 #endif
 	int32_t arg;
 	uint32_t arg2;
+#if CONFIG_SMARTSCAN || CONFIG_PAGER_TRIGGER
+	union {
 #if CONFIG_SMARTSCAN
-	smartscan_cfg_t smartscan;
+		smartscan_cfg_t smartscan;
+#endif
+#if CONFIG_PAGER_TRIGGER
+		uint32_t pager_rics[PAGER_TRIGGER_CAPCODES]; // RIC plus one; zero is unset
+#endif
+	};
 #endif
 } radio_req_t;
 
@@ -382,7 +389,7 @@ typedef struct {
 #if CONFIG_POCSAG
 	bool pager_held, pager_stopping;
 #if CONFIG_PAGER_TRIGGER
-	uint32_t pager_trigger_ric;
+	uint32_t pager_trigger_rics[PAGER_TRIGGER_CAPCODES];
 	pager_message_t pager_trigger_page;
 	channel_t pager_return_ch;
 	uint16_t pager_return_number;

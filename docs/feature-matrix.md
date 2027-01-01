@@ -194,6 +194,7 @@ is `tools/bringup.py list --radio <id>`.
 | `waterfall` | off | off | off | off | off | off | off | off | off | off | off |
 | `acars` | off | off | off | off | off | off | off | off | off | off | off |
 | `p25_events` | off | off | off | off | off | off | off | off | off | off | off |
+| `pager_store` | off | off | off | off | off | off | off | off | off | off | off |
 <!-- end generated -->
 
 What the records don't hold yet: limits and known problems from the bring-up pages.
@@ -336,6 +337,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `P25_HOME_LAYOUTS` | ● | ✕ | ✕ | ✕ | ✕ | ✕ | ✕ | ● | ✕ | ✕ | ● |
 | `POCSAG` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `PAGER_TRIGGER` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
+| `PAGER_STORE` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `PAGER_TX` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `P25_DISCOVERY` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `P25_EVENTS` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
@@ -369,6 +371,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | P25T Home layouts | `P25_HOME_LAYOUTS` | — | — | Adds Call Focus and Site Focus to Display settings on supported screens |
 | POCSAG receive | `POCSAG` | — | — | Decodes pages from a discriminator PCM input |
 | POCSAG Trigger | `PAGER_TRIGGER` | — | — | Switches to a configured channel after a matching page |
+| Persistent Pager RX inbox | `PAGER_STORE` | — | — | Restores the latest ten received pages and unread flags |
 | POCSAG transmit | `PAGER_TX` | — | — | Sends a page through the raw air interface |
 | P25 Site Finder and Roam | `P25_DISCOVERY` | — | — | Finds control channels and follows sites in receive-only mode |
 | P25 Events | `P25_EVENTS` | — | — | Displays events on one receive-only P25 control channel |

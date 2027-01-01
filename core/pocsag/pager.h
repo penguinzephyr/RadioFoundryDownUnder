@@ -32,10 +32,17 @@ bool pager_start(const hal_baseband_t *tap, uint32_t hz, uint32_t baud);
 void pager_stop(void);
 void pager_fail(void);
 #if CONFIG_PAGER_TRIGGER
-void pager_allow_empty(uint32_t ric_plus_one); // zero keeps the ordinary text-only policy
+void pager_allow_empty(const uint32_t *rics); // zero keeps the ordinary text-only policy
 #endif
 bool pager_poll(void); // true when at least one new page has arrived
 void pager_delete_all(void); // clear stored pages without resetting reception
 void pager_ack(uint16_t id); // 0 acknowledges all stored pages
 const pager_view_t *pager_view(void);
+#if CONFIG_PAGER_STORE
+#define PAGER_SNAPSHOT_ROW (6u + POCSAG_TEXT_MAX + 1u)
+#define PAGER_SNAPSHOT_BYTES (1u + PAGER_INBOX * PAGER_SNAPSHOT_ROW)
+uint32_t pager_revision(void);
+void pager_snapshot(uint8_t out[PAGER_SNAPSHOT_BYTES]);
+bool pager_snapshot_restore(const uint8_t in[PAGER_SNAPSHOT_BYTES]);
+#endif
 #endif

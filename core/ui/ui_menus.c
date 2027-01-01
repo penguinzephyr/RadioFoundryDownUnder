@@ -8047,29 +8047,33 @@ static uint16_t pager_first, pager_max;
 enum { PG_RUN, PG_FREQ, PG_BAUD, PG_SYNC, PG_DATA, PG_VALID, PG_CORRECTED, PG_INVALID, PG_REJECTED, PG_BITS, PG_LOSSES, PG_HWSYNC, PG_GAPS, PG_REPLACED, PG_ROWS };
 
 #if CONFIG_PAGER_TRIGGER
-enum { TRIGGER_ARM, TRIGGER_RIC, TRIGGER_CHANNEL, TRIGGER_ROWS };
+enum { TRIGGER_ARM, TRIGGER_RIC, TRIGGER_CHANNEL, TRIGGER_RIC_2, TRIGGER_RIC_3, TRIGGER_ROWS };
 #define TRIGGER_CAPCODE_DIGITS 12u
 static char pt_entry[TRIGGER_CAPCODE_DIGITS + 1u];
-static char pt_capcode[sizeof pt_entry];
 static ui_pager_trigger_t pt_config;
 static uint8_t pt_edit, pt_digits;
 
-static void pt_publish(bool armed) { radio_req_pager_trigger(pt_config.ric, armed ? pt_config.channel : 0); }
+static unsigned pt_slot(uint16_t row) { return row == TRIGGER_RIC ? 0 : row - TRIGGER_RIC_2 + 1u; }
+
+static void pt_publish(bool armed)
+{
+	uint32_t rics[PAGER_TRIGGER_CAPCODES];
+	bool any = false;
+	for (unsigned i = 0; i < PAGER_TRIGGER_CAPCODES; i++) {
+		rics[i] = pt_config.digits[i] ? pt_config.ric[i] + 1u : 0;
+		any |= rics[i] != 0;
+	}
+	radio_req_pager_trigger(rics, armed && any ? pt_config.channel : 0);
+}
+
 static uint16_t pt_count(void) { return TRIGGER_ROWS; }
+
 static void pt_enter(void)
 {
 	ui_svc_pager_trigger_get(&pt_config);
-	if (pt_config.digits > TRIGGER_CAPCODE_DIGITS || pt_config.ric > 0x1FFFFFu) {
-		pt_config.digits = 0;
-		pt_config.ric = 0;
-	}
-	sbuf_t b;
-	sb_init(&b, pt_capcode, sizeof pt_capcode);
-	if (pt_config.digits) {
-		for (uint8_t i = 10; i < pt_config.digits; ++i)
-			sb_chr(&b, '0');
-		sb_u32(&b, pt_config.ric, pt_config.digits);
-	}
+	for (unsigned i = 0; i < PAGER_TRIGGER_CAPCODES; i++)
+		if (pt_config.digits[i] > TRIGGER_CAPCODE_DIGITS || pt_config.ric[i] > POCSAG_RIC_MAX)
+			pt_config.digits[i] = 0;
 }
 static void pt_leave(void) { pt_edit = 0; }
 
@@ -8083,9 +8087,23 @@ static void pt_item(uint16_t row, ui_item_t *it)
 		sb_str(&b, ui_view()->pager_trigger_target ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off"));
 		break;
 	case TRIGGER_RIC:
-		str_copy(it->label, sizeof it->label, TR(PAGER_TRIGGER_CAPCODE, "Capcode"));
-		sb_str(&b, pt_edit == TRIGGER_RIC ? pt_entry : pt_capcode);
+	case TRIGGER_RIC_2:
+	case TRIGGER_RIC_3: {
+		unsigned slot = pt_slot(row);
+		sbuf_t label;
+		sb_init(&label, it->label, sizeof it->label);
+		sb_str(&label, TR(PAGER_TRIGGER_CAPCODE, "Capcode"));
+		sb_chr(&label, ' ');
+		sb_u32(&label, slot + 1, 1);
+		if (pt_edit == row) {
+			sb_str(&b, pt_entry);
+		} else if (pt_config.digits[slot]) {
+			for (uint8_t i = 10; i < pt_config.digits[slot]; ++i)
+				sb_chr(&b, '0');
+			sb_u32(&b, pt_config.ric[slot], pt_config.digits[slot]);
+		}
 		break;
+	}
 	case TRIGGER_CHANNEL: {
 		str_copy(it->label, sizeof it->label, TR(PAGER_TRIGGER_CHANNEL, "Channel number"));
 		char name[CODEPLUG_NAME_LEN + 1];
@@ -8104,7 +8122,7 @@ static void pt_select(uint16_t row, bool hold)
 		return;
 	if (row == TRIGGER_ARM) {
 		bool armed = ui_view()->pager_trigger_target != 0;
-		if (!armed && (!pt_capcode[0] || !pt_config.channel)) {
+		if (!armed && ((!pt_config.digits[0] && !pt_config.digits[1] && !pt_config.digits[2]) || !pt_config.channel)) {
 			ui_toast(TR(PAGER_TRIGGER_NEEDS_SETUP, "Set a capcode and channel first"));
 			return;
 		}
@@ -8128,7 +8146,7 @@ static bool pt_key(const input_event_t *ev)
 		return false;
 	if (ev->gesture != GESTURE_PRESS)
 		return true;
-	uint8_t limit = pt_edit == TRIGGER_RIC ? TRIGGER_CAPCODE_DIGITS : 7u;
+	uint8_t limit = pt_edit == TRIGGER_CHANNEL ? 7u : TRIGGER_CAPCODE_DIGITS;
 	if (ev->action >= ACT_DIGIT_0 && ev->action <= ACT_DIGIT_9 && pt_digits < limit) {
 		pt_entry[pt_digits++] = (char)('0' + ev->action - ACT_DIGIT_0);
 		pt_entry[pt_digits] = 0;
@@ -8137,20 +8155,20 @@ static bool pt_key(const input_event_t *ev)
 			pt_entry[--pt_digits] = 0;
 		else
 			pt_edit = 0;
-	} else if (ev->action == ACT_SELECT && pt_digits) {
+	} else if (ev->action == ACT_SELECT && (pt_digits || pt_edit != TRIGGER_CHANNEL)) {
 		uint64_t value = 0;
 		for (uint8_t i = 0; i < pt_digits; ++i)
 			value = value * 10u + (uint8_t)(pt_entry[i] - '0');
 		channel_t saved;
-		if (pt_edit == TRIGGER_RIC && value <= 0x1FFFFFu) {
-			pt_config.ric = (uint32_t)value;
-			pt_config.digits = pt_digits;
-			str_copy(pt_capcode, sizeof pt_capcode, pt_entry);
+		if (pt_edit != TRIGGER_CHANNEL && value <= POCSAG_RIC_MAX) {
+			unsigned slot = pt_slot(pt_edit);
+			pt_config.ric[slot] = (uint32_t)value;
+			pt_config.digits[slot] = pt_digits;
 		} else if (pt_edit == TRIGGER_CHANNEL && value > 0 && value <= UINT16_MAX &&
 			   codeplug_channel((uint16_t)value, &saved)) {
 			pt_config.channel = (uint16_t)value;
 		} else {
-			ui_toast(pt_edit == TRIGGER_RIC ? TR(PAGER_TRIGGER_BAD_CAPCODE, "Enter a capcode from 0 to 2097151") :
+			ui_toast(pt_edit != TRIGGER_CHANNEL ? TR(PAGER_TRIGGER_BAD_CAPCODE, "Enter a capcode from 0 to 2097151") :
 				TR(PAGER_TRIGGER_BAD_CHANNEL, "Enter a saved channel number"));
 			return true;
 		}

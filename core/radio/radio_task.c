@@ -11,6 +11,9 @@
 #include "radio/radio_trunk.h"
 #include "hal_time.h"
 #include "config.h"
+#if CONFIG_PAGER_STORE
+#include "storage/storage.h"
+#endif
 #include "radio/host_tx.h"
 #if CONFIG_HOTSPOT
 #include "hotspot/hotspot.h"
@@ -797,6 +800,80 @@ bool radio_discovery_detail(unsigned site, unsigned index, p25_discovery_detail_
 	return ok;
 }
 #endif
+#if CONFIG_PAGER_STORE
+#define PAGER_STORE_HEADER 8u
+#define PAGER_STORE_DELAY_MS 2000u
+_Static_assert(PAGER_STORE_HEADER + PAGER_SNAPSHOT_BYTES <= STORAGE_SECTOR, "Pager inbox must fit one sector");
+
+static uint32_t pager_store_addr, pager_saved_revision, pager_save_since;
+static bool pager_save_pending;
+
+void radio_pager_store_init(void)
+{
+	const hal_flash_map_t *map = storage_map();
+	if (!map || !map->pager_inbox_addr || !storage_ready())
+		return;
+	uint8_t *buf = storage_buffer_acquire();
+	if (!buf)
+		return;
+	uint32_t addr = map->pager_inbox_addr;
+	storage_lock();
+	bool read = board.flash->read(addr, buf, STORAGE_SECTOR);
+	storage_unlock();
+	if (read) {
+		unsigned blank = 0;
+		while (blank < STORAGE_SECTOR && buf[blank] == 0xffu)
+			blank++;
+		if (blank == STORAGE_SECTOR) {
+			pager_store_addr = addr;
+		} else if (memcmp(buf, "RFP1", 4) == 0) {
+			uint32_t crc = buf[4] | (uint32_t)buf[5] << 8 | (uint32_t)buf[6] << 16 | (uint32_t)buf[7] << 24;
+			if (storage_crc32(0, buf + PAGER_STORE_HEADER, PAGER_SNAPSHOT_BYTES) == crc &&
+			    pager_snapshot_restore(buf + PAGER_STORE_HEADER))
+				pager_store_addr = addr;
+		}
+	}
+	storage_buffer_release();
+}
+
+void radio_pager_store_poll(uint32_t now, bool flush)
+{
+	if (!pager_store_addr || !pager_lock)
+		return;
+	xSemaphoreTake(pager_lock, portMAX_DELAY);
+	bool dirty = pager_revision() != pager_saved_revision;
+	xSemaphoreGive(pager_lock);
+	if (!dirty)
+		return;
+	if (!pager_save_pending) {
+		pager_save_since = now;
+		pager_save_pending = true;
+	}
+	if (!flush && now - pager_save_since < PAGER_STORE_DELAY_MS)
+		return;
+	uint8_t *buf = storage_buffer_acquire();
+	if (!buf)
+		return;
+	memset(buf, 0xff, STORAGE_SECTOR);
+	memcpy(buf, "RFP1", 4);
+	xSemaphoreTake(pager_lock, portMAX_DELAY);
+	uint32_t revision = pager_revision();
+	pager_snapshot(buf + PAGER_STORE_HEADER);
+	xSemaphoreGive(pager_lock);
+
+	uint32_t crc = storage_crc32(0, buf + PAGER_STORE_HEADER, PAGER_SNAPSHOT_BYTES);
+	for (unsigned i = 0; i < 4; i++)
+		buf[4 + i] = (uint8_t)(crc >> (8u * i));
+	// Flash can take several receive ticks. The pager mutex only protects the snapshot copy.
+	if (storage_sector_write(pager_store_addr, buf) && storage_sync()) {
+		pager_saved_revision = revision;
+		pager_save_pending = false;
+	}
+	pager_save_since = now;
+	storage_buffer_release();
+}
+#endif
+
 #if CONFIG_POCSAG
 void radio_pager_status(pager_status_t *out)
 {
@@ -1181,9 +1258,12 @@ void radio_req_pager(uint32_t hz, uint32_t baud)
 	post_pair(RREQ_PAGER, (int32_t)hz, baud, pdMS_TO_TICKS(50));
 }
 #if CONFIG_PAGER_TRIGGER
-void radio_req_pager_trigger(uint32_t ric, uint16_t channel)
+void radio_req_pager_trigger(const uint32_t rics[PAGER_TRIGGER_CAPCODES], uint16_t channel)
 {
-	post_pair(RREQ_PAGER_TRIGGER, (int32_t)ric, channel, pdMS_TO_TICKS(50));
+	radio_req_t req = { .type = RREQ_PAGER_TRIGGER, .arg2 = channel };
+	memcpy(req.pager_rics, rics, sizeof req.pager_rics);
+	if (requests != NULL)
+		send(&req, pdMS_TO_TICKS(50));
 }
 
 void radio_req_pager_resume(void) { post(RREQ_PAGER_RESUME, 0, pdMS_TO_TICKS(50)); }

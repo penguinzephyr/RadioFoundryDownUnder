@@ -9,6 +9,12 @@ static const hal_baseband_t *source;
 static uint16_t next_id;
 static uint32_t expected_us;
 static bool timed, arrived;
+#if CONFIG_PAGER_STORE
+static uint32_t revision;
+#define PAGER_INBOX_CHANGED() (++revision)
+#else
+#define PAGER_INBOX_CHANGED() ((void)0)
+#endif
 
 static void ready(void *ctx, const pocsag_page_t *page)
 {
@@ -38,6 +44,7 @@ static void ready(void *ctx, const pocsag_page_t *page)
 	view.status.last_id = next_id;
 	++view.status.unread;
 	arrived = true;
+	PAGER_INBOX_CHANGED();
 }
 
 bool pager_start(const hal_baseband_t *tap, uint32_t hz, uint32_t baud)
@@ -70,7 +77,11 @@ void pager_stop(void)
 void pager_fail(void) { view.status.failed = true; }
 
 #if CONFIG_PAGER_TRIGGER
-void pager_allow_empty(uint32_t ric_plus_one) { decoder.empty_ric_plus_one = ric_plus_one; }
+void pager_allow_empty(const uint32_t *rics)
+{
+	if (rics) memcpy(decoder.empty_ric_plus_one, rics, sizeof decoder.empty_ric_plus_one);
+	else memset(decoder.empty_ric_plus_one, 0, sizeof decoder.empty_ric_plus_one);
+}
 #endif
 
 bool pager_poll(void)
@@ -103,6 +114,8 @@ bool pager_poll(void)
 
 void pager_delete_all(void)
 {
+	if (view.status.count)
+		PAGER_INBOX_CHANGED();
 	memset(view.messages, 0, sizeof view.messages);
 	view.status.count = 0;
 	view.status.unread = 0;
@@ -112,8 +125,67 @@ void pager_ack(uint16_t id)
 {
 	for (unsigned i = 0; i < view.status.count; ++i)
 		if ((id == 0 || view.messages[i].id == id) && view.messages[i].unread) {
+			PAGER_INBOX_CHANGED();
 			view.messages[i].unread = false;
 			--view.status.unread;
 		}
 }
 const pager_view_t *pager_view(void) { return &view; }
+
+#if CONFIG_PAGER_STORE
+uint32_t pager_revision(void) { return revision; }
+
+// A versioned caller owns the header and CRC. Keep the body independent of C struct padding.
+void pager_snapshot(uint8_t out[PAGER_SNAPSHOT_BYTES])
+{
+	memset(out, 0, PAGER_SNAPSHOT_BYTES);
+	out[0] = view.status.count;
+	for (unsigned i = 0; i < out[0]; i++) {
+		const pager_message_t *m = &view.messages[i];
+		uint8_t *p = out + 1u + i * PAGER_SNAPSHOT_ROW;
+		p[0] = (uint8_t)m->id;
+		p[1] = (uint8_t)(m->id >> 8);
+		p[2] = (uint8_t)m->page.ric;
+		p[3] = (uint8_t)(m->page.ric >> 8);
+		p[4] = (uint8_t)(m->page.ric >> 16);
+		p[5] = m->page.function | (m->unread ? 4u : 0u) | (m->page.truncated ? 8u : 0u);
+		memcpy(p + 6, m->page.text, strlen(m->page.text));
+	}
+}
+
+bool pager_snapshot_restore(const uint8_t in[PAGER_SNAPSHOT_BYTES])
+{
+	if (view.status.active || in[0] > PAGER_INBOX)
+		return false;
+	for (unsigned i = 0; i < in[0]; i++) {
+		const uint8_t *p = in + 1u + i * PAGER_SNAPSHOT_ROW;
+		if ((!p[0] && !p[1]) || (p[4] & 0xe0u) || (p[5] & 0xf0u) ||
+		    !memchr(p + 6, 0, POCSAG_TEXT_MAX + 1u))
+			return false;
+		for (unsigned j = 0; j < i; j++) {
+			const uint8_t *prior = in + 1u + j * PAGER_SNAPSHOT_ROW;
+			if (prior[0] == p[0] && prior[1] == p[1])
+				return false;
+		}
+	}
+
+	memset(view.messages, 0, sizeof view.messages);
+	view.status.count = in[0];
+	view.status.unread = 0;
+	next_id = 0;
+	for (unsigned i = 0; i < in[0]; i++) {
+		const uint8_t *p = in + 1u + i * PAGER_SNAPSHOT_ROW;
+		pager_message_t *m = &view.messages[i];
+		m->id = (uint16_t)(p[0] | p[1] << 8);
+		m->page.ric = p[2] | (uint32_t)p[3] << 8 | (uint32_t)p[4] << 16;
+		m->page.function = p[5] & 3u;
+		m->unread = (p[5] & 4u) != 0;
+		m->page.truncated = (p[5] & 8u) != 0;
+		memcpy(m->page.text, p + 6, sizeof m->page.text);
+		view.status.unread += m->unread;
+		next_id = m->id;
+	}
+	view.status.last_id = next_id;
+	return true;
+}
+#endif

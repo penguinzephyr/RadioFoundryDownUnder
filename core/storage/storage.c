@@ -86,7 +86,8 @@ uint32_t storage_staging_size(void)
 	bool clear = !overlaps(a, n, m->settings_addr, m->settings_size) && !overlaps(a, n, m->journal_addr, 2u * STORAGE_SECTOR) &&
 		     !overlaps(a, n, m->openfw_eeprom, 0x10000u) && !overlaps(a, n, m->openfw_flash, m->openfw_end - m->openfw_flash) &&
 		     !overlaps(a, n, m->native_addr, m->native_size) && !overlaps(a, n, m->calibration_addr, m->calibration_size) &&
-		     !overlaps(a, n, m->pager_alias_addr, m->pager_alias_size);
+		     !overlaps(a, n, m->pager_alias_addr, m->pager_alias_size) &&
+		     !overlaps(a, n, m->pager_inbox_addr, m->pager_inbox_addr ? STORAGE_SECTOR : 0u);
 	return clear ? n - n % STORAGE_SECTOR : 0;
 }
 

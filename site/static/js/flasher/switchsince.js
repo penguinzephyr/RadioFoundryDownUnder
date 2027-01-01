@@ -53,6 +53,7 @@ const SINCE = [
 	[1797818391, "FOTA,FOTA_UNSIGNED"],
 	[1797986058, "LANG_PT"],
 	[1798799644, "P25_EVENTS"],
+	[1798805066, "PAGER_STORE"],
 ];
 
 // Whether the table (or START_SINCE) says when a switch came

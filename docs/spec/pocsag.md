@@ -21,7 +21,7 @@ The hardware-independent decoder in `core/pocsag/` is receive-only and is built 
   assembled least-significant bit first across 20-bit message payloads, including across batch boundaries. NUL,
   ETX or EOT stops text assembly. Tab, CR and LF display as spaces; other control characters invalidate the page.
   Address-only and whitespace-only pages are rejected in this alpha-only implementation. The next address or idle word
-  completes the page. Up to 160 characters are kept; longer pages are flagged as truncated.
+  completes the page. Up to 256 characters are kept; longer pages are flagged as truncated.
 - Deliver a completed page once by callback. Identical text in separately received pages produces separate callbacks.
   No RIC filter is performed; alias lookup is a UI operation, outside the decoder.
 
@@ -57,7 +57,7 @@ the follower and restarts the pager at its previous receive frequency and baud. 
 The status strip identifies the active pager; Home replaces the suspended channel or VFO with the actual receive
 frequency and baud. The radio remains receive-only until the user switches Receive only off.
 
-Ten message slots hold up to 160 characters each. Once full, each new page replaces the oldest stored page, even
+Ten message slots hold up to 256 characters each. Once full, each new page replaces the oldest stored page, even
 if unread. The unread count is adjusted and the diagnostic counts unread pages replaced. Each message has
 an independent reception identifier, so polling a held message cannot repeat the alert or insert another record.
 Pages appear in the shared Messages screen, before the DMR/APRS rows, and as a newest-first inbox on Home.
@@ -67,6 +67,15 @@ displays retain the compact list with Acknowledge all and Delete all rows. Up/Do
 the selected page or performs the selected action. OK in the message view acknowledges that page and returns to the
 previous screen; Back leaves it unread. Acknowledge all clears the unread flags without deleting stored pages. Delete all asks for confirmation (default No), then clears all stored pages without stopping reception or changing the aliases.
 Reception continues while navigating or acknowledging. No reply or call action is provided for a paging message. All messages are RAM-only. Known RICs display the agency/alias in the list (with the RIC on large displays); the full view also shows the numeric RIC. Unknown RICs display the numeric RIC. Numeric RICs use seven decimal digits, including leading zeros.
+
+With `CONFIG_PAGER_STORE` and a reserved inbox sector, the ten slots and their
+unread flags are stored outside the codeplug. The application batches changes
+for two seconds before saving and attempts to flush any pending changes on
+normal power-off. The shared sector journal recovers a committed write after
+a power cut. An abrupt loss of power can omit the latest changes before the
+save starts. The inbox loads before reception starts, without raising new
+page alerts. An occupied sector with an unknown format is left alone.
+
 
 The decoder and radio ownership have host coverage; the integrated receiver, alert isolation and resource budget
 still need a physical-radio test.
@@ -94,6 +103,11 @@ The decoder receives all RICs regardless of the list. Ordinary codeplug writes d
 alias banks; export aliases separately.
 
 ## POCSAG Trigger
+
+The trigger accepts any of three saved capcodes, including pages without text.
+All slots share one destination channel. The first slot retains the capcode
+from earlier settings records. The extra slots default to empty.
+
 
 After a matching page finishes, the pager releases the receiver and listens on the configured saved channel.
 The channel must use a mode supported by the radio. The radio keeps the completed page visible and inhibits
