@@ -49,6 +49,8 @@ bool p25p2_call_encrypted(const p25p2_call_t *c);
 #include "p25/p25_motorola.h"
 typedef struct {
 	p25_moto_t moto;
+	p25_moto_name_t pending;
+	uint32_t pending_us;
 	uint32_t frame_us, end_us, src;
 	uint16_t group;
 } p25p2_alias_state_t;

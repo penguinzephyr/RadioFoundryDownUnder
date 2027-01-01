@@ -36,10 +36,14 @@ static void call_end(p25p2_rx_t *rx, p25p2_why_t why)
 		if (alias) {
 			bool tail = why == P25P2_WHY_HANGTIME || why == P25P2_WHY_END_PTT ||
 				    why == P25P2_WHY_IDLE;
-			alias->src = tail && rx->call.have_alg && !p25p2_call_encrypted(&rx->call) &&
+			alias->src = tail && (rx->call.have_alg || rx->call.have_svc) && !p25p2_call_encrypted(&rx->call) &&
 				rx->call.have_src && rx->call.have_dst && rx->call.group ? rx->call.src : 0;
 			alias->group = (uint16_t)rx->call.dst;
 			alias->end_us = alias->frame_us;
+			if (!tail) {
+				alias->pending.src = 0;
+				memset(&alias->moto, 0, sizeof alias->moto);
+			}
 		}
 #endif
 		rx->active = false;
@@ -57,7 +61,8 @@ static void call_start(p25p2_rx_t *rx)
 		return;
 #if CONFIG_P25_ALIAS
 	p25p2_alias_state_t *alias = rx->sink->alias_state;
-	if (alias) {
+	if (alias && alias->src) {
+		alias->pending.src = 0;
 		alias->src = 0;
 		memset(&alias->moto, 0, sizeof alias->moto);
 	}
@@ -116,20 +121,39 @@ static void each_msg(const uint8_t *m, uint8_t len, void *ctx)
 #if CONFIG_P25_ALIAS
 	p25p2_alias_state_t *alias = rx->sink->alias_state;
 	if (alias && rx->sink->alias) {
-		bool live = rx->active && rx->call.have_src && rx->call.have_dst && rx->call.group &&
-			    rx->call.have_alg && !p25p2_call_encrypted(&rx->call);
-		bool tail = !rx->active && alias->src &&
-			    alias->frame_us - alias->end_us < P25_ALIAS_TAIL_MS * 1000u;
 		p25_moto_name_t name;
-		if ((live || tail) && p25_moto_mac(&alias->moto, m, len, alias->frame_us / 1000u, &name) &&
-		    name.src == (live ? rx->call.src : alias->src) &&
-		    name.group == (live ? rx->call.dst : alias->group))
-			rx->sink->alias(name.text, rx->ctx);
+		if (p25_moto_mac(&alias->moto, m, len, alias->frame_us / 1000u, &name)) {
+			alias->pending = name;
+			alias->pending_us = alias->frame_us;
+		}
 	}
 #endif
 	if (rx->sink->msg)
 		rx->sink->msg(m, len, rx->ctx);
 }
+
+#if CONFIG_P25_ALIAS
+static void publish_alias(p25p2_rx_t *rx)
+{
+	p25p2_alias_state_t *alias = rx->sink->alias_state;
+	if (!alias || !rx->sink->alias || !alias->pending.src)
+		return;
+	if (alias->frame_us - alias->pending_us >= P25_ALIAS_TAIL_MS * 1000u) {
+		alias->pending.src = 0;
+		return;
+	}
+	// An abbreviated user message in the same PDU can establish the talker.
+	bool live = rx->active && rx->call.have_src && rx->call.have_dst && rx->call.group &&
+		    (rx->call.have_alg || rx->call.have_svc) && !p25p2_call_encrypted(&rx->call);
+	bool tail = !rx->active && alias->src &&
+		    alias->frame_us - alias->end_us < P25_ALIAS_TAIL_MS * 1000u;
+	if ((live || tail) && alias->pending.src == (live ? rx->call.src : alias->src) &&
+	    alias->pending.group == (live ? rx->call.dst : alias->group)) {
+		rx->sink->alias(alias->pending.text, rx->ctx);
+		alias->pending.src = 0;
+	}
+}
+#endif
 
 static void signaling(p25p2_rx_t *rx, uint8_t *b, uint8_t pos, int duid)
 {
@@ -192,6 +216,9 @@ static void signaling(p25p2_rx_t *rx, uint8_t *b, uint8_t pos, int duid)
 	default:
 		break;
 	}
+#if CONFIG_P25_ALIAS
+	publish_alias(rx);
+#endif
 }
 
 // The encryption sync, read once the 2V burst brings its parity behind four 4V bursts
@@ -235,6 +262,9 @@ static void voice(p25p2_rx_t *rx, uint8_t *b, uint8_t pos, int duid)
 		rx->ess_n = 0;
 	}
 	call_start(rx);
+#if CONFIG_P25_ALIAS
+	publish_alias(rx);
+#endif
 	for (uint8_t n = 0; n < (four ? 4 : 2); n++) {
 		uint8_t frame[P25P2_VOICE_BYTES], bits[AMBE_PARAM_BITS];
 		ambe_fec_result_t res;
