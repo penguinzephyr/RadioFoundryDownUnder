@@ -16,6 +16,8 @@ export class PcmStream {
     });
   }
   push(pcm) {
+    // Flush a short call only after input has stopped, not during normal packet gaps.
+    if(pcm.length)this.wait=0;
     for(const value of pcm)this.ring[this.written++%this.ring.length]=Number.isFinite(value)?value:0;
     if(this.written-this.position>9600){this.position=this.written-this.target;this.playing=false;this.catchups++;}
   }

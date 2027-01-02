@@ -18,3 +18,14 @@ test('empty input is silent, latency is bounded and short calls flush',()=>{
   s.push(new Float32Array(160).fill(.1));for(let i=0;i<90;i++)s.render(out);
   assert.ok(s.position>0);s.push(new Float32Array(12000));assert.equal(s.metrics.catchups,1);assert.ok(s.metrics.queuedMs<=350);
 });
+
+test('an idle receiver buffers a new continuous call before playback',()=>{
+  const s=new PcmStream(48000),out=new Float32Array(960);
+  for(let i=0;i<100;i++)s.render(out);
+  for(let i=0;i<17;i++){
+    s.push(new Float32Array(160).fill(.1));s.render(out);
+    assert.equal(s.position,0, 'normal packet gaps must not flush the startup buffer');
+  }
+  s.push(new Float32Array(160).fill(.1));s.render(out);
+  assert.ok(s.position>0);assert.equal(s.metrics.rebuffers,0);
+});
