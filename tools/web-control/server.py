@@ -17,6 +17,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from rfoundry_debug import DebugLink, to_rgb, AIR, AIR_OP_VOICE_START, AIR_OP_VOICE_READ, AIR_OP_VOICE_STOP
 
 ROOT = Path(__file__).resolve().parent
+try:
+    SITE_NAMES = json.loads((ROOT / "site-names.json").read_text(encoding="utf-8"))
+except FileNotFoundError:
+    SITE_NAMES = {}
 TOKEN = secrets.token_urlsafe(24)
 LOCK = threading.Lock()
 LINK = None
@@ -89,7 +93,17 @@ class Handler(BaseHTTPRequestHandler):
                         data = LINK.request(AIR, bytes([AIR_OP_VOICE_READ]))[1]
                         return self.reply(200, {"packet": base64.b64encode(data).decode()})
                     if self.path == "/api/status":
-                        return self.reply(200, LINK.view_section("core")[2])
+                        status = LINK.view_section("core")[2]
+                        if str(status.get("mode", "")).lower() == "p25":
+                            try:
+                                trunk = LINK.view_section("p25_trunk")[2]
+                                status["p25_trunk"] = trunk
+                                key = ":".join(str(int(trunk.get("p25t." + field, -1)))
+                                               for field in ("wacn", "sysid", "rfss", "site"))
+                                status["site_name"] = SITE_NAMES.get(key)
+                            except Exception as exc:
+                                status["p25_trunk_error"] = str(exc)
+                        return self.reply(200, status)
             except Exception as exc:
                 return self.reply(503, {"error": str(exc)})
         self.reply(404, {"error": "Not found"})

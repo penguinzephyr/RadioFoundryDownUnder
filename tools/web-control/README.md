@@ -55,3 +55,21 @@ node tools/web-control/voice-packets.test.mjs
 Optional `VOICE_STREAM_WIRE_VECTORS` points to the synthetic wire vectors generated
 by `voiceStreamWireTest`; it enables the 50-frame wire-to-payload comparison.
 No received audio recordings or user codeplugs are included.
+
+## Trunked call status
+
+The console reads the existing `p25_trunk` serial view for RFSS/site identity,
+WACN/system, talkgroup and source unit ID. It labels call identifiers as current
+while following voice, and as the last followed call on the control channel.
+Unknown source IDs remain blank; individual calls show a target unit instead of
+calling it a talkgroup. Searching and inactive states suppress stale call IDs.
+No new firmware or registration/transmission is required.
+
+Optional local `site-names.json` maps decimal `wacn:sysid:rfss:site` keys to site
+names. The file is ignored and is not shipped. Names must match the reported
+identity; the console does not infer a site from a reused frequency. Without a
+match it shows the numeric RFSS/site identity. Status refresh failure retains
+core radio status but marks trunked details unavailable.
+
+The layout adapts to phone and tablet widths with compact spacing, stacked or
+two-column receiver/audio cards, and a reduced control layout.

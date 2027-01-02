@@ -20,6 +20,13 @@ class FakeLink:
         self.features = "VOICE_STREAM"
         self.requests = 0
 
+    def view_section(self, section):
+        if section == "core":
+            return 0, 0, {"mode": "p25", "channel_name": "Test"}
+        return 0, 0, {"p25t.on": "1", "p25t.state": "3", "p25t.wacn": "781824",
+                       "p25t.sysid": "721", "p25t.rfss": "1", "p25t.site": "2",
+                       "p25t.tg": "123", "p25t.src": "456"}
+
     def version(self):
         return {"features": self.features}
 
@@ -61,6 +68,23 @@ class PanelTests(unittest.TestCase):
                                          data=None if body is None else json.dumps(body).encode())
         with urllib.request.urlopen(request, timeout=3) as response:
             return json.load(response)
+
+    def test_trunk_status_preserves_call_ids(self):
+        data = self.call("/api/status")
+        self.assertEqual(data["channel_name"], "Test")
+        self.assertEqual(data["p25_trunk"]["p25t.tg"], "123")
+        self.assertEqual(data["p25_trunk"]["p25t.src"], "456")
+
+    def test_trunk_failure_keeps_core_status(self):
+        original = self.link.view_section
+        def view(section):
+            if section == "p25_trunk":
+                raise OSError("Unavailable")
+            return original(section)
+        self.link.view_section = view
+        data = self.call("/api/status")
+        self.assertEqual(data["channel_name"], "Test")
+        self.assertEqual(data["p25_trunk_error"], "Unavailable")
 
     def test_no_token(self):
         with self.assertRaises(urllib.error.HTTPError) as raised:

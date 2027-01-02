@@ -4,3 +4,4 @@
 node_modules/
 vendor/
 __pycache__/
+site-names.json
