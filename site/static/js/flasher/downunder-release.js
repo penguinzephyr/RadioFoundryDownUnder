@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2027 Rodney Grech
 
 import { forDevBuild, verify } from "./manifest.js";
 
@@ -17,4 +18,14 @@ export async function loadDownUnderRelease(root, entry, fb, board) {
 	manifest.dev_build = entry.prerelease;
 	await verify(manifest, image, fb, board.id);
 	return { manifest, image, source: entry.version, origin: "release", board };
+}
+
+// Hide prereleases until the user opts in, including dev tags mislabeled as stable.
+export function selectDownUnderRelease(list, includeDev, selected, boardId) {
+	const dev = entry => !!entry.prerelease || /-dev\.?\d+$/.test(entry.version);
+	const releases = (list?.releases || []).filter(entry => entry.board === boardId && (includeDev || !dev(entry)));
+	const stable = releases.filter(entry => !dev(entry));
+	const entry = releases.find(entry => entry.version === selected)
+		|| stable.find(entry => entry.version === list?.latest) || stable[0] || null;
+	return {releases, entry};
 }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2027 Rodney Grech
 // The web flasher: a step-by-step page over the modules beside it. Three tasks:
 //
 //   update    a radio that runs RadioFoundry: connect once, keep its build (or edit it), write the current release
@@ -29,7 +30,7 @@ import { makePlan, KEEP, MERGE } from "./plan.js";
 import { radioPicture, holdKeys, keyList, hasNoScreen, offKey } from "./radiotop.js";
 import { validRef, refShort, defaultRef, firmwareName, betaLink } from "./version.js";
 import { verify, segments, forDevBuild, ManifestError } from "./manifest.js";
-import { loadDownUnderRelease } from "./downunder-release.js";
+import { loadDownUnderRelease, selectDownUnderRelease } from "./downunder-release.js";
 import { stampedImage as stampState } from "./stamp.js";
 import { Dfu, DfuError, NormalModeError, WebUsbTransport, checkKey, usbSupported } from "./dfu.js";
 import { Link, LinkError, CableError, SerialStream, RFOUNDRY_USB, RFOUNDRY_NET, CABLES, probe, whyNoAnswer, noAnswerKey, serialSupported, serialApi, choosePort, browserErrorKey, noDeviceChosen, knownRadioPort } from "./link.js";
@@ -129,7 +130,7 @@ const initialState = () => ({
 	task: null, step: 0, data: null, radio: null, board: null, selection: null, sim: null, fakeRadio: null,
 	look: null,		// the look card picked (radios.json looks id), null for the radio's own: the model stamped (stampedImage)
 	firmware: null,		// {manifest, image, source}
-	downUnderVersion: null, downUnderDownloading: false,
+	downUnderVersion: null, downUnderDownloading: false, downUnderIncludeDev: false,
 	now: null,		// what runs on the radio: {kind: "rfoundry", probe} | {kind: "stock", version} | {kind: "unknown"}, with
 			// openfw: true when the user chose "Another open firmware" (explain.js nowFor), plus radioType and git
 			// once a probe recognized it (openfwRecognized): then the step backs it up (openfw.js)
@@ -1212,9 +1213,9 @@ function downUnderUpdate(out, status) {
 	const current = () => S.now?.probe === probe && S.board === board && S.task === "update";
 	const draw = () => {
 		const list = data.downUnderReleases;
-		const entry = list?.releases.find((r) => r.version === (S.downUnderVersion || list.latest));
+		const { releases, entry } = selectDownUnderRelease(list, !!S.downUnderIncludeDev, S.downUnderVersion, board.id);
 		const busy = !!S.downUnderDownloading;
-		const picker = list?.releases.length ? h("label", {},
+		const picker = releases.length ? h("label", {},
 			t("flash.update.release_version"), " ",
 			h("select", { disabled: busy, onchange: (e) => {
 				S.downUnderVersion = e.target.value;
@@ -1223,9 +1224,22 @@ function downUnderUpdate(out, status) {
 				draw();
 				out.querySelector("select")?.focus();
 			} }, !entry ? h("option", { value: "", disabled: true, selected: true }, t("flash.update.release_choose")) : null,
-			...list.releases.map((r) => h("option", { value: r.version, selected: r === entry },
+			...releases.map((r) => h("option", { value: r.version, selected: r === entry },
 				r.version === list.latest ? t("flash.update.release_latest", { version: r.version })
 					: r.prerelease ? t("flash.update.release_pre", { version: r.version }) : r.version)))) : null;
+
+		const includeDev = h("label", { class: "toggle", title: t("flash.update.include_dev_warning") },
+			h("input", { type: "checkbox", checked: !!S.downUnderIncludeDev, disabled: busy,
+				onchange: (event) => {
+					S.downUnderIncludeDev = event.target.checked;
+					S.downUnderVersion = null;
+					S.firmware = null;
+					status.replaceChildren();
+					draw();
+				} }),
+			h("span", {}, t("flash.update.include_dev"), " ",
+				h("span", { tabindex: "0", role: "note", title: t("flash.update.include_dev_warning"),
+					"aria-label": t("flash.update.include_dev_warning") }, "ⓘ")), h("span"));
 		const go = async () => {
 			if (S.firmware) return next();
 			if (!entry || busy) return;
@@ -1252,6 +1266,7 @@ function downUnderUpdate(out, status) {
 				h("dt", {}, t("flash.update.radio")), h("dd", {}, S.radio.name),
 				h("dt", {}, t("flash.update.version")), h("dd", {}, firmwareName(probe.version))),
 			h("p", {}, t("flash.update.release_help")),
+			includeDev,
 			picker || h("p", { role: "status" }, t(list ? "flash.update.release_unavailable" : "flash.update.release_loading")),
 			S.firmware ? imageReady() : null,
 			h("label", { class: "toggle" },

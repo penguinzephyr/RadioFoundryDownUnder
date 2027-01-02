@@ -104,3 +104,10 @@ when returning to the console.
 The embedded view hides only the original site header, introduction, footer and
 practice links. The six flasher task workflows and editor logic are unchanged.
 The full-page option retains the original site presentation.
+
+The published-release picker defaults to stable builds. **Include development
+releases** adds development versions to its dropdown; its hover warning explains
+that experimental releases can introduce bugs, regressions and instability.
+Unchecking it resets the selection to a stable release and clears a previously
+loaded firmware selection. Mirrored prerelease images retain checksum and model
+validation. No installation starts when the checkbox changes.
