@@ -111,3 +111,8 @@ that experimental releases can introduce bugs, regressions and instability.
 Unchecking it resets the selection to a stable release and clears a previously
 loaded firmware selection. Mirrored prerelease images retain checksum and model
 validation. No installation starts when the checkbox changes.
+
+The release picker shows the selected version’s published GitHub release notes
+below the dropdown, including development releases when enabled. Notes are
+rendered as text, not executable HTML, with a link to the original release.
+The verified mirror catalog stores notes alongside the matching version.

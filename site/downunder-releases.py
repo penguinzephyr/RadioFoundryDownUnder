@@ -52,7 +52,9 @@ def main():
         major, minor, patch, dev = match.groups()
         prerelease = bool(release["prerelease"] or dev is not None)
         versions.append(((int(major), int(minor), int(patch or 0), 0 if prerelease else 1, int(dev or 0)),
-                         {"version": tag, "prerelease": prerelease, "sha256": digest, "board": board}))
+                         {"version": tag, "prerelease": prerelease, "sha256": digest, "board": board,
+                          "notes": release.get("body") or "", "title": release.get("name") or tag,
+                          "url": release.get("html_url") or ""}))
     versions.sort(key=lambda item: item[0], reverse=True)
     entries = [entry for _, entry in versions]
     latest = None

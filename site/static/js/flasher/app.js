@@ -1268,6 +1268,14 @@ function downUnderUpdate(out, status) {
 			h("p", {}, t("flash.update.release_help")),
 			includeDev,
 			picker || h("p", { role: "status" }, t(list ? "flash.update.release_unavailable" : "flash.update.release_loading")),
+
+			entry ? h("section", { class: "release-notes", "aria-live": "polite",
+				style: "margin:1rem 0;padding:1rem;border:1px solid var(--border);border-radius:8px" },
+				h("h3", {}, t("flash.update.release_notes"), " · ", entry.version),
+				h("div", { style: "white-space:pre-wrap;overflow-wrap:anywhere;max-height:20rem;overflow:auto;font:inherit;font-size:.9rem;line-height:1.65;margin-top:.65rem" },
+					entry.notes || t("flash.update.release_notes_empty")),
+				typeof entry.url === "string" && entry.url.startsWith("https://github.com/")
+					? h("p", { class: "small" }, h("a", { href: entry.url, target: "_blank", rel: "noopener noreferrer" }, t("flash.update.release_notes_link"))) : null) : null,
 			S.firmware ? imageReady() : null,
 			h("label", { class: "toggle" },
 				h("input", { type: "checkbox", checked: !!S.updateBackup, disabled: busy, onchange: (e) => {

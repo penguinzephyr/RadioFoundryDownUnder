@@ -53,3 +53,11 @@ test("development images retain checksum and model validation", async (t) => {
 	assert.equal(result.manifest.dev_build,true);
 	await assert.rejects(loadDownUnderRelease("../",{...entry,sha256:"0".repeat(64)},fb,board),/SHA-256/);
 });
+
+test("release notes follow the selected version and the stable fallback", () => {
+	const stable={board:"test",version:"v0.6",notes:"Stable changes",prerelease:false};
+	const dev={board:"test",version:"v0.6.1-dev2",notes:"Development changes",prerelease:true};
+	const list={latest:stable.version,releases:[dev,stable]};
+	assert.equal(selectDownUnderRelease(list,true,dev.version,"test").entry.notes,"Development changes");
+	assert.equal(selectDownUnderRelease(list,false,dev.version,"test").entry.notes,"Stable changes");
+});

@@ -2836,5 +2836,8 @@
  "flash.second.unknown": "This page could not check the firmware of receiver B, so this page cannot restart the radio. Turn the radio off and on to start both receivers. If receiver B does not work afterwards, install RadioFoundry again.",
  "flash.second.done.lead": "Next, this page confirms that RadioFoundry is running on both receivers.",
  "flash.update.include_dev": "Include development releases",
- "flash.update.include_dev_warning": "Development releases are experimental and may introduce bugs, regressions or instability. Back up your radio before installing."
+ "flash.update.include_dev_warning": "Development releases are experimental and may introduce bugs, regressions or instability. Back up your radio before installing.",
+ "flash.update.release_notes": "Release notes",
+ "flash.update.release_notes_empty": "No release notes were published for this version.",
+ "flash.update.release_notes_link": "View release on GitHub"
 }

@@ -2836,5 +2836,8 @@
  "flash.second.unknown": "Questa pagina non ha potuto controllare il firmware del ricevitore B, quindi non può riavviare la radio. Spegni e riaccendi la radio per avviare entrambi i ricevitori. Se poi il ricevitore B non funziona, installa di nuovo RadioFoundry.",
  "flash.second.done.lead": "Ora questa pagina verifica che RadioFoundry sia in funzione su entrambi i ricevitori.",
  "flash.update.include_dev": "Includi versioni di sviluppo",
- "flash.update.include_dev_warning": "Le versioni di sviluppo sono sperimentali e possono introdurre bug, regressioni o instabilità. Esegui un backup della radio prima di installarle."
+ "flash.update.include_dev_warning": "Le versioni di sviluppo sono sperimentali e possono introdurre bug, regressioni o instabilità. Esegui un backup della radio prima di installarle.",
+ "flash.update.release_notes": "Note di rilascio",
+ "flash.update.release_notes_empty": "Non sono state pubblicate note per questa versione.",
+ "flash.update.release_notes_link": "Visualizza il rilascio su GitHub"
 }
