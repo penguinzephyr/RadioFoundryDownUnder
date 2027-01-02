@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The RadioFoundry Authors
+# Copyright (c) 2027 Rodney Grech
 #
 # The feature checklist (tests/hil/README.md, "Bring-up mode"): one table per feature, never a column per radio. The
 # tests say which feature they check (@pytest.mark.feature("<id>")), so this file lists no tests. A radio's state for
@@ -708,6 +709,12 @@ spec = "docs/spec/fota.md"
 [feature.audio_probe]
 switch = "AUDIO_PROBE"
 spec = "docs/spec/usb-audio.md"
+
+[feature.voice_stream]
+switch = "VOICE_STREAM"
+spec = "docs/spec/voice-stream.md"
+source = ["core/radio/voice_stream.c", "core/radio/radio_p25.c", "core/debuglink/debuglink.c"]
+manual = ["On an owner-authorized receive-only test, export clear Phase 1 and Phase 2 calls, verify sequence continuity, call boundaries, host audio, and normal speaker playback; stop export and verify normal operation. Confirm encrypted and unselected calls produce no records."]
 
 [feature.pocsag]
 switch = "POCSAG"

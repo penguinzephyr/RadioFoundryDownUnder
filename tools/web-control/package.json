@@ -1,0 +1,10 @@
+{
+  "name": "rfoundry-web-control",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@blip25/vocoder-decode": "1.3.0"
+  }
+}
