@@ -40,18 +40,25 @@ export class RadioAudio {
     try {
       initialized ||= init();
       await initialized;
+      if(this.context.audioWorklet){
+        await this.context.audioWorklet.addModule('./pcm-worklet.mjs');
+        this.pcmNode=new AudioWorkletNode(this.context,'radio-pcm',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[1]});
+        this.pcmNode.connect(this.gain);this.pcmNode.port.onmessage=e=>this.playback=e.data;
+      }
       await this.api('listen', {on: true});
       this.running = true; this.generation++; this.order.reset(); this.nextTime = 0;
-      this.frames = 0; this.concealed = 0;
+      this.frames = 0; this.concealed = 0;this.dropBase=null;this.maxPollMs=0;this.playback=null;
       this.onState(true); this.report('Listening for clear digital voice…');
       this.poll(this.generation);
     } catch (error) {
+      if(this.pcmNode){this.pcmNode.disconnect();this.pcmNode=null;}
       await this.context.close();
       throw error;
     }
   }
   schedule(pcm) {
     this.peak = Math.max(...pcm.map(Math.abs));
+    if(this.pcmNode){const copy=pcm.slice();this.pcmNode.port.postMessage(copy,[copy.buffer]);return;}
     const now = this.context.currentTime;
     // Keep queued frames contiguous; rebuffer only when the deadline is missed.
     if (this.nextTime < now + 0.005) this.nextTime = now + 0.35;
@@ -84,12 +91,15 @@ export class RadioAudio {
   async poll(generation) {
     while (this.running && generation === this.generation) {
       try {
+        const started=performance.now();
         const response = await (await this.api('voice')).json();
+        this.maxPollMs=Math.max(this.maxPollMs,performance.now()-started);
         if (!this.running || generation !== this.generation) break;
         const bytes = Uint8Array.from(atob(response.packet), c => c.charCodeAt(0));
         const packet = parseVoicePacket(bytes);
+        if(this.dropBase===null)this.dropBase=packet.dropped;
         for (const frame of packet.frames) this.frame(frame);
-        this.report(this.frames ? `Live audio · ${this.frames} frames · ${packet.dropped} radio drops · ${this.concealed} concealed  ·  ${this.context.state}  ·  peak ${(this.peak || 0).toFixed(4)}` : 'Listening for clear digital voice…');
+        this.report(this.frames ? `Live audio · ${this.frames} frames · ${(packet.dropped-this.dropBase)>>>0} session drops · ${this.concealed} concealed  ·  8→${(this.context.sampleRate/1000).toFixed(1)} kHz · queue ${Math.round(this.playback?.queuedMs||0)} ms · ${this.playback?.rebuffers||0} buffer restarts · max poll ${Math.round(this.maxPollMs)} ms` : 'Listening for clear digital voice…');
         await new Promise(resolve => setTimeout(resolve, 80));
       } catch (error) {
         this.report(error.message, true);
@@ -105,6 +115,7 @@ export class RadioAudio {
     this.sources.clear();
     try { await this.api('listen', {on: false}); } catch {}
     if (this.decoder) { this.decoder.free(); this.decoder = null; }
+    if(this.pcmNode){this.pcmNode.disconnect();this.pcmNode=null;}
     if (this.context) await this.context.close();
     this.onState(false);
   }

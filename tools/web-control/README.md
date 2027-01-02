@@ -116,3 +116,29 @@ The release picker shows the selected version’s published GitHub release notes
 below the dropdown, including development releases when enabled. Notes are
 rendered as text, not executable HTML, with a link to the original release.
 The verified mirror catalog stores notes alongside the matching version.
+
+## Live labels, battery and playback diagnostics
+
+The receiver header shows the radio's battery percentage and voltage on hover.
+It reads the existing `features` view, cached for 15 seconds to limit serial load.
+Unavailable telemetry hides the badge; a genuine 0% remains displayable.
+
+On connect, a read-only CPS client reads the contact records and the existing
+editor decoder resolves their names. No codeplug is written. P25 and DMR show
+channel name, talkgroup alpha tag and frequency. Missing names use numeric IDs;
+analogue modes omit the alpha-tag line. Reconnect after editing contacts to
+refresh the name cache. DMR's received destination names are also used directly.
+
+The PWA manifest and favicon use the red-circle kangaroo badge. An already
+installed app may need to be reopened for its icon cache to update.
+
+Where AudioWorklet is available, receive PCM uses one continuous 8 kHz ring with
+a 16-tap, 64-phase band-limited resampler instead of restarting the resampler at
+each 20 ms packet. Tests cover packet-boundary continuity and pitch at 44.1/48 kHz,
+short calls, silence and bounded latency. The existing scheduling path remains a
+fallback. Gain, speech EQ and limiter defaults are unchanged. Diagnostics show
+session-relative radio drops, concealed frames, output rate, queue depth, buffer
+restarts (including natural call gaps) and maximum poll time. One browser listener
+owns the queue; another tab cannot consume its frames or stop it on page exit.
+These checks verify playback mechanics; subjective live listening remains an
+owner validation step.

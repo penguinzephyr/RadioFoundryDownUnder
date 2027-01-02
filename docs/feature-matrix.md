@@ -187,6 +187,7 @@ is `tools/bringup.py list --radio <id>`.
 | `fota` | not written | not written | not written | not written | not written | not written | not written | not written | off | not written | not written |
 | `fota_unsigned` | not written | not written | not written | not written | not written | not written | not written | not written | off | not written | not written |
 | `audio_probe` | off | off | off | off | off | off | off | off | off | off | off |
+| `voice_stream` | off | off | off | off | off | off | off | off | off | off | off |
 | `pocsag` | off | off | off | off | off | off | off | off | off | off | off |
 | `pager_trigger` | off | off | off | off | off | off | off | off | off | off | off |
 | `p25_discovery` | off | off | off | off | off | off | off | off | off | off | off |
@@ -243,6 +244,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | `DMR_TRUNK_SUPL` | ● | ● | ● | ● | ● | ● | ● | ● | ○ | ● | ● |
 | `DMR_TRUNK_GW` | ● | ● | ● | ● | ● | ● | ● | ● | ○ | ● | ● |
 | `VOICE_CAPTURE` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
+| `VOICE_STREAM` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ | ○ |
 | `DMR_IP_GATEWAY` | ● | ● | ● | ● | ● | ● | ● | ● | ○ | ○ | ● |
 | `ZONE_SHARE` | ● | ● | ● | ● | ● | ● | ● | ● | ○ | ✕ | ● |
 | `DMR_UDP_COMPRESS` | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |
@@ -505,6 +507,7 @@ clock`; ? = not known yet). No driver reads the clock yet ([radio-features.md](s
 | Debug link over the air (UDP 3335 over DMR IP) and the detour (debug link 0x27, 0x28) | `DEBUGLINK_DMRIP` | 6,836* | 6,524* | Bench only, never in a release. About 0.8 KB RAM ([debuglink.md](spec/debuglink.md) 7) |
 | FOTA updates without a signature check: any image the host sends is installed | `FOTA_UNSIGNED` | — | — | Development only, never in a release; needs `FOTA` ([fota.md](spec/fota.md)) |
 | Voice capture for receive tests: the next 32 voice frames received, read over the debug link | `VOICE_CAPTURE` | 264* | 284* | Bench only, never in a release ([debuglink](spec/debuglink.md)) |
+| Clear P25 receive voice streamed over the local debug link for host playback | `VOICE_STREAM` | — | — | Opt-in, off by default; 1,236 B RAM in the measured build ([voice stream](spec/voice-stream.md)) |
 
 ## Whole images
 

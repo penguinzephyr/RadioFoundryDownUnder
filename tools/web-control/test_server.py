@@ -12,6 +12,7 @@ import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
 import server
+from cps_fast import OP_BEGIN
 
 
 class FakeLink:
@@ -28,6 +29,11 @@ class FakeLink:
         return 0, 0, {"p25t.on": "1", "p25t.state": "3", "p25t.wacn": "781824",
                        "p25t.sysid": "721", "p25t.rfss": "1", "p25t.site": "2",
                        "p25t.tg": "123", "p25t.src": "456"}
+
+    def view_prefix(self, section, prefix, limit):
+        assert section == "features" and prefix == "battery"
+        self.battery_reads = getattr(self, "battery_reads", 0) + 1
+        return {"battery": "normal", "battery_pct": "76", "battery_mv": "7820"}
 
     def version(self):
         return {"features": self.features}
@@ -61,9 +67,12 @@ class PanelTests(unittest.TestCase):
         self.link = FakeLink()
         server.LINK = self.link
         server.LISTENING = False
+        server.LISTEN_OWNER = None
 
-    def call(self, path, body=None, token=True):
+    def call(self, path, body=None, token=True, listener=None):
         headers = {"Content-Type": "application/json"}
+        if listener is not None:
+            headers["X-Listener-ID"] = listener
         if token:
             headers["X-Control-Token"] = server.TOKEN
         request = urllib.request.Request(self.base + path, headers=headers,
@@ -120,6 +129,60 @@ class PanelTests(unittest.TestCase):
             finally:
                 server.TOOLS_ROOT = previous
 
+    def test_battery_is_real_and_cached_between_status_polls(self):
+        first = self.call("/api/status")
+        self.assertEqual(first["battery"], {"percent": 76, "millivolts": 7820})
+        self.call("/api/status")
+        self.assertEqual(self.link.battery_reads, 1)
+
+    def test_battery_unavailable_does_not_break_core_status(self):
+        self.link.view_prefix = lambda *args, **kw: {"battery": "none", "battery_pct": "0"}
+        status = self.call("/api/status")
+        self.assertIsNone(status["battery"])
+        self.assertEqual(status["channel_name"], "Test")
+
+    def test_zero_percent_battery_is_displayable(self):
+        self.link.view_prefix = lambda *args, **kw: {"battery": "low", "battery_pct": "0"}
+        self.assertEqual(self.call("/api/status")["battery"]["percent"], 0)
+
+    def test_alpha_tag_prefers_radio_contact_and_falls_back_to_number(self):
+        status = {"mode": "p25", "p25_trunk": {"p25t.tg": "20005"}}
+        known = server.digital_label(status, {"groups": {"20005": "Operations"}, "units": {}})
+        self.assertEqual(known["name"], "Operations")
+        unknown = server.digital_label(status, {"groups": {}, "units": {}})
+        self.assertEqual(unknown["id"], 20005)
+        self.assertEqual(unknown["name"], "")
+        self.assertIsNone(server.digital_label({"mode": "fm"}, {"groups": {}, "units": {}}))
+
+    def test_dmr_uses_the_radios_received_destination_name(self):
+        status = {"mode": "dmr", "dmr_call": {"call.dst": "91", "call.group": "1", "call.dst_name": "Worldwide"}}
+        self.assertEqual(server.digital_label(status, {"groups": {}, "units": {}})["name"], "Worldwide")
+
+    def test_contact_reader_refuses_write_operations(self):
+        with self.assertRaises(ValueError):
+            server.ContactReader(self.link).request(OP_BEGIN)
+
+    def test_pwa_uses_the_roo_icon(self):
+        with urllib.request.urlopen(self.base + "/manifest.webmanifest?v=roo-1") as response:
+            manifest = json.load(response)
+            self.assertEqual(response.headers["Content-Type"], "application/manifest+json")
+            self.assertEqual(manifest["icons"][0]["src"], "/icon.svg?v=roo-1")
+        with urllib.request.urlopen(self.base + "/icon.svg?v=roo-1") as response:
+            self.assertEqual(response.headers["Content-Type"], "image/svg+xml")
+            self.assertIn(b"downunder-badge", response.read())
+
+    def test_only_one_tab_can_consume_voice(self):
+        self.call("/api/listen", {"on": True}, listener="first")
+        with self.assertRaises(urllib.error.HTTPError):
+            self.call("/api/listen", {"on": True}, listener="second")
+        with self.assertRaises(urllib.error.HTTPError):
+            self.call("/api/voice", listener="second")
+        self.call("/api/listen", {"on": False}, listener="second")
+        self.assertTrue(server.LISTENING)
+        self.call("/api/voice", listener="first")
+        self.call("/api/listen", {"on": False}, listener="first")
+        self.assertFalse(server.LISTENING)
+
     def test_no_token(self):
         with self.assertRaises(urllib.error.HTTPError) as raised:
             self.call("/api/listen", {"on": True}, token=False)
@@ -135,14 +198,14 @@ class PanelTests(unittest.TestCase):
         self.assertFalse(server.LISTENING)
 
     def test_stop_after_unplug(self):
-        server.LISTENING = True
+        self.call("/api/listen", {"on": True})
         self.link.fail_stop = True
         with self.assertRaises(urllib.error.HTTPError):
             self.call("/api/listen", {"on": False})
         self.assertFalse(server.LISTENING)
 
     def test_disconnect_after_unplug(self):
-        server.LISTENING = True
+        self.call("/api/listen", {"on": True})
         self.link.fail_stop = True
         with self.assertRaises(urllib.error.HTTPError):
             self.call("/api/disconnect", {})

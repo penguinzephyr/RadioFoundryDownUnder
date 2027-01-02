@@ -338,3 +338,8 @@ input, KISS / HTTP / rigctld, LRRP, AX.25 / APRS, DMR data) have seeded mutation
 that feed exact-size heap buffers, so a read past the end is an ASan report; `RFOUNDRY_FUZZ_ITERS=<n>` replaces the small
 default counts and `RFOUNDRY_FUZZ_SEED=<n>` varies the seed, e.g. `RFOUNDRY_FUZZ_ITERS=1000000 make -C tests/host SANITIZE=1`
 for a long run by hand.
+
+Serial receive voice export (`VOICE_STREAM`) is enabled in the receiver-tools
+profile on boards that support P25. The network-heavy maximal profile leaves it
+off so both combinations fit within the existing linker limits; it is not left
+unbuilt. Its feature-disabled path remains covered by the default builds.
