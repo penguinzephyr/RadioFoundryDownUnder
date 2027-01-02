@@ -227,7 +227,7 @@ TESTS   += p25TrunkTest
 P25TRUNK := $(CORE)/p25/p25_tsbk.c $(CORE)/p25/p25_follow.c $(CORE)/p25/p25_engine.c $(CORE)/air/air_session.c \
             $(CORE)/air/air_framer.c $(CORE)/air/air_softmodem.c $(P25) $(FEC) $(RXSEEN)
 p25TrunkTest: p25TrunkTest.c $(P25TRUNK) $(wildcard $(CORE)/p25/*.h) $(wildcard $(CORE)/air/*.h) $(ROOT)/hal/hal_air.h
-	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_AIR=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_PHASE2=1 -DCONFIG_DMR=1 -o $@ p25TrunkTest.c $(P25TRUNK) -lm
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_AIR=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_PHASE2=1 -DCONFIG_DMR=1 -DCONFIG_P25_ALIAS=1 -o $@ p25TrunkTest.c $(P25TRUNK) -lm
 
 # P25 Phase 2 outbound receive (CONFIG_P25_PHASE2): its codes against the standard, whole channels into the engine
 TESTS   += p25p2Test
@@ -235,6 +235,14 @@ P25P2   := $(wildcard $(CORE)/p25/p25p2*.c) $(CORE)/air/air_framer.c $(CORE)/air
            $(P25) $(FEC) $(RXSEEN)
 p25p2Test: p25p2Test.c $(P25P2) $(wildcard $(CORE)/p25/*.h) $(wildcard $(CORE)/air/*.h) $(ROOT)/hal/hal_air.h
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -DCONFIG_AIR=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_PHASE2=1 -DCONFIG_DMR=1 -o $@ p25p2Test.c $(P25P2) -lm
+
+TESTS += p25MotorolaTest
+p25MotorolaTest: p25MotorolaTest.c $(CORE)/p25/p25_motorola.c $(wildcard $(CORE)/p25/p25_motorola*.h)
+	$(CC) $(CFLAGS) -I$(ROOT)/hal -DCONFIG_P25_ALIAS=1 -o $@ p25MotorolaTest.c $(CORE)/p25/p25_motorola.c
+run: run-p25-motorola
+.PHONY: run-p25-motorola
+run-p25-motorola: p25MotorolaTest
+	./p25MotorolaTest
 
 # The full-rate voice path: engine frames through the full-rate decoder to PCM blocks (core/imbe/imbeVoice.c)
 TESTS   += imbeVoiceTest
@@ -2694,9 +2702,9 @@ run-hrc-pcm: hrc7000PcmTest
 
 # Combined feature navigation preview.
 uiSimCustomTools: uiSim.c $(UIDEPS) $(CJK)
-	$(CC) $(UIFLAGS) -DCONFIG_PAGER_TRIGGER=1 -DCONFIG_SMARTSCAN=1 -DCONFIG_SYSTEM_STATS=1 -DCONFIG_ACARS=1 -DCONFIG_AM_RX=1 -DCONFIG_WATERFALL=1 -DCONFIG_AIR_RAW=1 -DCONFIG_PAGER_TX=1 -DCONFIG_POCSAG=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_DISCOVERY=1 -DCONFIG_P25_EVENTS=1 -DCONFIG_SATELLITE_TLE=1 -o $@ uiSim.c $(UIAPP) $(CJK) -lz
+	$(CC) $(UIFLAGS) -DCONFIG_P25_ALIAS=1 -DCONFIG_PAGER_TRIGGER=1 -DCONFIG_SMARTSCAN=1 -DCONFIG_SYSTEM_STATS=1 -DCONFIG_ACARS=1 -DCONFIG_AM_RX=1 -DCONFIG_WATERFALL=1 -DCONFIG_AIR_RAW=1 -DCONFIG_PAGER_TX=1 -DCONFIG_POCSAG=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_DISCOVERY=1 -DCONFIG_P25_EVENTS=1 -DCONFIG_SATELLITE_TLE=1 -o $@ uiSim.c $(UIAPP) $(CJK) -lz
 uiFlowTestCustomTools: uiFlowTest.c $(UIDEPS)
-	$(CC) $(UIFLAGS) -DCONFIG_PAGER_TRIGGER=1 -DCONFIG_SMARTSCAN=1 -DCONFIG_SYSTEM_STATS=1 -DCONFIG_ACARS=1 -DCONFIG_AM_RX=1 -DCONFIG_WATERFALL=1 -DCONFIG_AIR_RAW=1 -DCONFIG_PAGER_TX=1 -DCONFIG_POCSAG=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_DISCOVERY=1 -DCONFIG_P25_EVENTS=1 -DCONFIG_SATELLITE_TLE=1 -o $@ uiFlowTest.c $(UIAPP) -lz
+	$(CC) $(UIFLAGS) -DCONFIG_P25_ALIAS=1 -DCONFIG_PAGER_TRIGGER=1 -DCONFIG_SMARTSCAN=1 -DCONFIG_SYSTEM_STATS=1 -DCONFIG_ACARS=1 -DCONFIG_AM_RX=1 -DCONFIG_WATERFALL=1 -DCONFIG_AIR_RAW=1 -DCONFIG_PAGER_TX=1 -DCONFIG_POCSAG=1 -DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_DISCOVERY=1 -DCONFIG_P25_EVENTS=1 -DCONFIG_SATELLITE_TLE=1 -o $@ uiFlowTest.c $(UIAPP) -lz
 
 P25_HOME_HISTORY_DEMO = p25rx:9991234,201 p25rxend wait:34000 p25rx:9991234,1999 p25rxend wait:8000 p25rx:9991234,201 p25rxend wait:8000 expect:shows=Last_heard expect:shows=Main_Ops expect:shows=TG_1999
 
@@ -2707,8 +2715,8 @@ ui-gallery-custom-tools: uiSimCustomTools
 	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'p25 dlmode:fm ok 7 2 up up ok back back back ok 8 8 ok back back back p25t:2 p25site:ABC,253,247,ABCDE,123 p25rate:40 expect:screen=home expect:shows=Cabbage_Tree_Mtn expect:shows=40_TSBK/s $(P25_HOME_HISTORY_DEMO)' --out $(ROOT)/docs/ux/screens/240x320i10x5/p25_roam_home.png
 	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'p25 ok 8 8 ok p25t:2 p25site:ABC,253,247 down down down down down down ok expect:screen=p25-roam-neighbors expect:shows=253-248' --out $(ROOT)/docs/ux/screens/240x320i10x5/p25_roam_neighbors.png
 	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'p25 ok 8 8 ok p25t:2 p25site:ABC,253,247 p25site:ABD,253,248 down down down down down down down ok expect:screen=p25-roam-history expect:shows=253-247 expect:shows=253-248' --out $(ROOT)/docs/ux/screens/240x320i10x5/p25_roam_history.png
-	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'chkind:0,p25,Demo_P25 up down ok 7 2 up up ok back back back p25t:3,201 p25site:ABC,253,247,ABCDE,123 p25rx:9991234,201 expect:screen=home expect:shows=On_air p25rxend p25t:2,201 p25site:ABC,253,247,ABCDE,123 p25rate:40 expect:shows=40_TSBK/s expect:shows=Cabbage_Tree_Mtn $(P25_HOME_HISTORY_DEMO)' --out $(ROOT)/docs/ux/screens/240x320i10x5/p25_home_call.png
-	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'chkind:0,p25,Demo_P25 up down ok 7 2 up up ok ok back back back p25t:3,201 p25site:ABC,253,247,ABCDE,123 p25rx:9991234,201 expect:screen=home expect:shows=On_air p25rxend p25t:2,201 p25site:ABC,253,247,ABCDE,123 p25rate:40 expect:shows=40_TSBK/s expect:shows=Cabbage_Tree_Mtn $(P25_HOME_HISTORY_DEMO)' --out $(ROOT)/docs/ux/screens/240x320i10x5/p25_home_site.png
+	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'chkind:0,p25,Demo_P25 up down ok 7 2 up up ok back back back p25t:3,201 p25site:ABC,253,247,ABCDE,123 p25rx:9991234,201 expect:screen=home expect:shows=On_air p25rxend p25t:2,201 p25site:ABC,253,247,ABCDE,123 p25rate:40 expect:shows=40_TSBK/s expect:shows=Cabbage_Tree_Mtn $(P25_HOME_HISTORY_DEMO) p25alias:P323 expect:shows=P323' --out $(ROOT)/docs/ux/screens/240x320i10x5/p25_home_call.png
+	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'chkind:0,p25,Demo_P25 up down ok 7 2 up up ok ok back back back p25t:3,201 p25site:ABC,253,247,ABCDE,123 p25rx:9991234,201 expect:screen=home expect:shows=On_air p25rxend p25t:2,201 p25site:ABC,253,247,ABCDE,123 p25rate:40 expect:shows=40_TSBK/s expect:shows=Cabbage_Tree_Mtn $(P25_HOME_HISTORY_DEMO) p25alias:P323 expect:shows=P323' --out $(ROOT)/docs/ux/screens/240x320i10x5/p25_home_site.png
 	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'pagertriggerfm ok 8 1 ok down down down ok down ok 1 2 3 4 5 6 7 ok down ok 3 ok up up ok pagerpage:CREW_MEETING_AT_14_30 expect:screen=pager-trigger-page' --out $(ROOT)/docs/ux/screens/240x320i10x5/pager_trigger.png
 	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'ok 8 7 ok back back back expect:screen=home' --out $(ROOT)/docs/ux/screens/240x320i10x5/smartscan_home.png
 	./uiSimCustomTools --geom 240x320i10x5 --map K --script 'ok 8 7 expect:screen=smartscan' --out $(ROOT)/docs/ux/screens/240x320i10x5/smartscan.png

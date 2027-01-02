@@ -269,6 +269,7 @@ typedef struct {
 	uint8_t bt_flags;		// BT_FLAG_* headset levels and options, 0 = defaults
 	uint32_t pager_trigger_extra_ric[2];
 	uint8_t pager_trigger_extra_digits[2];
+	uint8_t p25_alias_enabled;	// 0 = disabled, including older settings records
 } settings_t;
 
 // Pages: settings_t is stored as records of SETTINGS_PAGE_BYTES each (settings-store.md 2.1). Only the pages its size

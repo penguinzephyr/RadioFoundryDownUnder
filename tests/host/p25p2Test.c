@@ -659,7 +659,9 @@ static void s_voice(const uint8_t frame[9], uint8_t errs, void *ctx)
 	got.voice++;
 }
 
-static const p25p2_sink_t sink = { s_start, s_update, s_voice, s_end, s_why, s_msg };
+static const p25p2_sink_t sink = {
+	.start = s_start, .update = s_update, .voice = s_voice, .end = s_end, .why = s_why, .msg = s_msg,
+};
 
 static bool saw_why(p25p2_why_t w)
 {

@@ -551,6 +551,7 @@ typedef enum {
 	// The fixed position's altitude in meters, POSITION_ALT_NONE = not set (Settings > Location > Fixed position;
 	// position_cfg_t.fix_alt_m). Satellite passes need it
 	UI_SET_POS_FIXED_ALT,
+	UI_SET_P25_ALIAS,	// Settings > Talk & listen
 	UI_SET_COUNT
 } ui_setting_t;
 

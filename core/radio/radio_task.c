@@ -76,7 +76,12 @@ static uint32_t settings_sent, settings_taken, settings_published;
 #if CONFIG_ACARS
 static SemaphoreHandle_t acars_lock;
 #endif
-static radio_view_t shared_view;	// the published copy, under view_lock
+// Readers use the published copy under view_lock, away from the modem's receive path.
+#if CONFIG_P25_ALIAS
+static radio_view_t shared_view RFOUNDRY_COLD_RAM;
+#else
+static radio_view_t shared_view;
+#endif
 #if CONFIG_SATELLITE_TLE
 static radio_satellite_view_t shared_satellite_view;
 // A static, not pvPortMalloc: held for as long as the radio runs, so a build that can't hold it fails to link. Zeroed at

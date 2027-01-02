@@ -12,6 +12,9 @@
 #include "p25/p25_follow.h"
 #include "codeplug/codeplug_modes.h"
 #include "radio/radio_bands.h"
+#if CONFIG_P25_ALIAS
+#include "settings/settings.h"
+#endif
 #if CONFIG_P25_DISCOVERY
 #include "p25/p25_discovery.h"
 #endif
@@ -223,6 +226,46 @@ static radio_p25_trunk_view_t tview;	// the radio task's copy, for any task
 static uint8_t twhy;			// RADIO_TRUNK_WHY_* of the last PTT refused or request failed
 static bool ttx;			// the follower's transmit side is on
 #if P25_P2_RX
+#if CONFIG_P25_ALIAS
+static p25p2_alias_state_t p2_alias_state;
+static uint32_t alias_tail_at;
+static bool alias_tail;
+static bool alias_enabled;
+static uint32_t alias_network;
+static p25_moto_cache_t alias_cache;
+static volatile bool alias_decoded;
+static char talker_alias[P25_ALIAS_LEN + 1];
+static volatile uint8_t talker_alias_seq;
+
+static void p2_alias_show(const char *text)
+{
+	talker_alias_seq++;
+	__atomic_signal_fence(__ATOMIC_SEQ_CST);
+	unsigned i = 0;
+	while (i < P25_ALIAS_LEN && text[i]) {
+		talker_alias[i] = text[i];
+		i++;
+	}
+	memset(talker_alias + i, 0, sizeof talker_alias - i);
+	__atomic_signal_fence(__ATOMIC_SEQ_CST);
+	talker_alias_seq++;
+}
+
+static void p2_alias_clear(void)
+{
+	p2_alias_show("");
+	alias_decoded = false;
+}
+
+static void p2_alias_cached(const p25_p2_t *p)
+{
+	if (!alias_enabled || !p->known || p->enc || p->wrong || p->unit || talker_alias[0])
+		return;
+	const char *text = p25_moto_cache_get(&alias_cache, alias_network, p->src);
+	if (text)
+		p2_alias_show(text);
+}
+#endif
 static bool p2_on;			// the Phase 2 receiver runs (mem->p2)
 static p25p2_stats_t p2_total;		// its counters, kept between voice channels
 #endif
@@ -643,14 +686,29 @@ static void p2_start(const p25p2_call_t *c, void *ctx)
 {
 	p25_p2_t *p = ctx;
 
+#if CONFIG_P25_ALIAS
+	p2_alias_clear();
+#endif
 	p2_fields(p, c);
+#if CONFIG_P25_ALIAS
+	p2_alias_cached(p);
+#endif
 	p2_play(p);
 	p->active = true;
 }
 
 static void p2_update(const p25p2_call_t *c, void *ctx)
 {
-	p2_fields(ctx, c);
+	p25_p2_t *p = ctx;
+#if CONFIG_P25_ALIAS
+	if ((c->have_src && p->src && c->src != p->src) ||
+	    (c->have_dst && p->dst && c->dst != p->dst) || p25p2_call_encrypted(c))
+		p2_alias_clear();
+#endif
+	p2_fields(p, c);
+#if CONFIG_P25_ALIAS
+	p2_alias_cached(p);
+#endif
 }
 
 static void p2_voice(const uint8_t frame[P25P2_VOICE_BYTES], uint8_t errs, void *ctx)
@@ -682,7 +740,28 @@ static void p2_why(p25p2_why_t why, void *ctx)
 	((p25_p2_t *)ctx)->why = (uint8_t)why;
 }
 
-static const p25p2_sink_t p2_sink = { p2_start, p2_update, p2_voice, p2_end, p2_why, NULL };
+#if CONFIG_P25_ALIAS
+static void p2_alias_received(const char *text, void *ctx)
+{
+	const p25_p2_t *p = ctx;
+	if (alias_enabled && !p->wrong && !p->enc) {
+		p25_moto_cache_put(&alias_cache, alias_network, p->src, text);
+		p2_alias_show(text);
+		alias_decoded = true;
+	}
+}
+#endif
+
+#if CONFIG_P25_ALIAS
+static p25p2_sink_t p2_sink = {
+#else
+static const p25p2_sink_t p2_sink = {
+#endif
+	.start = p2_start, .update = p2_update, .voice = p2_voice, .end = p2_end, .why = p2_why,
+#if CONFIG_P25_ALIAS
+	.alias = p2_alias_received,
+#endif
+};
 static const air_session_ops_t p2_ops = { NULL, NULL };	// receive only
 
 // Radio task: the Phase 1 engine and voice path stop for a Phase 2 voice channel (stopped already when coming from
@@ -712,6 +791,13 @@ static void p2_open(p25_mem_t *m, uint8_t slot, const p25_engine_cfg_t *cfg, boo
 	memset(p, 0, sizeof *p);	// (over the engine)
 	p->cfg = *cfg;
 	p->hooks = hooks;
+#if CONFIG_P25_ALIAS
+	alias_tail = false;
+	alias_decoded = false;
+	alias_enabled = SETTINGS_FIELD(p25_alias_enabled) != 0;
+	alias_network = known ? (sys.wacn << 12) | sys.sysid : 0;
+	p2_sink.alias_state = alias_enabled ? &p2_alias_state : NULL;
+#endif
 	p25p2_rx_init(&p->rx, &p2_sink, p);
 	p->rx.stats = p2_total;
 	p->voice_seen = p2_total.voice;
@@ -789,7 +875,26 @@ static void p2_follow(p25_mem_t *m, uint32_t now)
 	}
 	// An end, and each message of the quiet slot after it: the follower keeps the channel by them
 	quiet = why == P25P2_WHY_END_PTT || why == P25P2_WHY_HANGTIME || why == P25P2_WHY_IDLE;
-	if (ends != p->ends_seen || (quiet && pdus != p->pdus_seen))
+	bool ended = ends != p->ends_seen;
+#if CONFIG_P25_ALIAS
+	if (p->active)
+		alias_tail = false;
+	if (alias_enabled && ended && !p->active && !alias_tail && p->known && !p->enc && !p->unit &&
+	    p->src && p->dst) {
+		alias_tail = true;
+		alias_tail_at = now;
+	}
+	if (alias_tail) {
+		p->ends_seen = ends;
+		p->pdus_seen = pdus;
+		if (!alias_decoded && now - alias_tail_at < P25_ALIAS_TAIL_MS)
+			return;
+		alias_tail = false;
+		p25_follow_slot(f, P25_FOLLOW_SLOT_ALIAS_DONE, 0, now);
+		return;
+	}
+#endif
+	if (ended || (quiet && pdus != p->pdus_seen))
 		p25_follow_slot(f, why == P25P2_WHY_IDLE ? P25_FOLLOW_SLOT_FREE : P25_FOLLOW_SLOT_END, 0, now);
 	p->ends_seen = ends;
 	p->pdus_seen = pdus;
@@ -1353,6 +1458,9 @@ void radio_p25_end(void)
 #if CONFIG_IMBE
 	imbeVoiceEnd();
 #endif
+#if P25_P2_RX && CONFIG_P25_ALIAS
+	p2_alias_clear();
+#endif
 	mem = NULL;			// the memory goes back (a lending vocoder rebuilds its state at its next call)
 }
 
@@ -1409,6 +1517,9 @@ bool radio_p25_poll(radio_p25_view_t *v)
 	if (mem == NULL) {
 		n = *v;		// the last call heard stays
 		n.flags = 0;
+#if CONFIG_P25_ALIAS
+		memset(n.talker_alias, 0, sizeof n.talker_alias);
+#endif
 		n.tx = AIR_TX_IDLE;
 		n.trunk = RADIO_P25_TRUNK_OFF;
 		n.p2 = RADIO_P25_P2_NONE;
@@ -1433,6 +1544,16 @@ bool radio_p25_poll(radio_p25_view_t *v)
 	memset(&n, 0, sizeof(n));
 	n.flags = RADIO_P25_ON;
 	n.tx = ev.tx;
+#if P25_P2_RX && CONFIG_P25_ALIAS
+	if (ev.rx_active)
+		p2_alias_clear();
+	uint8_t seq = talker_alias_seq;
+	__atomic_signal_fence(__ATOMIC_SEQ_CST);
+	memcpy(n.talker_alias, talker_alias, sizeof n.talker_alias);
+	__atomic_signal_fence(__ATOMIC_SEQ_CST);
+	if ((seq & 1u) || seq != talker_alias_seq)
+		memcpy(n.talker_alias, v->talker_alias, sizeof n.talker_alias);
+#endif
 #if P25_P2_RX
 	if (p2_on) {
 		// The slot's call as its receiver has it, on the control channel's NAC

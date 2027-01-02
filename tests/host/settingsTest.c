@@ -1075,6 +1075,7 @@ static void test_settings_layout(void)
 		{ offsetof(settings_t, bt_off), 406 },
 		{ offsetof(settings_t, p25_home_layout), 407 },
 		{ offsetof(settings_t, bt_flags), 419 },
+		{ offsetof(settings_t, p25_alias_enabled), 430 },
 		{ offsetof(settings_t, aes_mi_res), 408 },
 		{ offsetof(settings_t, pager_trigger_ric), 412 },
 	};

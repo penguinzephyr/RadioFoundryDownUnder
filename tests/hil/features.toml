@@ -116,6 +116,11 @@ spec = "docs/spec/p25-phase2.md"
 source = ["core/p25/p25p2.h", "core/p25/p25p2_burst.c", "core/p25/p25p2_mac.c", "core/p25/p25p2_rx.c",
           "core/p25/p25p2_rx.h", "core/p25/p25p2_scramble.c"]
 
+[feature.p25_alias]
+switch = "P25_ALIAS"
+spec = "docs/spec/p25-motorola-alias.md"
+source = ["core/p25/p25_motorola.c", "core/p25/p25p2_rx.c", "core/radio/radio_p25.c"]
+
 [feature.nxdn]
 switch = "NXDN"
 spec = "docs/spec/nxdn.md"

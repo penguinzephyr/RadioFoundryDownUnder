@@ -4632,6 +4632,14 @@ static bool run_token(char *t, char *err, size_t len)
 		return true;
 	}
 #if CONFIG_P25_TRUNK
+#if CONFIG_P25_ALIAS
+	if (!strcmp(t, "p25alias") && arg) {
+		str_copy(view.p25.talker_alias, sizeof view.p25.talker_alias, arg);
+		changed();
+		advance(100);
+		return true;
+	}
+#endif
 #if CONFIG_P25_TSBK_RATE
 	if (strcmp(t, "p25rate") == 0) {
 		unsigned rate;
