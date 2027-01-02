@@ -485,3 +485,25 @@ test("a radio write preserves legacy direct dirty edits", async () => {
 	await p.confirm();
 	assert.deepEqual(dirtyFlags(p), [false, true, true]);
 });
+
+test("capcode edits survive opening another codeplug and prompt before a radio read", async () => {
+	const p = await openEditor();
+	p.tab("Capcodes");
+	p.press("Add capcode");
+	const fields = p.dialogs().at(-1).querySelectorAll("input");
+	fields[0].value = "0000123";
+	fields[2].value = "Synthetic alias";
+	p.answer("Save");
+	assert.match(p.root.textContent, /Unsaved capcode edits/);
+	await p.open("other.bin", B());
+	p.tab("Capcodes");
+	assert.deepEqual(p.S.pagerRows, [[123, "", "Synthetic alias"]]);
+	p.press("Read aliases from radio");
+	assert.match(p.dialogText(), /Replace your unsaved capcode edits/);
+	p.answer("Cancel");
+	assert.deepEqual(p.S.pagerRows, [[123, "", "Synthetic alias"]]);
+	const { loadDraft } = await import("../static/js/editor/files.js");
+	const draft = await loadDraft();
+	assert.deepEqual(draft.pagerRows, p.S.pagerRows);
+	assert.equal(draft.pagerDirty, true);
+});

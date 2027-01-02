@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { activeAliasBank, encodeAliasBank, decodeAliasBank, PAGER_BANK_SIZE, readAliasBanks, writeAliasBank } from "../static/js/codeplug/pageraliases.js";
+import { activeAliasBank, encodeAliasBank, decodeAliasBank, PAGER_BANK_SIZE, readAliasBanks, readAliasList, UnreadableAliasBanks, writeAliasBank } from "../static/js/codeplug/pageraliases.js";
 
 test("pager aliases can be read, edited, and written back without replacing the previous bank", async () => {
 	const flash = new Uint8Array(2 * PAGER_BANK_SIZE).fill(255);
@@ -51,4 +51,15 @@ test("2000 fixed records, CRC and interrupted upload recovery", async () => {
 	assert.equal(activeAliasBank([data.slice(0, PAGER_BANK_SIZE), data.slice(PAGER_BANK_SIZE)]).rows.length, 2000);
 	await writeAliasBank(fl, 0, []);
 	assert.equal(activeAliasBank([data.slice(0, PAGER_BANK_SIZE), data.slice(PAGER_BANK_SIZE)]).rows.length, 0);
+});
+
+test("reading distinguishes blank banks, a valid empty list, and unreadable banks", async () => {
+	const flash = new Uint8Array(PAGER_BANK_SIZE * 2).fill(255);
+	const radio = { read: async (address) => flash.slice(address, address + 4096) };
+	assert.deepEqual(await readAliasList(radio, 0), []);
+	flash.set(encodeAliasBank([[123, "Test", "Alias"]], 1));
+	flash[20] ^= 1;
+	await assert.rejects(readAliasList(radio, 0), UnreadableAliasBanks);
+	flash.set(encodeAliasBank([], 2), PAGER_BANK_SIZE);
+	assert.deepEqual(await readAliasList(radio, 0), []);
 });

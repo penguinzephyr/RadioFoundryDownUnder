@@ -96,6 +96,8 @@ data, writes the inactive bank with PGW2, verifies all its blocks, then commits 
 upload leaves the previous valid bank intact. A committed empty list clears the database.
 
 Without a valid committed bank, or on boards without a bank reservation, RICs display without aliases.
+When neither bank is valid, the editor reports unreadable alias data if either bank contains data. Two erased banks
+read as an empty list.
 
 The CLI `tools/pager_aliases.py` and the Codeplug Editor import and export CSV (RIC, Agency, Alias).
 The editor's Capcodes tab also lets users add, edit, and delete alias records before writing a bank. A bank upload replaces the entire list; a header-only CSV clears it. Stop paging before programming.

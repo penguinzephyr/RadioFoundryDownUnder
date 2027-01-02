@@ -114,6 +114,12 @@ either: the radio keeps its own unless the software writes them in RadioFoundry'
 The page keeps the working codeplug in the browser, so closing or reloading the page doesn't lose edits. **New** starts
 over.
 
+### Pager aliases
+
+Open **Capcodes (Pager aliases)** to edit the pager alias list. The editor keeps alias edits in the browser draft
+when you reload or open another codeplug. Importing a CSV or reading aliases from the radio asks before replacing
+unsaved edits. Use **Export alias CSV** to save a separate copy. **Write aliases to radio** replaces the entire list.
+
 ### Agency groups
 
 The **Contacts** tab has an **Agency Groups** sidebar. **Add Group**, **Rename** and **Delete** manage groups. Choose

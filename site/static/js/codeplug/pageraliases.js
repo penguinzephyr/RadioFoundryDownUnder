@@ -82,6 +82,15 @@ export function activeAliasBank(banks) {
 	});
 	return active;
 }
+export class UnreadableAliasBanks extends Error {}
+
+export async function readAliasList(fl, addr, signal) {
+	const banks = await readAliasBanks(fl, addr, signal);
+	const active = activeAliasBank(banks);
+	if (active.index < 0 && banks.some((bank) => bank.some((byte) => byte !== 255)))
+		throw new UnreadableAliasBanks("No valid pager alias bank");
+	return active.rows;
+}
 export async function writeAliasBank(fl, addr, rows, signal) {
 	const banks = await readAliasBanks(fl, addr, signal);
 	for (const b of banks)

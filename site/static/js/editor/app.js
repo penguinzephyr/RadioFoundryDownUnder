@@ -28,7 +28,7 @@ import { syncModes, unitIds, unitIdsSent, countSecrets, withoutSecrets } from ".
 import { openFile, saveBytes, tftpBytes, datedName, FileError, imageFrom, areaUnreadable, dropUnreadable, saveDraft, loadDraft, clearDraft, saveRadioImage, loadRadioImage, draftWithMetadata, restoreDraftMetadata } from "./files.js";
 import { extensions } from "./extensions.js";
 import "./parts.js";
-import { PAGER_ALIAS_HEADER, PAGER_BANK_COUNT, PAGER_BANK_SIZE, encodeAliasBank, readAliasBanks, activeAliasBank, writeAliasBank } from "../codeplug/pageraliases.js";
+import { PAGER_ALIAS_HEADER, PAGER_BANK_COUNT, PAGER_BANK_SIZE, encodeAliasBank, readAliasList, UnreadableAliasBanks, writeAliasBank } from "../codeplug/pageraliases.js";
 import { parse as parseCsv, stringify as stringifyCsv } from "../codeplug/csv.js";
 import * as diag from "../diag.js";
 import { initReporting, reportedLine } from "../report.js";
@@ -44,6 +44,8 @@ const S = {
 	dirty: false,
 	imageDirty: false,
 	metadataDirty: false,
+	pagerRows: null,
+	pagerDirty: false,
 	tab: "channels",
 	grid: null,
 	radios: [],
@@ -69,7 +71,6 @@ const messages = h("div", { class: "ed-messages", "aria-live": "polite" });
 
 function load(model, name, { fromRadio = false } = {}) {
 	S.model = model;
-	S.pagerRows = null;
 	S.areaSource = fromRadio ? S.conn : null;
 	S.fileName = name;
 	S.history.reset();
@@ -158,7 +159,8 @@ function draftNow() {
 		// with what the user's identity edits are counted from (keepFor)
 		const bytes = saveBytes(encode(S.model));
 		saveDraft(draftWithMetadata(S.model, { bytes, opened: identityBytes(S.model.opened), name: S.fileName, dirty: S.dirty,
-			imageDirty: S.imageDirty, metadataDirty: S.metadataDirty, at: new Date().toISOString() }));
+			imageDirty: S.imageDirty, metadataDirty: S.metadataDirty,
+			pagerRows: S.pagerRows, pagerDirty: S.pagerDirty, at: new Date().toISOString() }));
 	} catch {
 		// an invalid model can't be encoded yet; the next change saves it
 	}
@@ -515,6 +517,18 @@ function openRecord(tab, r) {
 
 // --- Pager aliases ---
 
+function setPagerAliases(rows, dirty) {
+	S.pagerRows = rows;
+	S.pagerDirty = dirty;
+	draftNow();
+	refresh();
+}
+
+function replacePagerAliases(label, proceed) {
+	if (S.pagerDirty) confirmDialog(t("editor.pager.discard"), label, proceed);
+	else proceed();
+}
+
 function editPagerAlias(rows, index) {
 	const existing = rows[index];
 	const title = t(existing ? "editor.modes.edit" : "editor.pager.add");
@@ -538,21 +552,21 @@ function editPagerAlias(rows, index) {
 		}
 		const [id, agencyName, aliasName] = next[index];
 		next[index] = [Number(id), agencyName, aliasName];
-		S.pagerRows = next;
 		close();
-		refresh();
+		setPagerAliases(next, true);
 	});
 }
 
 function pagerAliasesTab() {
 	const rows = S.pagerRows ?? [];
+	const loaded = S.pagerRows;
 	const input = h("input", { type: "file", accept: ".csv", hidden: true, onchange: async () => {
 		try {
 			const data = parseCsv(await input.files[0].text());
 			if (JSON.stringify(data.shift()) !== JSON.stringify(PAGER_ALIAS_HEADER)) throw new Error("header");
 			encodeAliasBank(data, 1);
-			S.pagerRows = data.map(([ric, agency, alias]) => [Number(ric), agency.trim(), alias.trim()]);
-			refresh();
+			const imported = data.map(([ric, agency, alias]) => [Number(ric), agency.trim(), alias.trim()]);
+			replacePagerAliases(t("editor.pager.import"), () => setPagerAliases(imported, true));
 		} catch { say(t("editor.pager.invalid"), "bad"); }
 	} });
 	const radioAliases = (write) => exclusive(async () => {
@@ -572,25 +586,28 @@ function pagerAliasesTab() {
 					await writeAliasBank(fl, fast.pagerAliasAddr, rows, signal);
 					bar.set(1, 1);
 				});
+				if (S.pagerRows === loaded) setPagerAliases(rows, false);
 				say(t("editor.pager.done"), "ok");
 			} else {
 				const active = await withProgress(t("editor.pager.read"), async (bar, signal) => {
 					bar.set(0, 1);
-					const result = activeAliasBank(await readAliasBanks(fl, fast.pagerAliasAddr, signal));
+					const result = await readAliasList(fl, fast.pagerAliasAddr, signal);
 					bar.set(1, 1);
 					return result;
 				});
-				S.pagerRows = active.rows;
-				refresh();
+				if (S.pagerRows === loaded) setPagerAliases(active, false);
+				else replacePagerAliases(t("editor.pager.read"), () => setPagerAliases(active, false));
 			}
-		} catch (e) { say(t("editor.pager.invalid") + " " + e.message, "bad"); }
+		} catch (e) {
+			say(e instanceof UnreadableAliasBanks ? t("editor.pager.unreadable") :
+				t("editor.pager.invalid") + " " + e.message, "bad");
+		}
 	});
 	const tableRows = rows.map(([ric, agency, alias], index) => {
 		const actions = h("div", { class: "ed-actions" },
 			button(t("editor.modes.edit"), () => editPagerAlias(rows, index), { quiet: true }),
 			button(t("editor.delete"), () => {
-				S.pagerRows = rows.filter((_, i) => i !== index);
-				refresh();
+				setPagerAliases(rows.filter((_, i) => i !== index), true);
 			}, { quiet: true, danger: true }));
 		return h("tr", {}, h("td", {}, String(ric).padStart(7, "0")), h("td", {}, agency),
 			h("td", {}, alias), h("td", {}, actions));
@@ -598,10 +615,11 @@ function pagerAliasesTab() {
 	return h("div", {},
 		h("p", {}, t("editor.pager.help")),
 		h("p", {}, t("editor.pager.count", { n: rows.length })),
+		S.pagerDirty ? h("p", { class: "notice" }, t("editor.pager.unsaved")) : null,
 		button(t("editor.pager.import"), () => input.click()), input,
 		button(t("editor.pager.export"), () => download("pager-aliases.csv",
 			new TextEncoder().encode(stringifyCsv([PAGER_ALIAS_HEADER, ...rows.map(([ric, agency, alias]) => [String(ric).padStart(7, "0"), agency, alias])])))),
-		button(t("editor.pager.read"), () => radioAliases(false)),
+		button(t("editor.pager.read"), () => replacePagerAliases(t("editor.pager.read"), () => radioAliases(false))),
 		button(t("editor.pager.write"), () => confirmDialog(t("editor.pager.replace", { n: rows.length }),
 			t("editor.pager.write"), () => radioAliases(true)), { primary: true, disabled: S.pagerRows == null }),
 		button(t("editor.pager.add"), () => editPagerAlias(rows, rows.length), { disabled: rows.length >= PAGER_BANK_COUNT }),
@@ -912,7 +930,7 @@ function newCodeplug() {
 	const go = () => {
 		load(empty(), "codeplug");
 		dropKeysNotice();
-		clearDraft();
+		if (S.pagerRows == null) clearDraft();
 	};
 	if (S.dirty) confirmDialog(t("editor.new_confirm"), t("editor.new"), go);
 	else go();
@@ -1667,6 +1685,8 @@ async function start() {
 		const model = decode(imageFrom(draft.bytes));
 		load(model, draft.name || "codeplug");
 		restoreDraftMetadata(S.model, draft);
+		S.pagerRows = draft.pagerRows ?? null;
+		S.pagerDirty = !!draft.pagerDirty;
 		S.model.opened = withIdentity(S.model.opened, draft.opened);
 		S.imageDirty = draft.imageDirty ?? !!draft.dirty;
 		S.metadataDirty = draft.metadataDirty ?? false;
