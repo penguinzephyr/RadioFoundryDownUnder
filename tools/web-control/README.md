@@ -38,12 +38,12 @@ codec binary is linked into firmware or committed here.
 - Preserve contiguous scheduling until the deadline is within 5 ms.
 - Apply gain 6, a 100 Hz high-pass, +3 dB at 450 Hz (Q 0.7), and a -2 dB shelf at 2.4 kHz.
 - Limit at -6 dB with 6 dB knee, 12:1 ratio, 3 ms attack and 150 ms release.
-- Pause screenshots during listening; retain status and navigation controls.
+- Show live serial status in the main console; capture optional screen snapshots only on request while not listening.
 
 The owner confirmed live receive audio on one radio and improved clarity with
 these buffering, gain and EQ settings. This is subjective listening validation;
-other boards and exhaustive Phase 1/2 live coverage remain unverified. The web
-layout remains a prototype and will be redesigned before review.
+other boards and exhaustive Phase 1/2 live coverage remain unverified. The DownUnder console uses native serial status rather than mirroring the radio
+screen. Interface refinement remains in progress in the draft pull request.
 
 ## Host checks
 
