@@ -5,12 +5,15 @@
 import argparse
 import base64
 import json
+import mimetypes
+import os
 import secrets
 import struct
 import sys
 import threading
 import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import unquote, urlsplit
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -21,6 +24,8 @@ try:
     SITE_NAMES = json.loads((ROOT / "site-names.json").read_text(encoding="utf-8"))
 except FileNotFoundError:
     SITE_NAMES = {}
+TOOLS_ROOT = Path(os.environ.get("RFOUNDRY_WEB_TOOLS", str(
+    Path(sys.modules[DebugLink.__module__].__file__).resolve().parents[1] / "build" / "site"))).resolve()
 TOKEN = secrets.token_urlsafe(24)
 LOCK = threading.Lock()
 LINK = None
@@ -50,7 +55,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("X-Frame-Options", "SAMEORIGIN" if self.path.startswith("/workbench/") else "DENY")
         self.end_headers()
         try:
             self.wfile.write(data)
@@ -63,6 +68,27 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.trusted():
             return self.reply(403, {"error": "Use localhost"})
+        if self.path.startswith("/workbench/"):
+            relative = unquote(urlsplit(self.path).path[len("/workbench/"):])
+            path = (TOOLS_ROOT / relative).resolve()
+            if not path.is_relative_to(TOOLS_ROOT):
+                return self.reply(404, {"error": "Not found"})
+            if path.is_dir():
+                path = path / "index.html"
+            if not path.is_file():
+                return self.reply(404, {"error": "Web tools are not built. Run site/build.py from this checkout."})
+            mime = {".js": "text/javascript", ".mjs": "text/javascript", ".wasm": "application/wasm"}.get(
+                path.suffix, mimetypes.guess_type(str(path))[0] or "application/octet-stream")
+            data = path.read_bytes()
+            if path.suffix == ".html" and "embedded=1" in urlsplit(self.path).query.split("&"):
+                style = ("<style id=\"console-embedded-tools\">"
+                         ".site-header,.site-footer,.page-head{display:none!important}"
+                         "main>.section:has(#flasher),main>.section:has(#editor){padding:0;max-width:none}"
+                         "body{background:#111315}#flasher,#editor{margin:0}"
+                         ".flasher>p:has(a[href^=\"#sim\"]){display:none!important}"
+                         "</style>")
+                data = data.replace(b"</head>", style.encode() + b"</head>", 1)
+            return self.reply(200, data, mime)
         if self.path == "/":
             html = (ROOT / "index.html").read_text(encoding="utf-8").replace("__TOKEN__", TOKEN)
             return self.reply(200, html.encode(), "text/html; charset=utf-8")

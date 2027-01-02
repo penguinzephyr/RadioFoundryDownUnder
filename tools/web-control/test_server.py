@@ -4,6 +4,8 @@
 """Exercise the localhost API with a fake link; never opens a radio port."""
 import base64
 import json
+import tempfile
+from pathlib import Path
 import threading
 import unittest
 import urllib.error
@@ -85,6 +87,38 @@ class PanelTests(unittest.TestCase):
         data = self.call("/api/status")
         self.assertEqual(data["channel_name"], "Test")
         self.assertEqual(data["p25_trunk_error"], "Unavailable")
+
+    def test_local_tool_assets_allow_cache_query(self):
+        previous = server.TOOLS_ROOT
+        with tempfile.TemporaryDirectory() as folder:
+            server.TOOLS_ROOT = Path(folder).resolve()
+            (Path(folder) / "test.js").write_text("export const value = 1;", encoding="utf-8")
+            try:
+                with urllib.request.urlopen(self.base + "/workbench/test.js?v=abc") as response:
+                    self.assertEqual(response.headers["Content-Type"], "text/javascript")
+                    self.assertEqual(response.headers["X-Frame-Options"], "SAMEORIGIN")
+                    self.assertIn(b"export const", response.read())
+                with self.assertRaises(urllib.error.HTTPError):
+                    urllib.request.urlopen(self.base + "/workbench/%2e%2e/server.py")
+            finally:
+                server.TOOLS_ROOT = previous
+
+    def test_embedded_tools_only_hide_site_chrome_and_practice_links(self):
+        previous = server.TOOLS_ROOT
+        with tempfile.TemporaryDirectory() as folder:
+            server.TOOLS_ROOT = Path(folder).resolve()
+            html = b'<html><head></head><body><div id="flasher">Choose a Task</div></body></html>'
+            (server.TOOLS_ROOT / "index.html").write_bytes(html)
+            try:
+                with urllib.request.urlopen(self.base + "/workbench/index.html?embedded=1") as response:
+                    embedded = response.read()
+                    self.assertIn(b"console-embedded-tools", embedded)
+                    self.assertIn(b"#sim", embedded)
+                    self.assertIn(b"Choose a Task", embedded)
+                with urllib.request.urlopen(self.base + "/workbench/index.html") as response:
+                    self.assertEqual(response.read(), html)
+            finally:
+                server.TOOLS_ROOT = previous
 
     def test_no_token(self):
         with self.assertRaises(urllib.error.HTTPError) as raised:

@@ -73,3 +73,34 @@ core radio status but marks trunked details unavailable.
 
 The layout adapts to phone and tablet widths with compact spacing, stacked or
 two-column receiver/audio cards, and a reduced control layout.
+
+## Local programming workspace
+
+**Web flasher** and **Codeplug editor** in the Workspace menu load the existing
+DownUnder site tools unchanged, including the merged agency-groups editor.
+Build the site once from the repository root:
+
+```sh
+python -m pip install -r site/requirements.txt
+python site/build.py --repo-url https://github.com/penguinzephyr/RadioFoundryDownUnder --ref integration
+```
+
+The server serves `build/site` under `/workbench/`; `RFOUNDRY_WEB_TOOLS` can point
+to another generated site directory. The tools retain their upstream workflows,
+translations, conversion support and hardware transports. Release downloads and
+remote builds still need their existing online services; generating the pages
+alone does not mirror release firmware. Run the existing DownUnder release
+mirror step for its hosted release list, as the Pages build does.
+
+Opening a programming tool stops console audio and disconnects the Python radio
+link before loading the tool. Use **Open full page** when a browser cannot expose
+hardware access inside the embedded view. Direct radio access requires a browser
+that supports the tool's Web Serial/WebUSB/WebHID transport, such as Chrome or
+Edge. A browser permission chooser remains a user action. Disconnect in the tool
+before reconnecting the receiver; leaving the embedded tool does not revoke its
+browser-owned radio connection. Unsaved editor work stays in the embedded view
+when returning to the console.
+
+The embedded view hides only the original site header, introduction, footer and
+practice links. The six flasher task workflows and editor logic are unchanged.
+The full-page option retains the original site presentation.
