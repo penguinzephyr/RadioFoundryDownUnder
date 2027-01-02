@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 The RadioFoundry Authors
+# Copyright (c) 2027 Rodney Grech
+node_modules/
+vendor/
+__pycache__/
+site-names.json

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The RadioFoundry Authors
+# Copyright (c) 2027 Rodney Grech
 # Copyright (c) 2026 Open25-DM32 Authors
 ## Host unit tests for the hardware independent parts of the firmware
 ##
@@ -41,6 +42,13 @@ TESTS   := dmrFecTest dmrSoftBptcTest dmrSoftCombTest sfrTest dmrDataTest dmrDat
            ipGatewayTest ipGatewayTest16 ipGatewayTestShared ipGatewayTestAir440 spkAuxTest spkAuxTestMux
 
 all: run
+
+TESTS += voiceStreamTest
+voiceStreamTest: voiceStreamTest.c $(CORE)/radio/voice_stream.c $(CORE)/radio/voice_stream.h
+	$(CC) $(CFLAGS) -DCONFIG_VOICE_STREAM=1 -o $@ voiceStreamTest.c $(CORE)/radio/voice_stream.c
+
+voiceStreamWireTest: voiceStreamWireTest.c $(CORE)/dmr/ambe/ambeFec.c
+	$(CC) $(CFLAGS) -o $@ voiceStreamWireTest.c $(CORE)/dmr/ambe/ambeFec.c
 
 # The tests that link $(CRC16) in their recipe rebuild when it changes
 CRC16_TESTS := airQueueTest sctTest debuglinkDmrDataTest dmrCallTest dmrDataChainTest dmrDataServiceTest dmrDataServiceTestNoTms dmrDataServiceTestZh \
@@ -504,6 +512,12 @@ radioCoreTestP25T2Lend: $(RCP25T2) $(wildcard $(CORE)/radio/*.h) $(wildcard $(CO
 		-DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_PHASE2=1 -DCONFIG_AIR_RAW=1 \
 		-DHAL_VOCODER_LEND_BYTES=0x4000 -DHAL_VOCODER_DECODE_BYTES=0x2400 -o $@ $(RCP25T2) -lm
 
+TESTS += radioCoreTestP25T2Stream
+radioCoreTestP25T2Stream: $(RCP25T2) $(CORE)/radio/voice_stream.c
+	$(CC) $(CFLAGS) $(CORE_HAL) -I. -DDMR_RX_TRACE=0 -DCONFIG_DMR_IP_GATEWAY=0 -DCONFIG_SFR=1 -DCONFIG_APRS=0 \
+		-DCONFIG_P25=1 -DCONFIG_P25_TRUNK=1 -DCONFIG_P25_PHASE2=1 -DCONFIG_AIR_RAW=1 -DCONFIG_VOICE_STREAM=1 \
+		-DHAL_VOCODER_LEND_BYTES=0x4000 -DHAL_VOCODER_DECODE_BYTES=0x2400 -o $@ $(RCP25T2) $(CORE)/radio/voice_stream.c -lm
+
 # The same with NXDN conventional (CONFIG_NXDN): the far end is an NXDN engine on the fake board.air; the voice goes
 # through the DMR side's vocoder path. No vocoder lends memory (as on the STM32 platform)
 TESTS   += radioCoreTestNxdn radioCoreTestP25Nxdn
@@ -754,7 +768,7 @@ boardBandTest: boardBandTest.c $(ROOT)/hal/board.h
 	$(CC) $(CFLAGS) -I$(ROOT)/hal -Wshadow -o $@ boardBandTest.c
 
 run: run-core
-run-core: radioCoreTestDiscovery radioCoreTestPager radioCoreTest radioTaskTest radioTaskTestModes radioCoreTestNoVfoDmr radioCoreTestModemVoice radioCoreTestNoAm radioCoreTestP25 radioCoreTestP25NoCodec radioCoreTestP25T radioCoreTestP25T2 radioCoreTestP25T2Lend radioCoreTestNxdn radioCoreTestNxdnModemVoice radioCoreTestP25Nxdn radioCoreTestAprs radioCoreTestAprsDmr radioFeaturesTest radioFeaturesTestNoDual roamTest radioListenBandsTest inputTest switchFollowTest aprsRadioTest quadratureTest serialmicTest anytoneMicTest btAtTest miclevelTest resampleTest tapStreamTest radioCoreTestAir radioCoreTestAirModemVoice \
+run-core: voiceStreamTest radioCoreTestP25T2Stream radioCoreTestDiscovery radioCoreTestPager radioCoreTest radioTaskTest radioTaskTestModes radioCoreTestNoVfoDmr radioCoreTestModemVoice radioCoreTestNoAm radioCoreTestP25 radioCoreTestP25NoCodec radioCoreTestP25T radioCoreTestP25T2 radioCoreTestP25T2Lend radioCoreTestNxdn radioCoreTestNxdnModemVoice radioCoreTestP25Nxdn radioCoreTestAprs radioCoreTestAprsDmr radioFeaturesTest radioFeaturesTestNoDual roamTest radioListenBandsTest inputTest switchFollowTest aprsRadioTest quadratureTest serialmicTest anytoneMicTest btAtTest miclevelTest resampleTest tapStreamTest radioCoreTestAir radioCoreTestAirModemVoice \
           adcPcmTest sampleTapTest lineTapTest lineTonesTest rx2LinkTest rx2DmrTest dlMemTest keyassignTest volumePotTest volumePotTestTuned powerSwitchTest powerOffTest powerOffTestButton startUpTest boardBandTest batteryTest afskTonegenTest imageStampTest imageStampTestKept bt01Test btDevTest radioCoreTestYsfAprs
 	./aprsRadioTest
 	./afskTonegenTest
@@ -775,6 +789,8 @@ run-core: radioCoreTestDiscovery radioCoreTestPager radioCoreTest radioTaskTest 
 	./radioCoreTestYsfAprs
 	./radioCoreTestP25T
 	./radioCoreTestP25T2
+	./voiceStreamTest
+	./radioCoreTestP25T2Stream
 	./radioCoreTestP25T2Lend
 	./radioCoreTestAprs
 	./radioCoreTestAprsDmr

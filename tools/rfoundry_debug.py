@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The RadioFoundry Authors
+# Copyright (c) 2027 Rodney Grech
 """rfoundry_debug: talk to a radio's USB debug link (docs/spec/debuglink.md). Command line tool and Python module
 (tests/hil uses the DebugLink class).
 
@@ -125,7 +126,8 @@ HWOPT = 0x21                        # the board's hardware options (docs/spec/de
 HWOPT_OP_LIST, HWOPT_OP_SET = range(2)
 AIR = 0x24                          # the air interface on the bench (CONFIG_AIR_RAW; docs/spec/debuglink.md 3.28)
 AIR_OP_STATUS, AIR_OP_TAP_START, AIR_OP_TAP_READ, AIR_OP_TAP_STOP, AIR_OP_OPEN, AIR_OP_CLOSE, AIR_OP_RX_READ, \
-    AIR_OP_RX_RESTART, AIR_OP_TX_DATA, AIR_OP_TX_KEY, AIR_OP_TX_END, AIR_OP_TX_ABORT, AIR_OP_TX_SIGNAL = range(13)
+    AIR_OP_RX_RESTART, AIR_OP_TX_DATA, AIR_OP_TX_KEY, AIR_OP_TX_END, AIR_OP_TX_ABORT, AIR_OP_TX_SIGNAL, \
+    AIR_OP_VOICE_START, AIR_OP_VOICE_READ, AIR_OP_VOICE_STOP = range(16)
 SUPPORT = 0x25                      # the support info (CONFIG_SUPPORT_INFO; docs/spec/debuglink.md 3.29)
 SUPPORT_OP_INFO, SUPPORT_OP_HASH = range(2)
 BT = 0x2A                           # the Bluetooth module's bring-up (CONFIG_BT_HOSTLINK; docs/spec/debuglink.md 3.32)
@@ -1473,6 +1475,14 @@ class DebugLink:
     # radio request helpers
     def channel_step(self, d):
         self.radio(OP_CHANNEL_STEP, struct.pack("<b", d))
+
+    def voice_stream(self, enabled):
+        """Start/stop clear P25 frame export without changing the receiver's channel."""
+        self.request(AIR, bytes([AIR_OP_VOICE_START if enabled else AIR_OP_VOICE_STOP]))
+
+    def voice_stream_read(self):
+        """Binary clear-voice records (docs/spec/voice-stream.md); no PCM decoding on the host."""
+        return self.request(AIR, bytes([AIR_OP_VOICE_READ]))[1]
 
     def zone_pos(self, pos):
         self.radio(OP_ZONE_POS, struct.pack("<H", pos))

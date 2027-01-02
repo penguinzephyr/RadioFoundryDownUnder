@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2027 Rodney Grech
 // The debug link's commands and their operations (docs/spec/debuglink.md 3). The framing, the reply status and the
 // commands the stub entry shares (PING, VERSION, STUB) are in dl_frame.h.
 #ifndef DEBUGLINK_PROTO_H
@@ -105,6 +106,9 @@ enum {
 	DL_AIR_OP_TX_END	= 10,	// none -> none
 	DL_AIR_OP_TX_ABORT	= 11,	// none -> none
 	DL_AIR_OP_TX_SIGNAL	= 12,	// step u64, grow u32, n u32, lead u32, tail u32, fade u16, dev_hz u16 -> none
+	DL_AIR_OP_VOICE_START = 13, // clear selected P25 voice export; no retune
+	DL_AIR_OP_VOICE_READ = 14,  // dropped u32, count u8, fixed 19-byte records
+	DL_AIR_OP_VOICE_STOP = 15,
 };
 
 // DL_CMD_SATELLITE operations (first payload byte; docs/spec/satellite.md 6)

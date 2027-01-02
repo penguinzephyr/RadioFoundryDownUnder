@@ -73,7 +73,7 @@
 # Build trees: build/ci/<board>-<config>/ (logs next to them). The exit status is 0 only when nothing failed.
 set -u
 # Bench diagnostics stay out of maximal; receiver tools have their own checked profile below.
-MAXIMAL_SKIP="BENCH_DIAG PAGER_TX WATERFALL ACARS DEBUGLINK_DMRIP POCSAG PAGER_TRIGGER P25_DISCOVERY SYSTEM_STATS SMARTSCAN"
+MAXIMAL_SKIP="VOICE_STREAM BENCH_DIAG PAGER_TX WATERFALL ACARS DEBUGLINK_DMRIP POCSAG PAGER_TRIGGER P25_DISCOVERY SYSTEM_STATS SMARTSCAN"
 cd "$(dirname "$0")/.." || exit 2
 
 QUICK=0
@@ -470,10 +470,25 @@ for f in sys.argv[1:]:
 			ok "web flasher tests: $(grep -E '^. pass' "$OUT/site-tests.log" | sed 's/^. //') against rfoundry"
 		else
 			tail -30 "$OUT/site-tests.log"
+			grep -A18 -E "^not ok |^  error:" "$OUT/site-tests.log" | head -100 || true
 			bad "web flasher tests (see $OUT/site-tests.log)"
 		fi
 	else
 		skip "web flasher tests: node not installed"
+	fi
+	if python3 -m unittest discover -s tools/web-control -p test_server.py > "$OUT/web-control-api.log" 2>&1; then
+		ok "local web control API"
+	else
+		cat "$OUT/web-control-api.log"
+		bad "local web control API (see $OUT/web-control-api.log)"
+	fi
+	if command -v node > /dev/null; then
+		if node --test tools/web-control/pcm-stream.test.mjs > "$OUT/web-control-pcm.log" 2>&1; then
+			ok "continuous browser PCM stream"
+		else
+			cat "$OUT/web-control-pcm.log"
+			bad "continuous browser PCM stream (see $OUT/web-control-pcm.log)"
+		fi
 	fi
 	if command -v bash > /dev/null; then
 		if tools/ci-runner/job-gate-test.sh > "$OUT/job-gate.log" 2>&1; then
@@ -681,6 +696,11 @@ for bm in boards/*/board.mk boards/*/; do
 	fi
 	case " $tools_limits " in *" P25_TRUNK "*|*" P25 "*|*" P25_DISCOVERY "*) ;; *)
 		tools_vars="$tools_vars CONFIG_P25=y CONFIG_P25_TRUNK=y CONFIG_P25_DISCOVERY=y" ;;
+	esac
+	# Serial voice export is checked with the receiver tools, rather than competing
+	# with every network service for the last bytes of the maximal image.
+	case " $board_unsupported " in *" P25 "*|*" VOICE_STREAM "*) ;; *)
+		tools_vars="$tools_vars CONFIG_P25=y CONFIG_DEBUGLINK=y CONFIG_VOICE_STREAM=y" ;;
 	esac
 	case " $board_unsupported " in *" SYSTEM_STATS "*) ;; *) tools_vars="$tools_vars CONFIG_SYSTEM_STATS=y" ;; esac
 	case " $board_unsupported " in *" SCAN "*|*" SMARTSCAN "*) ;; *) tools_vars="$tools_vars CONFIG_SCAN=y CONFIG_SMARTSCAN=y" ;; esac

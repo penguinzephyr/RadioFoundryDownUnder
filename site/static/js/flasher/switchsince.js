@@ -54,6 +54,7 @@ const SINCE = [
 	[1797986058, "LANG_PT"],
 	[1798799644, "P25_EVENTS"],
 	[1798805066, "PAGER_STORE"],
+	[1798855808, "VOICE_STREAM"],
 ];
 
 // Whether the table (or START_SINCE) says when a switch came

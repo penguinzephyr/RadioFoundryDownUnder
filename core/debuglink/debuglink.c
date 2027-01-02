@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2027 Rodney Grech
 // The debug link's commands (docs/spec/debuglink.md). Everything runs in the host link task, between the bytes of the
 // other protocols: each command is short (a reply of at most DL_REPLY_MAX bytes, no waiting on other tasks; radio
 // requests are queued, injected keys are timed by the input task).
@@ -29,6 +30,7 @@
 #endif
 #include "input/input.h"
 #include "radio/radio.h"
+#include "radio/voice_stream.h"
 #include "storage/storage.h"
 #include "settings/settings.h"
 #include "ui/gfx.h"
@@ -986,9 +988,22 @@ static size_t serve(uint8_t cmd, const uint8_t *req, uint16_t len, uint8_t *out,
 		return debuglink_cmd_hwopt(req, len, out, cap);
 	case DL_CMD_SATELLITE:
 		return debuglink_cmd_satellite(req, len, out, cap);
-#if CONFIG_AIR_RAW
 	case DL_CMD_AIR:
+#if CONFIG_VOICE_STREAM
+		if (len == 1 && req[0] >= DL_AIR_OP_VOICE_START && req[0] <= DL_AIR_OP_VOICE_STOP) {
+			if (hostlink_remote())
+				return status_only(out, DL_ST_UNAVAILABLE);
+			out[0] = DL_ST_OK;
+			if (req[0] == DL_AIR_OP_VOICE_READ)
+				return 1 + voice_stream_read(out + 1, cap - 1);
+			voice_stream_enable(req[0] == DL_AIR_OP_VOICE_START);
+			return 1;
+		}
+#endif
+#if CONFIG_AIR_RAW
 		return debuglink_cmd_air(req, len, out, cap);
+#else
+		return status_only(out, DL_ST_UNAVAILABLE);
 #endif
 	case DL_CMD_SUPPORT:
 #if CONFIG_SUPPORT_INFO

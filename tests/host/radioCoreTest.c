@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2027 Rodney Grech
 // The radio core's state machine (core/radio/radio_sm.c) against a fake board and a fake codeplug
 #include "input/input.h"
 #include "input/keyassign.h"
@@ -11,6 +12,7 @@
 #undef board
 extern board_t board;	// what the core's inline helpers read (ref_trim.h): the writable one, defined below
 #include "radio/radio_sm.h"
+#include "radio/voice_stream.h"
 #include "codeplug/codeplug_modes.h"
 #if CONFIG_APRS
 #include "aprs/aprs_beacon.h"	// APRS_WHY_*
@@ -11133,6 +11135,9 @@ static void test_p25_phase2(void)
 	CHECK(strstr(buf, "p25t.tdma_rx=1\np25t.slot=255\np25t.p2_why=0\n") != NULL);
 
 	// A grant for our talk group on slot 0 of the TDMA carrier: the slot's receiver plays the call, then back
+#if CONFIG_VOICE_STREAM
+	voice_stream_enable(true);
+#endif
 	radio_p25_reset_stats();
 	ambeVoiceResetStats();
 	p2_call(0, P25_ALGID_CLEAR, 12);
@@ -11142,6 +11147,14 @@ static void test_p25_phase2(void)
 	CHECK(hw.rx_hz == TS_P2 && v->trunk == RADIO_P25_TRUNK_VOICE && sm.view.state == RS_RX);
 	CHECK((v->flags & RADIO_P25_PLAYED) && !(v->flags & RADIO_P25_ENC) && v->dst == 201 && v->src == 1001);
 	CHECK(v->p2 == RADIO_P25_P2_FOLLOWING && hw.led[LED_GREEN]);
+#if CONFIG_VOICE_STREAM
+	{
+		uint8_t exported[1024];
+		CHECK(voice_stream_read(exported, sizeof exported) > 5 && exported[4] > 0);
+		for (unsigned i = 0; i < exported[4]; i++)
+			CHECK(exported[5 + i * VOICE_STREAM_RECORD + 6] == VOICE_STREAM_AMBE_FEC);
+	}
+#endif
 	p25t_view_text(buf, sizeof buf);
 	CHECK(strstr(buf, "p25t.slot=0\np25t.p2_why=4\n") != NULL);
 	site.grant_tg = 0;
@@ -11161,6 +11174,9 @@ static void test_p25_phase2(void)
 	CHECK(strstr(buf, "p25t.slot=255\n") != NULL && strstr(buf, "p25t.p2_calls=1\n") != NULL);
 	CHECK(strstr(buf, "p25t.p2_rs_fail=0\np25t.p2_crc_fail=0\n") != NULL && strstr(buf, "p25t.follows=1\n") != NULL);
 	// The control channel's engine runs again: the next Phase 1 grant is followed as before
+#if CONFIG_VOICE_STREAM
+	voice_stream_enable(true);
+#endif
 	far_begin(TS_NAC, 1001, false, 201);
 	site.grant_tg = 201;
 	site.grant_ch = 0x100A;
@@ -11169,6 +11185,14 @@ static void test_p25_phase2(void)
 	run(1200);
 	CHECK(hw.rx_hz == TS_VOICE && v->trunk == RADIO_P25_TRUNK_VOICE && (v->flags & RADIO_P25_PLAYED) &&
 	      v->p2 == RADIO_P25_P2_NONE);
+#if CONFIG_VOICE_STREAM
+	{
+		uint8_t exported[1024];
+		CHECK(voice_stream_read(exported, sizeof exported) > 5 && exported[4] > 0);
+		for (unsigned i = 0; i < exported[4]; i++)
+			CHECK(exported[5 + i * VOICE_STREAM_RECORD + 6] == VOICE_STREAM_IMBE);
+	}
+#endif
 	p25_engine_tx_stop(&far_eng);
 	site.grant_tg = 0;
 	run(1000);
@@ -11203,6 +11227,9 @@ static void test_p25_phase2(void)
 	}
 
 	// An encrypted call on slot 1 (encryption skip off): followed, shown encrypted, not played
+#if CONFIG_VOICE_STREAM
+	voice_stream_enable(true);
+#endif
 	ambeVoiceResetStats();
 	p2_call(1, 0x84, 20);
 	site.grant_tg = 201;
@@ -11210,6 +11237,13 @@ static void test_p25_phase2(void)
 	run(1500);
 	CHECK(hw.rx_hz == TS_P2 && v->trunk == RADIO_P25_TRUNK_VOICE && (v->flags & RADIO_P25_ENC));
 	CHECK(!(v->flags & RADIO_P25_PLAYED) && v->p2 == RADIO_P25_P2_ENCRYPTED);
+#if CONFIG_VOICE_STREAM
+	{
+		uint8_t exported[1024];
+		CHECK(voice_stream_read(exported, sizeof exported) == 5 && exported[4] == 0);
+		voice_stream_enable(false);
+	}
+#endif
 	p25t_view_text(buf, sizeof buf);
 	CHECK(strstr(buf, "p25t.slot=1\np25t.p2_why=5\n") != NULL);
 	// Its voice, though not played, keeps the call: no retune for as long as it lasts

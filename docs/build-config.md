@@ -1,6 +1,12 @@
 <!-- SPDX-License-Identifier: MIT -->
+<!-- Copyright (c) 2027 Rodney Grech -->
 
 # Build configuration
+
+`CONFIG_VOICE_STREAM=y` enables clear P25 compressed-frame export on the existing
+debug link AIR command. It is off by default and adds a 64-frame receive queue.
+See [Clear voice frames](spec/voice-stream.md). Hosts decode the exported frames;
+the feature does not add a browser decoder to firmware.
 
 Features that cost flash, and values that differ per radio, are chosen at build time. Defaults live in
 `config/features.mk`. A platform changes them for every radio on it in `platform/<p>/config.mk`, a board changes them

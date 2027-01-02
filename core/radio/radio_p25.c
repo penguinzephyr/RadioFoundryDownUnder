@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
+// Copyright (c) 2027 Rodney Grech
 // P25 conventional on a channel, the radio core's side (radio_p25.h)
 #include "config.h"
 #if CONFIG_P25	// the whole file
@@ -7,6 +8,7 @@
 #include <string.h>
 #include "board.h"
 #include "radio/voice_gain.h"
+#include "radio/voice_stream.h"
 #include "radio/radio_p25.h"
 #include "p25/p25_codeplug.h"
 #include "p25/p25_follow.h"
@@ -207,11 +209,39 @@ static p25_mem_t *mem;			// while running
 #define TX_RESERVE_MS	120	// of them at the first frame sent: a settings save can hold the encoder up that long
 
 // The voice path (imbe/imbeVoice.h) behind the engine's hooks
-static void v_start(const p25_call_t *c, void *ctx) { (void)c; (void)ctx; imbeVoiceRxStart(); }
-static void v_frame(const uint8_t v[P25_IMBE_BYTES], uint8_t errs, void *ctx) { (void)ctx; imbeVoiceRxFrame(v, errs); }
+#if CONFIG_VOICE_STREAM
+static bool v_export_clear;
+static void v_update(const p25_call_t *c, void *ctx)
+{
+	(void)ctx;
+	v_export_clear = c->have_alg && c->algid == P25_ALGID_CLEAR;
+}
+#endif
+static void v_start(const p25_call_t *c, void *ctx)
+{
+	(void)c; (void)ctx;
+#if CONFIG_VOICE_STREAM
+	v_update(c, ctx);
+	voice_stream_begin();
+#endif
+	imbeVoiceRxStart();
+}
+static void v_frame(const uint8_t v[P25_IMBE_BYTES], uint8_t errs, void *ctx)
+{
+	(void)ctx;
+#if CONFIG_VOICE_STREAM
+	if (v_export_clear)
+		voice_stream_frame(VOICE_STREAM_IMBE, v, errs);
+#endif
+	imbeVoiceRxFrame(v, errs);
+}
 static void v_end(void *ctx) { (void)ctx; imbeVoiceRxEnd(); }
 static bool v_tx(uint8_t v[P25_IMBE_BYTES], void *ctx) { (void)ctx; return imbeVoiceTxNext(v); }
-static const p25_engine_hooks_t voice_hooks = { .rx_start = v_start, .rx_voice = v_frame, .rx_end = v_end, .tx_voice = v_tx };
+static const p25_engine_hooks_t voice_hooks = { .rx_start = v_start, .rx_voice = v_frame, .rx_end = v_end, .tx_voice = v_tx,
+#if CONFIG_VOICE_STREAM
+	.rx_update = v_update,
+#endif
+};
 #endif
 static radio_p25_stats_t stats;
 static p25_call_stats_t call_base;	// the call layer's counters when the engine started (they restart with it)
@@ -636,6 +666,8 @@ static void p2_play(p25_p2_t *p)
 	if (!p->wrong && !p->tried && p->known && !p->enc) {
 		p->tried = true;
 		p->begun = voice_play_begin();
+		if (p->begun)
+			voice_stream_begin();
 	}
 }
 
@@ -659,8 +691,10 @@ static void p2_voice(const uint8_t frame[P25P2_VOICE_BYTES], uint8_t errs, void 
 
 	(void)errs;	// the voice path's FEC judges the frame again
 	p2_play(p);
-	if (p->begun && !p->wrong && !p->enc)
+	if (p->begun && !p->wrong && !p->enc) {
+		voice_stream_frame(VOICE_STREAM_AMBE_FEC, frame, errs);
 		voice_play_frame(frame);
+	}
 }
 
 static void p2_end(p25p2_why_t why, void *ctx)

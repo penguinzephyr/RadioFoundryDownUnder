@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "DownUnder Radio Console",
+  "short_name": "DownUnder",
+  "description": "DownUnder laptop radio control, receive audio and programming tools.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#111315",
+  "theme_color": "#111315",
+  "icons": [
+    {
+      "src": "/icon.svg?v=roo-1",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

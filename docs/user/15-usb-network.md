@@ -306,6 +306,11 @@ from emergencies, they go at most once a minute. Nothing is encrypted. SNMP comm
 
 ## Network over the programming cable (PPP)
 
+With `CONFIG_VOICE_STREAM`, a host program can instead read compressed clear P25
+voice frames through the serial debug link and decode them on the computer. This
+optional interface does not enable the built-in page's Listen button over PPP.
+See [Clear voice frames](../spec/voice-stream.md) for the host protocol.
+
 Radios without USB ([Radio reference](23-radios.md)) can get the same network over their programming cable with PPP. A
 radio's image includes PPP when the radio has no USB and runs DMR. Other builds need `CONFIG_NET_PPP=y`. Run this on the computer as root. pppd comes with macOS and most Linux systems.
 
