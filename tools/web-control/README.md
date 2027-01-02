@@ -40,7 +40,7 @@ codec binary is linked into firmware or committed here.
 - Limit at -6 dB with 6 dB knee, 12:1 ratio, 3 ms attack and 150 ms release.
 - Pause screenshots during listening; retain status and navigation controls.
 
-The owner confirmed live receive audio on the DM32 and improved clarity with
+The owner confirmed live receive audio on one radio and improved clarity with
 these buffering, gain and EQ settings. This is subjective listening validation;
 other boards and exhaustive Phase 1/2 live coverage remain unverified. The web
 layout remains a prototype and will be redesigned before review.
