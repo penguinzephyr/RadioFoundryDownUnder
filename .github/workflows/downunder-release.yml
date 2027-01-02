@@ -78,25 +78,25 @@ jobs:
         uses: ./.github/actions/toolchain
         with:
           toolchain: arm
-      - name: Build 5 W Retevis RT3S with Pager RX
+      - name: Build 5 W Retevis RT3S with Pager RX and P25T Roam
         env:
           RUN: ${{ steps.arm.outputs.run }}
         run: |
           set -euo pipefail
           rt3s=(BOARD=mduv380 RELEASE= CONFIG_LANG_ES=n BUILD=build/rt3s -j"$(nproc)"
-            CONFIG_P25=y CONFIG_P25_TRUNK=y CONFIG_YSF=y CONFIG_P25_DISCOVERY=n
+            CONFIG_P25=y CONFIG_P25_TRUNK=y CONFIG_YSF=y CONFIG_P25_DISCOVERY=y
             CONFIG_POCSAG=y CONFIG_PAGER_TRIGGER=n CONFIG_PAGER_TX=n
             CONFIG_HOSTLINK=y CONFIG_DEBUGLINK=y CONFIG_BENCH_DIAG=y
             CONFIG_ACARS=n CONFIG_WATERFALL=n CONFIG_SYSTEM_STATS=n CONFIG_SMARTSCAN=n CONFIG_USB_NETWORK=n)
           $RUN make "${rt3s[@]}" all stack-check
           $RUN make -s "${rt3s[@]}" print-config > build/rt3s/release-config
-      - name: Build Baofeng DM-1701 with Pager RX
+      - name: Build Baofeng DM-1701 with Pager RX and P25T Roam
         env:
           RUN: ${{ steps.arm.outputs.run }}
         run: |
           set -euo pipefail
           dm1701=(BOARD=dm1701 BUILD=build/dm1701 RELEASE= CONFIG_LANG_ES=n -j"$(nproc)"
-            CONFIG_P25=y CONFIG_P25_TRUNK=y CONFIG_YSF=y CONFIG_P25_DISCOVERY=n
+            CONFIG_P25=y CONFIG_P25_TRUNK=y CONFIG_YSF=y CONFIG_P25_DISCOVERY=y
             CONFIG_POCSAG=y CONFIG_PAGER_TRIGGER=n CONFIG_PAGER_TX=n
             CONFIG_HOSTLINK=y CONFIG_DEBUGLINK=y CONFIG_ACARS=n CONFIG_WATERFALL=n
             CONFIG_SYSTEM_STATS=n CONFIG_SMARTSCAN=n CONFIG_SATELLITE_TLE=n)
